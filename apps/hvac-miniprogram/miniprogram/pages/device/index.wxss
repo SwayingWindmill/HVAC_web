@@ -95,13 +95,11 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--divider);
 }
 
-.control-target:first-of-type {
-  padding-top: 0;
-  border-top: none;
+.control-target + .control-target {
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
 }
 
 .guard-box {
@@ -148,10 +146,13 @@
   gap: 4px;
 }
 
-.control-action-btn {
-  width: 100%;
+button.control-action-btn {
+  width: 100% !important;
   min-height: 44px;
   height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
   border-radius: 8px;
   font-size: 15px;
   font-weight: 600;
@@ -160,13 +161,34 @@
   justify-content: center;
 }
 
-.control-action-btn[disabled] {
+button.control-action-btn.button-outline {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+button.control-action-btn.button-outline[disabled] {
+  opacity: 0.55;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  border-color: var(--border);
+}
+
+button.control-action-btn::after {
+  border: none;
+}
+
+button.control-action-btn[disabled] {
   opacity: 0.45;
 }
 
-.control-action-danger {
+button.control-action-danger {
+  width: 100% !important;
   min-height: 44px;
   height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
   border-radius: 8px;
   background: var(--destructive);
   color: #ffffff;
@@ -177,7 +199,7 @@
   justify-content: center;
 }
 
-.control-action-danger[disabled] {
+button.control-action-danger[disabled] {
   opacity: 0.45;
   background: var(--destructive);
   color: #ffffff;
@@ -224,31 +246,37 @@ button.banner-close::after {
   gap: 8px;
 }
 
-.stepper-btn {
-  width: 44px;
+button.stepper-btn {
+  flex-shrink: 0;
+  width: 44px !important;
   min-width: 44px;
   min-height: 44px;
   height: 44px;
   padding: 0;
   margin: 0;
+  box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
   font-size: 20px;
   font-weight: 600;
-  line-height: 42px;
+  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.stepper-btn[disabled] {
+button.stepper-btn[disabled] {
   opacity: 0.45;
+  background: var(--card);
+  color: var(--foreground);
 }
 
 .stepper-input {
   flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 44px;
   height: 44px;
   border-radius: 8px;
@@ -260,16 +288,33 @@ button.banner-close::after {
   font-variant-numeric: tabular-nums;
 }
 
-.setting-send-btn {
-  min-width: 78px;
+button.setting-send-btn {
+  flex-shrink: 0;
+  width: auto !important;
+  min-width: 76px;
   min-height: 44px;
   height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   margin: 0;
+  box-sizing: border-box;
   font-size: 14px;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+button.setting-send-btn.button-primary {
+  width: auto !important;
+  padding: 0 16px;
+  background: var(--primary);
+  color: #ffffff;
+}
+
+button.setting-send-btn.button-primary[disabled] {
+  opacity: 0.5;
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .command-banner {
@@ -298,13 +343,17 @@ button.banner-close::after {
   color: var(--foreground);
 }
 
-.banner-close {
+button.banner-close {
+  flex-shrink: 0;
+  width: auto !important;
+  min-width: 0;
   margin: 0;
   padding: 0 8px;
   min-height: 28px;
   height: 28px;
   line-height: 28px;
   font-size: 12px;
+  font-weight: 500;
   background: transparent;
   color: var(--secondary-foreground);
 }
@@ -466,14 +515,34 @@ button.banner-close::after {
   gap: 10px;
 }
 
-.sheet-btn {
-  width: 100%;
+button.sheet-btn {
+  width: 100% !important;
   min-height: 48px;
   height: 48px;
   margin: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  font-size: 15px;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+button.sheet-btn.button-outline {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+button.sheet-btn.button-primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+button.sheet-btn.control-action-danger {
+  background: var(--destructive);
+  color: #ffffff;
 }
 
 .lease-banner {
