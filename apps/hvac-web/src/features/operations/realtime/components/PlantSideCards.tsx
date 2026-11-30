@@ -1,8 +1,9 @@
 import { memo } from 'react';
+import { FactTile } from '@/blocks/fact-list';
 import { Panel, PanelHeader } from '@/blocks/panel';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { LowConfidenceBadge } from '../device-presentation';
+import { ReadingMetric } from '../device-presentation';
 import type { PlantReading, PlantUnit } from '../plant-model';
 import type { PowerSplit } from '../process-flow-model';
 
@@ -37,17 +38,10 @@ export const PowerSplitCard = memo(function PowerSplitCard({ split }: { readonly
 });
 
 function AirReading({ label, reading }: { readonly label: string; readonly reading: PlantReading | null }) {
-  const present = reading && reading.state === 'PRESENT' ? reading : null;
-  const stale = present ? !present.current && !present.lowConfidence : false;
   return (
-    <div className="flex min-w-0 flex-col">
-      <span className="text-micro font-medium text-subtle-foreground">{label}</span>
-      <span className={cn('text-metric-md font-semibold tabular-nums', present && !stale ? 'text-foreground' : 'text-muted-foreground')}>
-        {present ? present.display : '—'}
-        {present?.unit ? <span className="ml-0.5 text-micro font-medium tracking-normal text-subtle-foreground">{present.unit}</span> : null}
-        {present?.lowConfidence ? <LowConfidenceBadge /> : null}
-      </span>
-    </div>
+    <FactTile label={label} valueClassName="text-metric-md font-semibold">
+      <ReadingMetric reading={reading} />
+    </FactTile>
   );
 }
 
@@ -66,11 +60,11 @@ export const OutdoorCard = memo(function OutdoorCard({ dryBulb, wetBulb, humidit
         action={weather ? <button type="button" onClick={() => onInspect(weather.deviceId)} className="cursor-pointer text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft">看点位 ›</button> : null}
       />
       <div className="flex flex-col gap-2 px-4 pt-3 pb-4">
-        <div className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-3 gap-2">
           <AirReading label="干球" reading={dryBulb} />
           <AirReading label="湿球" reading={wetBulb} />
           <AirReading label="湿度" reading={humidity} />
-        </div>
+        </dl>
         {stale.length > 0 ? (
           <p className="flex items-center gap-1.5 text-micro font-medium text-warning-text">
             <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />

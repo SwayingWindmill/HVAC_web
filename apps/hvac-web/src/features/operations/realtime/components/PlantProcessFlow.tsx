@@ -1,10 +1,9 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
-import { EquipmentTile } from '@/components/hvac/equipment-symbol';
-import { EQUIPMENT_STATE_LABELS, type EquipmentState } from '@/components/hvac/equipment-symbol-model';
+import { EquipmentStateLegend, EquipmentTile } from '@/components/hvac/equipment-symbol';
 import { cn } from '@/lib/utils';
-import { LowConfidenceBadge } from '../device-presentation';
+import { ReadingMetric } from '../device-presentation';
 import type { HydraulicNodeView, HydraulicSchematicModel } from '../hydraulic-schematic-model';
 import type { PlantReading } from '../plant-model';
 import { flowGroup, type FlowGroup } from '../process-flow-model';
@@ -12,8 +11,6 @@ import { flowGroup, type FlowGroup } from '../process-flow-model';
 // The plant as an operator pictures it: the condenser loop on the left, the chilled-water loop on the right,
 // the chillers between them. Pipes carry their temperatures and flows; equipment shows as small grouped tiles
 // that open the device inspector. Nothing here sends a command.
-
-const LEGEND: readonly EquipmentState[] = ['running', 'stopped', 'fault', 'locked'];
 
 // Grid columns: tower | condenser loop | chillers | chilled loop | terminals. The loop outlines are drawn
 // from the column centres, so the column widths below and the inset classes on the loops go together.
@@ -46,13 +43,8 @@ function FlowReading({ label, reading, extra, align = 'start', size = 'md' }: {
   return (
     <div className={cn('flex flex-col whitespace-nowrap', align === 'center' && 'items-center text-center', align === 'end' && 'items-end text-right')}>
       <span className="text-micro font-medium text-subtle-foreground">{label}</span>
-      <span
-        className={cn('font-semibold tabular-nums', size === 'lg' ? 'text-metric-lg' : 'text-metric-md', present && !stale ? 'text-foreground' : 'text-muted-foreground')}
-        title={stale ? '读数过期或不可靠' : undefined}
-      >
-        {present ? present.display : '—'}
-        {present?.unit ? <span className="ml-0.5 text-micro font-medium tracking-normal text-subtle-foreground">{present.unit}</span> : null}
-        {present?.lowConfidence ? <LowConfidenceBadge /> : null}
+      <span className={cn('font-semibold tabular-nums', size === 'lg' ? 'text-metric-lg' : 'text-metric-md')}>
+        <ReadingMetric reading={reading} />
       </span>
       {stale ? <span className="text-micro font-medium text-warning-text">读数过期</span> : null}
       {extra}
@@ -198,21 +190,7 @@ export const PlantProcessFlow = memo(function PlantProcessFlow({ schematic, lock
         caption="点设备看详情"
         action={(
           <div className="flex items-center gap-4">
-            <ul className="hidden items-center gap-3 text-micro font-medium text-subtle-foreground @4xl/main:flex" aria-label="图例">
-              {LEGEND.map((state) => (
-                <li key={state} className="flex items-center gap-1.5">
-                  <span className={cn(
-                    'size-2.5 rounded-sm',
-                    state === 'running' && 'bg-foreground',
-                    state === 'stopped' && 'border border-dashed border-input-hover',
-                    state === 'fault' && 'border border-destructive bg-destructive-soft',
-                    state === 'locked' && 'border border-input-hover bg-muted',
-                  )}
-                  />
-                  {EQUIPMENT_STATE_LABELS[state]}
-                </li>
-              ))}
-            </ul>
+            <div className="hidden @4xl/main:block"><EquipmentStateLegend /></div>
             <PanelLink to="/operations/trends" search={{ site: siteId, preset: 'pump-hydraulics' }}>水力趋势</PanelLink>
           </div>
         )}

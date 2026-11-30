@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Panel, PanelHeader } from '@/blocks/panel';
-import { cn } from '@/lib/utils';
+import { StatusBadge, type StatusTone } from '@/components/status-badge';
 import { deviceStatus, ReadingValue } from '../device-presentation';
 import type { ParallelBranch, PlantDevice, PlantReading, PlantView } from '../plant-model';
 
@@ -36,22 +36,12 @@ function branchDeviceReadings(device: PlantDevice): readonly PlantReading[] {
   return picked;
 }
 
-function branchDeviceBadge(device: PlantDevice): { readonly toneClass: string; readonly label: string } {
+function branchDeviceBadge(device: PlantDevice): { readonly tone: StatusTone; readonly label: string } {
   const valveState = device.reading('valve.open_state');
   if (valveState && valveState.state === 'PRESENT' && device.connection !== 'OFFLINE') {
-    const open = valveState.display === '全开';
-    return {
-      toneClass: open ? 'bg-success-soft text-success-text' : 'bg-muted text-muted-foreground',
-      label: valveState.display,
-    };
+    return { tone: valveState.display === '全开' ? 'success' : 'neutral', label: valveState.display };
   }
-  const status = deviceStatus(device);
-  const toneClass = status.tone === 'running' || status.tone === 'success'
-    ? 'bg-success-soft text-success-text'
-    : status.tone === 'alarm'
-      ? 'bg-destructive-soft text-destructive-text'
-      : 'bg-muted text-muted-foreground';
-  return { toneClass, label: status.label };
+  return deviceStatus(device);
 }
 
 function ParallelBranchCard({ branch, onInspect }: { readonly branch: ParallelBranch; readonly onInspect: (deviceId: string) => void }) {
@@ -66,7 +56,7 @@ function ParallelBranchCard({ branch, onInspect }: { readonly branch: ParallelBr
           <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-micro font-medium text-secondary-foreground">{branch.loopLabel}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
-          {branch.hasAlert ? <span className="rounded-sm bg-warning-soft px-1.5 py-0.5 text-micro font-medium text-warning-text">需关注</span> : null}
+          {branch.hasAlert ? <StatusBadge tone="warning" label="需关注" /> : null}
           <span>{summary}</span>
         </div>
       </div>
@@ -83,7 +73,7 @@ function ParallelBranchCard({ branch, onInspect }: { readonly branch: ParallelBr
             >
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-xs font-medium">{device.name}</span>
-                <span className={cn('shrink-0 rounded-sm px-1.5 py-0.5 text-micro font-medium', badge.toneClass)}>{badge.label}</span>
+                <StatusBadge tone={badge.tone} label={badge.label} className="shrink-0" />
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs">
                 {readings.length === 0 ? <span className="text-muted-foreground">—</span> : readings.map((reading) => (

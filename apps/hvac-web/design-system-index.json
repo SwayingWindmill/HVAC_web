@@ -833,6 +833,22 @@
       ]
     },
     {
+      "name": "EquipmentStateLegend",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/equipment-symbol",
+      "sourceFile": "apps/hvac-web/src/components/hvac/equipment-symbol.tsx",
+      "styleContract": "open",
+      "description": "The key beside a plant diagram: each state's tile surface and border at swatch size, with its word.",
+      "props": [
+        {
+          "name": "states",
+          "required": false,
+          "type": "readonly EquipmentState[]",
+          "description": "Which states to explain, in order; defaults to 运行 · 停止 · 故障 · 检修锁定."
+        }
+      ]
+    },
+    {
       "name": "PageSkeleton",
       "layer": "hvac",
       "importPath": "@/components/hvac/page-skeleton",
