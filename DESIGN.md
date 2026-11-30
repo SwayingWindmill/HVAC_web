@@ -234,6 +234,11 @@
 | Field（表单） | `ui/field` + react-hook-form + zod | 标签在上；错误信息替换说明文字；失焦时校验 |
 | Toast | `ui/sonner` | 成功提示 4 秒后消失；错误提示不自动消失，并提供重试 |
 | Alert / Empty / Skeleton / Spinner | 同名组件 | 空状态区分“筛选后为空”和“本来就没有” |
+| 设备符号 | `components/hvac/equipment-symbol`（`EquipmentSymbol`、`EquipmentTile`） | 冷机、冷冻泵、冷却泵、冷却塔、阀门、水管，字形和状态画法照运行控制定稿的「设备符号 × 状态」图例（24 网格，线宽 1.4）。`resolveEquipmentStatus` 先定底层状态（故障 → 检修锁定 → 运行/停止 → 无数据），“下发中”是叠在底层状态上的一层。三重编码：运行是实心亮块（浅色下深灰底白字形，深色下亮灰底），停止是 muted 底加虚线框，故障是浅红底红框加“!”角标，检修锁定是斜线底加锁角标，无数据是点线框；下发中再加 2px 靛蓝外圈和时钟角标；每种都配文字。不用红绿表示开停。方块 36（列表）/ 52（拓扑图）。冷冻泵和冷却泵同形，靠名字区分 |
+| 正常范围条 | `components/hvac/range-bar`（`RangeBar`） | 读数 + 正常区间（可只给上限或下限）；越界 ● 次要、超过报警限 ▲ 重要，读数和标记一起变色；单位走 `formatTelemetryUnit`，不显示 `Cel` 这类原始码 |
+| 页面骨架 | `components/hvac/page-skeleton`（`PageSkeleton`） | 第 5.2 节固定插槽：`header` → `status` → `metrics` → `main`（可带 352px `aside`）→ `breakdown` → `detail`。26px 只在 `header` 里；`metrics` 最多 6 个、前 4 个用 `metric-lg`，其余自动降为 `metric-md`，超过 6 个直接报错 |
+| 数据新鲜度 | `components/hvac/data-freshness`（`DataFreshness`） | “数据 23:29”，按站点时区；超过刷新周期再加一个周期的宽限后，变暖色并加 ● 和“· N 分钟前”；没有时间写“数据 — · 还没收到” |
+| 状态条 | `components/hvac/status-tracker`（`StatusTracker`） | 一格一时段，`buildTrackerCells` 按覆盖率分成完整 / 部分 / 缺失 / 未到；完整是灰色实心，部分是下半格暖色，缺失用斜线占位，未到是虚线框；网关离线用红、数据缺口用琥珀；悬停看时段 |
 
 ### 4.2 状态与结构规则
 
@@ -286,7 +291,7 @@
 
 #### 4.3.3 要自己做的业务组件
 
-下面这些没有开源库提供，按顺序自己做，做好后登记进 4.1：
+下面这些没有开源库提供，自己做，已登记进 4.1（`components/hvac/`，状态逻辑的单测在 `scripts/test-real-hvac-components.ts`）：
 
 1. **设备符号库**：冷机、冷冻泵、冷却泵、冷却塔、阀门、水管的 SVG；运行、停止、故障、锁定、指令进行中各有固定样子，按 5.4 用亮度、形状、文字三重表达。
 2. **正常范围条 / 子弹图**：读数旁画正常区间，越界变色并配形状；纯 SVG，写法参照 `sparkline`。
@@ -368,7 +373,7 @@
 
 ## 6. 待确认
 
-- 页面骨架做成带固定插槽（页头、状态行、大数字条、主视图、构成、明细）的组件后，把这些规则写进 `npm run design:check`：页头以外不得用 26px，大数字条最多 4 个大字，运行控制页不用 `size="xs"`。
+- 页面骨架 `PageSkeleton` 已经做好，大数字条的“最多 4 个大字”由组件保证；还要写进 `npm run design:check` 的：页头以外不得用 26px（现有 `DeviceTile`、`ReportParts` 要先改），运行控制页不用 `size="xs"`。
 - 现有页面按第 5 章逐页对照，先从运行控制和总览开始。
 - 定稿中左栏面板内边距 18px 统一为 16px（视觉差异 2px）。
 - 深色模式图表主色 `#6f87f7` 比定稿深色画板里的折线 `#7b93ff` 略深，这是为了与其余三色处在同一亮度带。
