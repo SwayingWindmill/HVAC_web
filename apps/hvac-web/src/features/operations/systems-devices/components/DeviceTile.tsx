@@ -112,7 +112,7 @@ export const DeviceTile = memo(function DeviceTile({ device, openWorkOrders, sel
       <span className="truncate px-4 pt-1 text-xs text-muted-foreground">
         {PLANT_CATEGORY_LABELS[device.category]}{device.members.length > 1 ? ` · ${device.members.length} 个接入设备` : ''}{lead ? ` · ${lead.reading.label}` : ''}
       </span>
-      <span className={cn('px-4 pt-1 text-[26px] leading-8 font-semibold tracking-[-0.03em] tabular-nums', stale && 'text-muted-foreground')}>
+      <span className={cn('px-4 pt-1 text-2xl leading-[29px] font-semibold tracking-[-0.03em] tabular-nums', stale && 'text-muted-foreground')}>
         {lead ? <ReadingValue reading={lead.reading} /> : <span className="text-muted-foreground">—</span>}
       </span>
       {facts.length > 0 ? (

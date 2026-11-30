@@ -258,9 +258,9 @@ export function TemplateStructuredDeviceEditor({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="RESET_TO_ZERO">RESET_TO_ZERO</SelectItem>
-                          <SelectItem value="ROLLOVER">ROLLOVER</SelectItem>
-                          <SelectItem value="INVALID">INVALID</SelectItem>
+                          <SelectItem value="RESET_TO_ZERO">归零后重新累计</SelectItem>
+                          <SelectItem value="ROLLOVER">满量程后回绕</SelectItem>
+                          <SelectItem value="INVALID">视为无效读数</SelectItem>
                         </SelectContent>
                       </Select>
                     </label>

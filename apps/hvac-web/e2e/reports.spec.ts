@@ -91,9 +91,9 @@ test('an archived snapshot with P2 layered efficiency and condition anchors disp
   await expect(anchors).toBeVisible();
   await expect(anchors).toContainText('冷机 COP');
   await expect(anchors).toContainText('4.92');
-  await expect(anchors).toContainText('冷冻泵 WTF');
+  await expect(anchors).toContainText('冷冻泵输送系数');
   await expect(anchors).toContainText('24.6');
-  await expect(anchors).toContainText('冷却泵 WTF');
+  await expect(anchors).toContainText('冷却泵输送系数');
   await expect(anchors).toContainText('21.8');
   await expect(anchors).toContainText('冷却塔占比');
   await expect(anchors).toContainText('5.2%');
@@ -103,7 +103,7 @@ test('an archived snapshot with P2 layered efficiency and condition anchors disp
   await expect(anchors).toContainText('64.2%');
   await expect(anchors).toContainText('AI 闭环运行时长占比');
   await expect(anchors).toContainText('78.5%');
-  await expect(anchors).toContainText('主配电平衡差额');
+  await expect(anchors).toContainText('总电表与设备电表差额');
   await expect(anchors).toContainText('+1,576.4 kWh');
 });
 

@@ -162,7 +162,7 @@ test('design system check passes on the repository and rejects violations across
         '    <div>',
         '      <Button variant="secondary">认领</Button>',
         '      <span>分表计收</span>',
-        '      <span>平台账号 整栋总表 返回执行结果</span>',
+        '      <span>平台账号 整栋总电表 返回执行结果</span>',
         '      <span>{`${raw}均`} {`没有${raw}的工单`} 本期间 Registry 服务</span>',
         '      <Button variant={raw === "secondary" ? "outline" : "ghost"}>切换</Button>',
         '      {String(x) + String(ws)}',
@@ -243,6 +243,63 @@ test('design system check passes on the repository and rejects violations across
       `import { createPlatformGatewayClient } from '@/api/generated/platformGateway.gen';\nexport const badClient = createPlatformGatewayClient();\n`,
     );
 
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/BadOperatorCopy.tsx'),
+      [
+        'export function BadOperatorCopy({ rule, open }: { rule: { pointCode: string; targetPointCodes: string[] }; open: boolean }) {',
+        '  return (',
+        '    <div>',
+        '      <span className="text-[26px] font-bold">12</span>',
+        '      <span className="lg:text-[34px]">34</span>',
+        '      <span>{rule.pointCode}</span>',
+        '      <span>{rule.targetPointCodes.join(", ")}</span>',
+        '      <span>CHW_SUPPLY_TEMP_SP</span>',
+        '      <span>0b3e4c1a-1234-4abc-9def-0123456789ab</span>',
+        '      <span>{formatList(rule.targetPointCodes)}</span>',
+        '      <AlertDialogTitle>离开会丢弃未保存内容</AlertDialogTitle>',
+        '      <DialogTitle>确认删除节假日</DialogTitle>',
+        '      <DialogTitle>{open ? "重置密码？" : "终止倍率版本"}</DialogTitle>',
+        '      <ConfirmDiscardDialog title={open ? `删除「${rule.pointCode}」` : ""} />',
+        '      <span>端侧节能寻优 · 冷站主计量 · 整栋总表</span>',
+        '      <DialogTitle><Icon />端侧版本一键回退</DialogTitle>',
+        '    </div>',
+        '  );',
+        '}',
+      ].join('\n') + '\n',
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/GoodOperatorCopy.tsx'),
+      [
+        'export function GoodOperatorCopy({ rule, title, open }: { rule: { id: string; name: string }; title: string; open: boolean }) {',
+        '  return (',
+        '    <div key={rule.id} data-rule={rule.id}>',
+        '      <span className="text-2xl leading-[26px] size-[26px]">{rule.name}</span>',
+        '      <DialogTitle>新增电表倍率版本</DialogTitle>',
+        '      <DialogTitle>确认删除节假日？</DialogTitle>',
+        '      <AlertDialogTitle>{title}</AlertDialogTitle>',
+        '      <ConfirmDiscardDialog title={open ? `删除「${rule.name}」？` : ""} />',
+        '      <span>冷冻泵输送系数 · 空调总电表</span>',
+        '    </div>',
+        '  );',
+        '}',
+      ].join('\n') + '\n',
+    );
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/features/control'), { recursive: true });
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/control/ExcludedControl.tsx'),
+      'export const ExcludedControl = ({ c }: { c: { pointCode: string } }) => <span className="text-[26px]">{c.pointCode}</span>;\n',
+    );
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/features/integrations'), { recursive: true });
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/integrations/RegisterCodes.tsx'),
+      'export const RegisterCodes = ({ r }: { r: { pointCode: string } }) => <span>{r.pointCode}</span>;\n',
+    );
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/blocks/page-header'), { recursive: true });
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/blocks/page-header/page-header.tsx'),
+      'export const PageHeader = ({ title }: { title: string }) => <h1 className="text-[26px] font-bold">{title}</h1>;\n',
+    );
+
     const { errors } = await validateDesignSystem(sandbox);
     assert.equal(errors.some((entry: string) => entry.includes('AllowedClient.tsx')), false);
     assert.equal(errors.some((entry: string) => entry.includes('AllowedTransition.tsx')), false);
@@ -297,6 +354,25 @@ test('design system check passes on the repository and rejects violations across
     assert.equal(errors.some((entry: string) => entry.includes('BadPatterns.tsx:16')), false);
     assert.ok(errors.some((entry: string) => entry.includes('apps/hvac-web/src non-const `as` casts grew from 0 to 3')));
     assert.ok(errors.some((entry: string) => entry.includes('apps/hvac-web/src/routeTree.gen.ts is stale')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:4 `text-[26px]` is the display size reserved for the page header title')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:5 `text-[34px]` is the display size reserved for the page header title')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:6 UI renders the internal identifier `pointCode`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:7 UI renders the internal identifier `targetPointCodes`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:8 UI text shows the internal code "CHW_SUPPLY_TEMP_SP"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:9 UI text shows the internal code "0b3e4c1a-1234-4abc-9def-0123456789ab"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:10 formatList() formats the internal identifier `targetPointCodes`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:11 AlertDialogTitle "离开会丢弃未保存内容…" confirms an action and must be written as a question')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:12 DialogTitle "确认删除节假日…" confirms an action')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:13 DialogTitle "重置密码？…" confirms an action')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:14 ConfirmDiscardDialog title confirms an action')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "寻优"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "冷站主计量"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "总表"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:16 DialogTitle "端侧版本一键回退…" confirms an action')));
+    assert.equal(errors.some((entry: string) => entry.includes('GoodOperatorCopy.tsx')), false);
+    assert.equal(errors.some((entry: string) => entry.includes('features/control/ExcludedControl.tsx')), false);
+    assert.equal(errors.some((entry: string) => entry.includes('features/integrations/RegisterCodes.tsx')), false);
+    assert.equal(errors.some((entry: string) => entry.includes('blocks/page-header/page-header.tsx')), false);
 
     writeFileSync(
       join(sandbox, 'scripts/web-as-cast-baseline.json'),

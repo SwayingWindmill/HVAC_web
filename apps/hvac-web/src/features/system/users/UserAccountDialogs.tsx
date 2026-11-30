@@ -169,7 +169,7 @@ export function ResetPasswordDialog({
       >
         <form noValidate onSubmit={form.handleSubmit((values) => reset.mutate(values))} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>重置 {member?.displayName} 的密码</DialogTitle>
+            <DialogTitle>重置 {member?.displayName} 的密码？</DialogTitle>
             <DialogDescription>新密码立即生效，同时解除密码输错造成的锁定。</DialogDescription>
           </DialogHeader>
           <Field data-invalid={Boolean(errors.password) || undefined}>

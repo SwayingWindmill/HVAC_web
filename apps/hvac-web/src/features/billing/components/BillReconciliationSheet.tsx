@@ -293,7 +293,7 @@ export function BillReconciliationSheet({
                       {reconciliation.meterExceedsBuilding &&
                       reconciliation.shareSource === 'MEASURED_ENERGY_RATIO' ? (
                         <Alert variant="destructive">
-                          <AlertTitle>冷站计量电量高于整栋总表抄表电量</AlertTitle>
+                          <AlertTitle>冷站计量电量高于整栋总电表抄表电量</AlertTitle>
                           <AlertDescription>
                             同周期平台冷站计量电量（
                             {formatDecimal(reconciliation.plantEnergyKwh ?? 0, 2)} kWh）大于整栋抄表电量（
@@ -373,11 +373,11 @@ export function BillReconciliationSheet({
                             {formatDecimal(reconciliation.allocatedChillerEnergyChargeCny, 2)}
                             ，分摊基本电费、力调及附加 ¥
                             {formatDecimal(reconciliation.allocatedChillerNonEnergyChargeCny, 2)}
-                            。整栋总表含公区照明、电梯及租户用电，不与冷站电表直接相减计为误差。
+                            。整栋总电表含公区照明、电梯及租户用电，不与冷站电表直接相减计为误差。
                           </div>
                         ) : (
                           <div>
-                            整栋总表含公区照明、电梯及租户用电，系统按冷站同周期电量占比折算应分摊电费，不将整栋差额误报为计量偏差。
+                            整栋总电表含公区照明、电梯及租户用电，系统按冷站同周期电量占比折算应分摊电费，不将整栋差额误报为计量偏差。
                           </div>
                         )}
                       </div>

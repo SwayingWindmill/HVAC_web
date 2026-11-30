@@ -425,7 +425,9 @@ const FORBIDDEN_COPY_RULES: ReadonlyArray<{ label: string; pattern: RegExp; repl
   { label: '核算', pattern: /核算/u, replacement: '统计 / 核对 / 计算' },
   { label: '测量边界', pattern: /测量边界/u, replacement: '冷站进线电表 / 独立电表' },
   { label: '分表', pattern: /分表/u, replacement: '设备电表' },
-  { label: '总表', pattern: /(?<!整栋)总表/u, replacement: '整栋总表 / 总电表' },
+  { label: '总表', pattern: /总表/u, replacement: '总电表 / 整栋总电表' },
+  { label: '寻优', pattern: /寻优/u, replacement: '优化 / 优化建议' },
+  { label: '冷站主计量', pattern: /冷站主计量/u, replacement: '空调总电表 / 空调总用电' },
   { label: '未分项', pattern: /未分项/u, replacement: '其他设备 / 其余设备' },
   { label: '基线检验', pattern: /基线检验/u, replacement: '对比结果' },
   { label: '回执', pattern: /(?<!返)回执/u, replacement: '执行结果' },
@@ -621,6 +623,179 @@ function effectHookWithoutDeps(call: ts.CallExpression): string | null {
     return expr.name.text;
   }
   return null;
+}
+
+// Operator-copy gates (DESIGN.md §1, §2 type scale, §4 dialogs). The run-control page
+// (features/control/** and its route) is being redesigned separately and is excluded for now;
+// remove CONTROL_PAGE_EXCLUSIONS once that redesign lands.
+const CONTROL_PAGE_EXCLUSIONS: readonly string[] = [
+  'apps/hvac-web/src/features/control/',
+  'apps/hvac-web/src/routes/_app._site.operations.control.tsx',
+];
+
+// `display` (26px and up) belongs to the page header title only. The sign-in page sits outside
+// the app shell and has no PageHeader, so its own title is the one other display-size heading.
+const DISPLAY_SIZE_ALLOWED_FILES: ReadonlySet<string> = new Set([
+  'apps/hvac-web/src/blocks/page-header/page-header.tsx',
+  'apps/hvac-web/src/app/SignInPage.tsx',
+]);
+
+function displaySizeToken(classText: string): string | null {
+  for (const token of classText.trim().split(/\s+/)) {
+    const base = token.split(':').at(-1) ?? '';
+    const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(base)?.[1];
+    if (px !== undefined && Number(px) >= 26) return base;
+    if (/^text-[3-9]xl$/.test(base)) return base;
+  }
+  return null;
+}
+
+const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+const SCREAMING_SNAKE_PATTERN = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
+// Property names that hold registry identifiers or protocol codes rather than operator-facing names.
+const INTERNAL_CODE_PROPERTY = /^(?:[a-z]\w*(?:Id|Ids|Uuid)|uuid|(?:[a-z]\w*)?(?:[pP]ointCodes?|[dD]eviceCode|[gG]atewayCode))$/;
+// The build version shown in the about panel is an id by name only.
+const DISPLAYABLE_ID_PROPERTIES: ReadonlySet<string> = new Set(['buildId']);
+// Field-engineer protocol, driver and registry configuration, where the codes are the configured data itself.
+const INTERNAL_CODE_ALLOWED_PREFIXES: readonly string[] = [
+  'apps/hvac-web/src/features/connectivity/',
+  'apps/hvac-web/src/features/integrations/',
+  'apps/hvac-web/src/features/system/registry-admin/',
+];
+
+function internalCodeProperty(expression: ts.Expression): string | null {
+  const inner = unwrapParentheses(expression);
+  if (ts.isPropertyAccessExpression(inner)
+    && INTERNAL_CODE_PROPERTY.test(inner.name.text)
+    && !DISPLAYABLE_ID_PROPERTIES.has(inner.name.text)) {
+    return inner.name.text;
+  }
+  if (ts.isCallExpression(inner)
+    && ts.isPropertyAccessExpression(inner.expression)
+    && inner.expression.name.text === 'join') {
+    return internalCodeProperty(inner.expression.expression);
+  }
+  return null;
+}
+
+function isJsxChild(node: ts.Node): boolean {
+  const parent = node.parent;
+  return Boolean(parent) && (ts.isJsxElement(parent) || ts.isJsxFragment(parent));
+}
+
+// Verbs that make a dialog ask the operator to confirm an action; such a title must be a question.
+const CONFIRM_TITLE_ACTION = /(?:确认|删除|终止|停用|撤回|撤销|吊销|归档|退出|离开|放弃|回滚|回退|重置|移除|作废|丢弃|清空)/;
+
+/** Every literal ending a title can take, or null when one branch is not a literal. */
+function literalEndings(expression: ts.Expression): string[] | null {
+  const inner = unwrapParentheses(expression);
+  if (ts.isStringLiteralLike(inner)) return [inner.text];
+  if (ts.isTemplateExpression(inner)) return [inner.templateSpans.at(-1)?.literal.text ?? inner.head.text];
+  if (ts.isConditionalExpression(inner)) {
+    const whenTrue = literalEndings(inner.whenTrue);
+    const whenFalse = literalEndings(inner.whenFalse);
+    return whenTrue && whenFalse ? [...whenTrue, ...whenFalse] : null;
+  }
+  return null;
+}
+
+function literalStart(expression: ts.Expression): string | null {
+  const inner = unwrapParentheses(expression);
+  if (ts.isStringLiteralLike(inner)) return inner.text;
+  if (ts.isTemplateExpression(inner)) return inner.head.text;
+  if (ts.isConditionalExpression(inner)) return literalStart(inner.whenTrue) ?? literalStart(inner.whenFalse);
+  return null;
+}
+
+/** The text a dialog title starts with and the possible texts it ends with (null: not literal). */
+function dialogTitleText(element: ts.JsxElement): { start: string; endings: string[] | null } {
+  const parts = element.children.filter((child) => !(ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces));
+  const textOf = (child: ts.JsxChild | undefined): string | null => {
+    if (!child) return null;
+    if (ts.isJsxText(child)) return child.text.trim();
+    if (ts.isJsxExpression(child) && child.expression) return literalStart(child.expression);
+    return null;
+  };
+  const start = parts.map(textOf).find((text) => text !== null && text !== '') ?? '';
+  const last = parts.at(-1);
+  let endings: string[] | null = null;
+  if (last && ts.isJsxText(last)) endings = [last.text.trim()];
+  else if (last && ts.isJsxExpression(last) && last.expression) endings = literalEndings(last.expression);
+  return { start, endings };
+}
+
+const endsAsQuestion = (text: string): boolean => /[？?]$/.test(text.trim());
+
+async function validateOperatorCopyGates(root: string, errors: string[]): Promise<void> {
+  const srcRoot = resolve(root, 'apps/hvac-web/src');
+  if (!existsSync(srcRoot)) return;
+  const sourcePaths = (await collectFeatureSources(srcRoot))
+    .filter((path) => !path.endsWith('.gen.ts') && !path.endsWith('.d.ts'))
+    .sort();
+
+  for (const path of sourcePaths) {
+    const relativePath = repoRelative(root, path);
+    if (CONTROL_PAGE_EXCLUSIONS.some((prefix) => relativePath.startsWith(prefix))) continue;
+    const source = await readFile(path, 'utf8');
+    const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const allowDisplaySize = DISPLAY_SIZE_ALLOWED_FILES.has(relativePath);
+    const allowInternalCodes = INTERNAL_CODE_ALLOWED_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+    const report = (node: ts.Node, message: string): void => {
+      errors.push(`${relativePath}:${lineOfNode(sourceFile, node)} ${message}`);
+    };
+
+    const visit = (node: ts.Node): void => {
+      if (!allowDisplaySize && isCopyLiteralNode(node) && !ts.isJsxText(node)) {
+        const token = displaySizeToken(node.text);
+        if (token) report(node, `\`${token}\` is the display size reserved for the page header title; use metric-lg (\`text-2xl leading-[29px]\`) for main numbers or a section heading size (DESIGN.md §2)`);
+      }
+
+      if (ts.isJsxText(node) && !node.containsOnlyTriviaWhiteSpaces) {
+        const code = UUID_PATTERN.exec(node.text)?.[0] ?? SCREAMING_SNAKE_PATTERN.exec(node.text)?.[0];
+        if (code) report(node, `UI text shows the internal code "${code}"; show the operator-facing name instead (DESIGN.md §1)`);
+      }
+
+      if (!allowInternalCodes) {
+        if (ts.isJsxExpression(node) && node.expression && isJsxChild(node)) {
+          const property = internalCodeProperty(node.expression);
+          if (property) report(node, `UI renders the internal identifier \`${property}\`; resolve it to the device or point name (DESIGN.md §1)`);
+        }
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && /^(?:fmt|format)\w*List$/.test(node.expression.text)) {
+          for (const argument of node.arguments) {
+            const property = internalCodeProperty(argument);
+            if (property) report(argument, `${node.expression.text}() formats the internal identifier \`${property}\` for display; resolve it to the device or point name (DESIGN.md §1)`);
+          }
+        }
+      }
+
+      if (ts.isJsxElement(node) && ts.isIdentifier(node.openingElement.tagName)) {
+        const tag = node.openingElement.tagName.text;
+        if (tag === 'AlertDialogTitle' || tag === 'DialogTitle') {
+          const { start, endings } = dialogTitleText(node);
+          const mustAsk = tag === 'AlertDialogTitle' || CONFIRM_TITLE_ACTION.test(start);
+          if (mustAsk && endings && endings.some((ending) => !endsAsQuestion(ending))) {
+            report(node, `${tag} "${start}…" confirms an action and must be written as a question ending in 「？」 (DESIGN.md §4 对话框)`);
+          }
+        }
+      }
+
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+        && ts.isIdentifier(node.tagName)
+        && node.tagName.text === 'ConfirmDiscardDialog') {
+        for (const attribute of node.attributes.properties) {
+          if (!ts.isJsxAttribute(attribute) || !ts.isIdentifier(attribute.name) || attribute.name.text !== 'title' || !attribute.initializer) continue;
+          const init = attribute.initializer;
+          const endings = ts.isStringLiteral(init) ? [init.text] : ts.isJsxExpression(init) && init.expression ? literalEndings(init.expression) : null;
+          if (endings && endings.some((ending) => ending !== '' && !endsAsQuestion(ending))) {
+            report(attribute, 'ConfirmDiscardDialog title confirms an action and must be written as a question ending in 「？」 (DESIGN.md §4 对话框)');
+          }
+        }
+      }
+
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+  }
 }
 
 async function validateWebAstAndCopyGuardrails(root: string, errors: string[]): Promise<void> {
@@ -940,6 +1115,7 @@ export async function validateDesignSystem(rawRoot = defaultRoot): Promise<{ err
   await validateImeSafeEnterHandlers(root, errors);
   await validateFactTileProps(root, errors);
   await validateWebAstAndCopyGuardrails(root, errors);
+  await validateOperatorCopyGates(root, errors);
   await validateWebModuleGraph(root, errors);
   await validateWebFileLinesRatchet(root, errors);
   await validateRouteTreeFreshness(root, errors);

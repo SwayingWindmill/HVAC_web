@@ -12,7 +12,7 @@ import { bucketLabel, relativeChange, type Granularity } from '@/features/energy
 import { formatDecimal } from '@/lib/operator-format';
 import { isPlainRecord } from '@/lib/typed';
 import { cn } from '@/lib/utils';
-import { EQUIPMENT_ORDER, type Breakdown, type EquipmentCategory } from '../breakdown-model';
+import { EQUIPMENT_ORDER, formatEnergyKWh as kWh, type Breakdown, type EquipmentCategory } from '../breakdown-model';
 import type { useEnergyBreakdown } from '../query';
 
 // Where the period's electricity went, for the energy page: the total meter flowing to each
@@ -47,7 +47,6 @@ const chartConfig = Object.fromEntries(
   EQUIPMENT_ORDER.map((category) => [category, { label: CATEGORY_LABEL[category], color: CATEGORY_COLOR[category] }]),
 ) satisfies ChartConfig;
 
-const kWh = (value: number) => (value >= 10_000 ? `${formatDecimal(value / 1000, 2)} MWh` : `${formatDecimal(value, 0)} kWh`);
 const percent = (share: number) => `${formatDecimal(share * 100, 1)}%`;
 const dash = <span className="text-muted-foreground">—</span>;
 /** Whole kWh, without a minus sign on a difference that rounds to nothing. */

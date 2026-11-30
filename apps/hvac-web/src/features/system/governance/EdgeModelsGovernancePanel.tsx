@@ -177,7 +177,7 @@ export function EdgeModelsGovernancePanel({
       <Panel aria-label="端侧模型与超参治理概览">
         <PanelHeader
           title="端侧 AI 模型与控制超参托管"
-          caption="托管端侧寻优与故障诊断模型超参；校验硬件物理边界与硬实时安全点位，经审批后通过配置影子热更新并监测影子偏差。"
+          caption="托管端侧节能优化与故障诊断模型参数；校验硬件物理边界与硬实时安全点位，经审批后通过配置影子热更新并监测影子偏差。"
           action={
             <div className="flex items-center gap-2">
               {canManage ? (

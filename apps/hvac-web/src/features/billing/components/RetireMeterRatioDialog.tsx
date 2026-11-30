@@ -152,7 +152,7 @@ export function RetireMeterRatioDialog({
         className="sm:max-w-md"
       >
         <DialogHeader>
-          <DialogTitle>终止倍率版本</DialogTitle>
+          <DialogTitle>终止这个倍率版本？</DialogTitle>
           <DialogDescription>
             {retiringRatio
               ? `设置该版本（自 ${formatTime(retiringRatio.effectiveFrom, timezone)} 起生效，云端乘数 ×${formatMultiplier(retiringRatio.cloudMultiplier)}）的生效结束时间；终止后可为后续时段创建新的倍率版本。`

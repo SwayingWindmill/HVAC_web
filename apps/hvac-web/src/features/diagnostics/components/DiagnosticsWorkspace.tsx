@@ -25,7 +25,8 @@ import { LOW_DELTA_T, lowDeltaTTarget, meterOf, operatingCondition, ruleFor, sev
 import { SEVERITY } from '../finding-presentation';
 import { diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, siteFindingsQuery, type EvaluationOutcome } from '../query';
 import { FindingDetail } from './FindingDetail';
-import { DiagnosticsViewToggle, WaveformCapturePanel } from './WaveformCapturePanel';
+import { DiagnosticsViewToggle } from './DiagnosticsViewToggle';
+import { WaveformCapturePanel } from './WaveformCapturePanel';
 
 const DAY_MS = 86_400_000;
 const DELTA_T_KEY = 'btu_meter.temperature_difference';
@@ -303,7 +304,7 @@ export function DiagnosticsWorkspace() {
                               <span className="font-mono text-xs whitespace-nowrap text-subtle-foreground">{clock(finding.evaluationTo, site.timezone)}</span>
                               <span className="col-span-2 col-start-2 truncate text-xs text-muted-foreground">
                                 {assetName(finding.assetId)}
-                                {' · '}<span className="tabular-nums">{formatDecimal(finding.observedValue, 1)} / {formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}</span>
+                                {' · '}<span className="tabular-nums">{formatDecimal(finding.observedValue, 1)} {finding.valueUnit}</span>
                                 {' · '}{level.label}
                               </span>
                             </button>

@@ -2,7 +2,7 @@ import { Panel, PanelHeader } from '@/blocks/panel';
 import { InfoTip } from '@/components/info-tip';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Breakdown } from '@/features/breakdown/breakdown-model';
+import { formatEnergyKWh, type Breakdown } from '@/features/breakdown/breakdown-model';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import {
@@ -31,27 +31,21 @@ const BALANCE_PRESENTATION: Readonly<Record<MeterBalanceStatus, BalancePresentat
     diffClassName: 'text-warning-text',
   },
   SUBMETER_EXCEEDS_MAIN: {
-    badgeText: '▲ 设备合计高于主计量',
+    badgeText: '▲ 设备电表合计高于总电表',
     variant: 'destructive',
     diffClassName: 'text-destructive-text',
   },
   NO_MAIN_METER: {
-    badgeText: '○ 暂无冷站主计量',
+    badgeText: '○ 暂无空调总电表读数',
     variant: 'outline',
     diffClassName: 'text-muted-foreground',
   },
 };
 
-function formatEnergy(value: number): string {
-  return Math.abs(value) >= 10_000
-    ? `${formatDecimal(value / 1000, 2)} MWh`
-    : `${formatDecimal(value, 1)} kWh`;
-}
-
 function formatSignedEnergy(value: number): string {
-  const roundedZero = Math.abs(value) < 0.05 ? 0 : value;
+  const roundedZero = Math.abs(value) < 0.5 ? 0 : value;
   const prefix = roundedZero > 0 ? '+' : '';
-  return `${prefix}${formatEnergy(roundedZero)}`;
+  return `${prefix}${formatEnergyKWh(roundedZero)}`;
 }
 
 function formatSignedRatio(ratio: number): string {
@@ -63,12 +57,14 @@ function formatSignedRatio(ratio: number): string {
 
 function EfficiencyTile({
   label,
+  hint,
   value,
   unit,
   note,
   swatch,
 }: {
   readonly label: string;
+  readonly hint?: string;
   readonly value: string | null;
   readonly unit?: string;
   readonly note: string;
@@ -85,6 +81,7 @@ function EfficiencyTile({
           />
         ) : null}
         <span className="truncate">{label}</span>
+        {hint ? <InfoTip>{hint}</InfoTip> : null}
       </span>
       <span className="text-[22px] leading-7 font-semibold tracking-[-0.02em] tabular-nums">
         {value === null ? <span className="text-muted-foreground">—</span> : value}
@@ -129,7 +126,7 @@ export function LayeredEfficiencyStrip({
     available: boolean,
     formulaNote: string,
   ) => {
-    if (!breakdown) return '暂无设备计量数据';
+    if (!breakdown) return '暂无设备电表数据';
     if (!categoryMetered(category)) return '未单独计量';
     if (hasCooling && !available) return '读数超出合理范围';
     return formulaNote;
@@ -146,14 +143,16 @@ export function LayeredEfficiencyStrip({
     },
     {
       key: 'chilledPumpWtf',
-      label: '冷冻泵输送系数 WTF',
+      label: '冷冻泵输送系数',
+      hint: '输送系数（WTF）：每 1 kWh 水泵用电输送的冷量，越高越省电。',
       value: efficiency.chilledPumpWtf === null ? null : formatDecimal(efficiency.chilledPumpWtf, 1),
       swatch: 'var(--chart-2)',
       note: subMeterNote('CHILLED_WATER_PUMP', efficiency.chilledPumpWtf !== null, '供冷量 ÷ 冷冻水泵用电'),
     },
     {
       key: 'coolingPumpWtf',
-      label: '冷却泵输送系数 WTF',
+      label: '冷却泵输送系数',
+      hint: '输送系数（WTF）：每 1 kWh 水泵用电输送的冷量，越高越省电。',
       value: efficiency.coolingPumpWtf === null ? null : formatDecimal(efficiency.coolingPumpWtf, 1),
       swatch: 'var(--chart-3)',
       note: subMeterNote('COOLING_WATER_PUMP', efficiency.coolingPumpWtf !== null, '供冷量 ÷ 冷却水泵用电'),
@@ -167,7 +166,7 @@ export function LayeredEfficiencyStrip({
       unit: '%',
       swatch: 'var(--chart-4)',
       note: !breakdown
-        ? '暂无设备计量数据'
+        ? '暂无设备电表数据'
         : !categoryMetered('COOLING_TOWER')
           ? '未单独计量'
           : '冷却塔用电 ÷ 整站空调用电',
@@ -181,7 +180,7 @@ export function LayeredEfficiencyStrip({
           <span className="flex items-center gap-1.5">
             系统能效分层与计量校核
             <InfoTip>
-              分层查看冷机、水泵、冷却塔的运行能效，并核对冷站主计量与各设备计量之和的偏差（超过 ±5% 时提示核对）
+              分层查看冷机、水泵、冷却塔的运行能效，并核对空调总电表与各设备电表合计的偏差（超过 ±5% 时提示核对）
             </InfoTip>
           </span>
         )}
@@ -193,6 +192,7 @@ export function LayeredEfficiencyStrip({
           <EfficiencyTile
             key={tile.key}
             label={tile.label}
+            hint={'hint' in tile ? tile.hint : undefined}
             value={tile.value}
             unit={'unit' in tile ? tile.unit : undefined}
             swatch={'swatch' in tile ? tile.swatch : undefined}
@@ -203,15 +203,15 @@ export function LayeredEfficiencyStrip({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-muted/30 px-5 py-3 text-xs text-muted-foreground tabular-nums">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <span>
-            冷站主计量{' '}
+            空调总用电{' '}
             <strong className="font-medium text-foreground">
-              {balance.mainMeterKWh !== null ? formatEnergy(balance.mainMeterKWh) : '暂无数据'}
+              {balance.mainMeterKWh !== null ? formatEnergyKWh(balance.mainMeterKWh) : '暂无数据'}
             </strong>
           </span>
           <span>
-            设备计量合计{' '}
+            设备电表合计{' '}
             <strong className="font-medium text-foreground">
-              {formatEnergy(balance.subMeteredKWh)}
+              {formatEnergyKWh(balance.subMeteredKWh)}
             </strong>
           </span>
         </div>
@@ -224,7 +224,7 @@ export function LayeredEfficiencyStrip({
               </strong>
             </span>
           ) : (
-            <span>待冷站主计量读数接入后核对差额</span>
+            <span>空调总电表有读数后核对差额</span>
           )}
         </div>
       </div>

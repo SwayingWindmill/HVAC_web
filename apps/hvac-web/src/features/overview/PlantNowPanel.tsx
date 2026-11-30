@@ -99,7 +99,7 @@ export function PlantNowPanel({ plant, registryState, siteId, timeZone }: {
             实时 COP
             <InfoTip>冷站瞬时制冷量 ÷ 冷站总功率。温差相对探头误差过小时照常计算，标「低可信」并给出区间，这段不计入能效均值、故障诊断和节能验证。</InfoTip>
           </span>
-          <span className="text-[28px] leading-8 font-semibold tracking-[-0.03em] tabular-nums">
+          <span className="text-2xl leading-[29px] font-semibold tracking-[-0.03em] tabular-nums">
             {plant.plantCop === null ? <span className="text-muted-foreground">—</span> : <>{formatDecimal(plant.plantCop, 2)}{plant.plantCopLowConfidence ? <LowConfidenceBadge className="align-middle" /> : null}</>}
           </span>
           <span className="text-xs text-muted-foreground">

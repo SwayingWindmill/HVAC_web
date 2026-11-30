@@ -77,12 +77,12 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
   const layered = page.getByRole('region', { name: '系统能效分层与计量校核' });
   await expect(layered).toBeVisible();
   await expect(layered).toContainText('冷机 COP');
-  await expect(layered).toContainText('冷冻泵输送系数 WTF');
-  await expect(layered).toContainText('冷却泵输送系数 WTF');
+  await expect(layered).toContainText('冷冻泵输送系数');
+  await expect(layered).toContainText('冷却泵输送系数');
   await expect(layered).toContainText('冷却塔电耗占比');
   await expect(layered).toContainText('● 平衡');
-  await expect(layered).toContainText('冷站主计量 3,649.2 kWh');
-  await expect(layered).toContainText('设备计量合计 3,601.3 kWh');
+  await expect(layered).toContainText('空调总用电 3,649 kWh');
+  await expect(layered).toContainText('设备电表合计 3,601 kWh');
 
   const machines = flow.getByRole('table', { name: '设备用电' }).getByRole('row');
   await expect(machines.nth(1)).toContainText('CHILLER-01冷水机组1,852');

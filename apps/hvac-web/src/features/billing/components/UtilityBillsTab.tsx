@@ -28,7 +28,7 @@ const SCOPE_FILTERS: readonly {
 }[] = [
   { value: 'ALL', label: '全部表计' },
   { value: 'CHILLER_PLANT', label: '冷站专变' },
-  { value: 'WHOLE_BUILDING', label: '整栋总表' },
+  { value: 'WHOLE_BUILDING', label: '整栋总电表' },
 ];
 
 const STATUS_FILTERS: readonly {
@@ -204,7 +204,7 @@ export function UtilityBillsTab({
       <p className="max-w-md text-xs text-muted-foreground">
         {scopeFilter || statusFilter
           ? '可切换上方表计范围或状态筛选查看其他账期记录。'
-          : '收到供电局月度电费发票或结算通知单后在此录入，即可核对冷站专变计量偏差或折算整栋总表中的冷站分摊电费。'}
+          : '收到供电局月度电费发票或结算通知单后在此录入，即可核对冷站专变计量偏差或折算整栋总电表中的冷站分摊电费。'}
       </p>
       {!scopeFilter && !statusFilter && canManageBilling ? (
         <Button type="button" size="sm" variant="outline" onClick={onOpenCreateBillDialog}>

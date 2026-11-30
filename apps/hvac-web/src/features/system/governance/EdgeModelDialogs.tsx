@@ -93,7 +93,7 @@ export function RegisterEdgeModelDialog({
   const [domain, setDomain] = useState<EdgeModelDomain>('EDGE_CONTROL');
   const [modelKey, setModelKey] = useState('chiller-cop-opt');
   const [version, setVersion] = useState('1.2.0');
-  const [name, setName] = useState('冷机 COP 节能寻优参数集');
+  const [name, setName] = useState('冷机 COP 节能优化参数集');
   const [maxDeviation, setMaxDeviation] = useState('1.2');
   const [supplyMin, setSupplyMin] = useState('6.5');
   const [supplyMax, setSupplyMax] = useState('11.0');
@@ -197,7 +197,7 @@ export function RegisterEdgeModelDialog({
             <Select value={domain} disabled={mutation.isPending} onValueChange={handleDomainChange}>
               <SelectTrigger id="em-domain"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="EDGE_CONTROL">端侧节能寻优</SelectItem>
+                <SelectItem value="EDGE_CONTROL">端侧节能优化</SelectItem>
                 <SelectItem value="EDGE_FDD">端侧故障诊断</SelectItem>
               </SelectContent>
             </Select>
@@ -569,7 +569,7 @@ export function RollbackEdgeModelDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RotateCcw className="size-4 text-destructive" aria-hidden="true" />
-            端侧版本一键回退
+            回退当前端侧版本？
           </DialogTitle>
           <DialogDescription>
             立即停用当前版本 {deployment?.version ?? ''}，并自动恢复上一个已审批历史版本或站点内置规则基线。

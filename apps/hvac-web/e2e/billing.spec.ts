@@ -110,7 +110,7 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   await expect(createDialog).toBeVisible();
 
   await createDialog.getByRole('combobox', { name: '供电局表计范围' }).click();
-  await page.getByRole('option', { name: '整栋总表' }).click();
+  await page.getByRole('option', { name: '整栋总电表' }).click();
 
   await createDialog.getByRole('textbox', { name: '抄表起始日期' }).fill('2026-09-25');
   await createDialog.getByRole('textbox', { name: '抄表截止日期（含当日）' }).fill('2026-10-24');
@@ -209,7 +209,7 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   await page.goto(`/reports?site=${SITE_ID}&month=2026-10`);
   const report = page.getByRole('article', { name: /2026 年 10 月能源报告/ });
   await expect(report).toContainText('供电局结算电费单（○ 已确认归档');
-  await expect(report).toContainText('整栋总表 · 供电局抄表周期：2026-09-25 至 2026-10-24');
+  await expect(report).toContainText('整栋总电表 · 供电局抄表周期：2026-09-25 至 2026-10-24');
   await expect(report).toContainText('应收总电费 ¥360,000.00');
 
   await report.getByRole('link', { name: '核对详情' }).click();
@@ -423,8 +423,8 @@ test('billing config tab manages site calendar holidays, enforces meter ratio ov
 
   await createdHolidayRow.getByRole('button', { name: /删除/ }).click();
   const deleteHolidayDialog = page
-    .getByRole('dialog', { name: '确认删除节假日' })
-    .or(page.getByRole('alertdialog', { name: '确认删除节假日' }));
+    .getByRole('dialog', { name: '删除这个节假日？' })
+    .or(page.getByRole('alertdialog', { name: '删除这个节假日？' }));
   await expect(deleteHolidayDialog).toBeVisible();
   await deleteHolidayDialog.getByRole('button', { name: '确认删除' }).click();
   await expect(deleteHolidayDialog).toBeHidden();
@@ -451,8 +451,8 @@ test('billing config tab manages site calendar holidays, enforces meter ratio ov
 
   await activeRatioRow.getByRole('button', { name: '终止生效' }).click();
   const retireDialog = page
-    .getByRole('dialog', { name: '终止倍率版本' })
-    .or(page.getByRole('alertdialog', { name: '终止倍率版本' }));
+    .getByRole('dialog', { name: '终止这个倍率版本？' })
+    .or(page.getByRole('alertdialog', { name: '终止这个倍率版本？' }));
   await expect(retireDialog).toBeVisible();
   await fillTemporalField(
     retireDialog.getByLabel('生效结束时间'),

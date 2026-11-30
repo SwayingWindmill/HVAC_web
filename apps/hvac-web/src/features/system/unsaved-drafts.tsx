@@ -51,7 +51,7 @@ export function useUnsavedDraftGuard() {
     <AlertDialog open onOpenChange={(open) => { if (!open) blocker.reset(); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>离开会丢弃未保存内容</AlertDialogTitle>
+          <AlertDialogTitle>离开并丢弃未保存的内容？</AlertDialogTitle>
           <AlertDialogDescription>以下内容尚未保存，离开后不能恢复。</AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="space-y-1 rounded-md border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">

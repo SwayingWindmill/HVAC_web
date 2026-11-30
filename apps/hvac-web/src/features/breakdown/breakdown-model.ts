@@ -1,7 +1,13 @@
+import { formatDecimal } from '@/lib/operator-format';
 // The plant's electricity split by machine. Each machine with a sub-meter reports the energy it
 // drew; the HVAC total meter is the measured whole, and the difference between the two is shown
 // as unallocated, negative when the sub-meters add up past the total. A machine without a
 // sub-meter is listed as unmetered rather than estimated.
+
+/** One energy amount as every panel on the consumption page writes it: whole kWh, or MWh from 10,000 kWh. */
+export function formatEnergyKWh(value: number): string {
+  return Math.abs(value) >= 10_000 ? `${formatDecimal(value / 1000, 2)} MWh` : `${formatDecimal(value, 0)} kWh`;
+}
 
 export const EQUIPMENT_ORDER = ['CHILLER', 'CHILLED_WATER_PUMP', 'COOLING_WATER_PUMP', 'COOLING_TOWER'] as const;
 export type EquipmentCategory = (typeof EQUIPMENT_ORDER)[number];

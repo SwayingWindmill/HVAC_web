@@ -212,7 +212,7 @@ test('diagnostics RULES registers METER_IMBALANCE rule without deprecated copy t
   assert.ok(RULES.some((rule) => rule.findingType === 'METER_IMBALANCE'));
   const found = ruleFor('METER_IMBALANCE');
   assert.equal(found, METER_IMBALANCE_RULE);
-  assert.equal(found?.title, '主计量与设备计量差额偏大');
+  assert.equal(found?.title, '总电表与设备电表差额偏大');
   assert.equal(found?.designValue, 5);
   assert.equal(found?.unit, '%');
 });
