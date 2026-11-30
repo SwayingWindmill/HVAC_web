@@ -103,6 +103,7 @@ The default entry point for non-trivial work is [`poteto-mode`](../poteto-mode/S
 | Establish/troubleshoot SSH & Node-RED tunnel access to EG8200 gateways (project) | [`eg8200-linux-access`](../eg8200-linux-access/SKILL.md) |
 | Add/style shadcn/ui components consistently (project) | [`shadcn`](../shadcn/SKILL.md) |
 | Audit web accessibility, keyboard, focus, and UX quality (project) | [`web-design-guidelines`](../web-design-guidelines/SKILL.md) |
+| Lay out or critique a Web page's question, numbers, hierarchy, and states (project) | [`dashboard-design`](../dashboard-design/SKILL.md) |
 
 ### Not installed separately in `HVAC_web`
 
