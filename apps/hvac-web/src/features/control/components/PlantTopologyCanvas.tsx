@@ -1,6 +1,7 @@
 import { Play, Square } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { EquipmentTile } from '@/components/hvac/equipment-symbol';
+import { PipeRun } from '@/components/hvac/plant-flow-diagram';
 import { Button } from '@/components/ui/button';
 import { deviceStatus, LowConfidenceBadge, ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { HydraulicSchematicModel } from '@/features/operations/realtime/hydraulic-schematic-model';
@@ -111,10 +112,7 @@ function HeaderPipe({
   return (
     <div aria-label={label} className="flex items-center gap-2.5 px-4">
       <span className="w-[72px] shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
-      <div
-        aria-hidden="true"
-        className={cn('h-[3px] min-w-6 flex-1 rounded-full', active ? 'bg-subtle-foreground' : 'bg-border')}
-      />
+      <div className="min-w-6 flex-1"><PipeRun orientation="horizontal" active={active} /></div>
       <span className="shrink-0 text-xs text-muted-foreground">
         {readings.map((entry, index) => (
           <span key={entry.label}>
@@ -261,13 +259,7 @@ function UnitColumn({
       ) : null}
 
       <div className="relative flex flex-col gap-0.5">
-        <div
-          aria-hidden="true"
-          className={cn(
-            'absolute top-5 bottom-5 left-[27px] w-0.5',
-            pipeActive ? 'bg-subtle-foreground' : 'border-l-2 border-dashed border-input-hover',
-          )}
-        />
+        <div className="absolute top-5 bottom-5 left-[24px]"><PipeRun orientation="vertical" active={pipeActive} /></div>
         {chainTargets.map((target) => (
           <TopologyDeviceNode key={target.assetId} target={target} shared={shared} />
         ))}
