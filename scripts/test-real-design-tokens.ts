@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { contrastGrade, contrastRatio, surfaceOf, tinted, TOKEN_GROUPS } from '../apps/hvac-web/src/features/system/design-system/design-tokens.ts';
 import { isOneOf, isPlainRecord } from '../apps/hvac-web/src/lib/typed.ts';
 import { validateDesignSystem } from './check-design-system.ts';
+import { validateDesignSystemIndexFreshness } from './generate-design-system-index.ts';
+import {
+  validateArbitraryStyleRatchet,
+  validateNoRawPaletteColors,
+  validateSealedDesignComponents,
+} from './lib/design-system-style-contracts.ts';
 
 test('contrast follows WCAG: black on white is 21:1, a colour on itself 1:1', () => {
   assert.equal(contrastRatio('#000000', '#ffffff'), 21);
@@ -176,6 +182,19 @@ test('design system check passes on the repository and rejects violations across
       JSON.stringify({ schemaVersion: 1, policy: 'web-non-const-as-cast-ratchet', maxNonConstAsCasts: 0 }),
     );
     writeFileSync(
+      join(sandbox, 'scripts/web-arbitrary-style-baseline.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        policy: 'web-arbitrary-style-token-ratchet',
+        maxTotal: 4,
+        legacyFileCaps: {
+          'apps/hvac-web/src/features/control/ExcludedControl.tsx': 1,
+          'apps/hvac-web/src/features/demo/BadOperatorCopy.tsx': 2,
+          'apps/hvac-web/src/features/demo/GoodOperatorCopy.tsx': 1,
+        },
+      }),
+    );
+    writeFileSync(
       join(sandbox, 'scripts/web-file-lines-baseline.json'),
       JSON.stringify({
         schemaVersion: 1,
@@ -262,6 +281,7 @@ test('design system check passes on the repository and rejects violations across
         '      <ConfirmDiscardDialog title={open ? `删除「${rule.pointCode}」` : ""} />',
         '      <span>端侧节能寻优 · 冷站主计量 · 整栋总表</span>',
         '      <DialogTitle><Icon />端侧版本一键回退</DialogTitle>',
+        '      <span className="text-display">99</span>',
         '    </div>',
         '  );',
         '}',
@@ -370,6 +390,7 @@ test('design system check passes on the repository and rejects violations across
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "冷站主计量"')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "总表"')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:16 DialogTitle "端侧版本一键回退…" confirms an action')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:17 `text-display` is the display size reserved for the page header title')));
     assert.equal(errors.some((entry: string) => entry.includes('GoodOperatorCopy.tsx')), false);
     assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:1 `text-[26px]` is the display size reserved for the page header title')));
     assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:1 UI renders the internal identifier `pointCode`')));
@@ -385,6 +406,88 @@ test('design system check passes on the repository and rejects violations across
     );
     const { errors: slackErrors } = await validateDesignSystem(sandbox);
     assert.ok(slackErrors.some((entry: string) => entry.includes('non-const `as` casts dropped from 5 to 3; tighten scripts/web-as-cast-baseline.json')));
+    assert.ok(slackErrors.some((entry: string) => entry.includes('apps/hvac-web/design-system-index.json is missing')));
+    assert.ok(slackErrors.some((entry: string) => entry.includes('docs/architecture/web-design-system-index.md is missing')));
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test('sealed visual contracts, palette guard, arbitrary style ratchet and index freshness catch regressions', async () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'hvac-style-contracts-'));
+  try {
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/blocks/state'), { recursive: true });
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/components/ui'), { recursive: true });
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/features/demo'), { recursive: true });
+    mkdirSync(join(sandbox, 'docs/architecture'), { recursive: true });
+    mkdirSync(join(sandbox, 'scripts'), { recursive: true });
+
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/global.css'),
+      '@theme inline {\n  --text-micro: 11px;\n}\n:root {\n  --background: #fff;\n}\n.dark {\n  --background: #000;\n}\n',
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/blocks/state/state-card.tsx'),
+      'export interface StateCardProps extends React.ComponentProps<"section"> { readonly title: string; }\nexport function StateCard({ title, className }: StateCardProps) { return <section className={className}>{title}</section>; }\n',
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/components/ui/metric-value.tsx'),
+      'export function MetricValue({ value, className }: { value: number; className?: string }) { return <span className={className}>{value}</span>; }\n',
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/ContractViolations.tsx'),
+      [
+        "import { StateCard } from '@/blocks/state/state-card';",
+        "import { MetricValue as SealedMetric } from '@/blocks/metric-card';",
+        "import { MetricValue } from '@/components/ui/metric-value';",
+        'export function ContractViolations() {',
+        '  return (',
+        '    <div className="text-blue-500 bg-[#123456] text-[11px] rounded-[10px]">',
+        '      <StateCard title="空" className="p-4" />',
+        '      <SealedMetric value="1" className="text-sm" />',
+        '      <MetricValue value={1} className="text-sm" />',
+        '      <span className="text-[var(--chart-1)] w-[320px] grid-cols-[minmax(0,1fr)_var(--aside-width)]" />',
+        '    </div>',
+        '  );',
+        '}',
+      ].join('\n') + '\n',
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/LegacyTokens.tsx'),
+      'export const LegacyTokens = () => <span className="text-[11px]" />;\n',
+    );
+    writeFileSync(
+      join(sandbox, 'scripts/web-arbitrary-style-baseline.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        policy: 'web-arbitrary-style-token-ratchet',
+        maxTotal: 1,
+        legacyFileCaps: {
+          'apps/hvac-web/src/features/demo/LegacyTokens.tsx': 3,
+        },
+      }),
+    );
+    writeFileSync(join(sandbox, 'apps/hvac-web/design-system-index.json'), '{ "stale": true }\n');
+    writeFileSync(join(sandbox, 'docs/architecture/web-design-system-index.md'), '# stale\n');
+
+    const contractErrors: string[] = [];
+    await validateSealedDesignComponents(sandbox, contractErrors);
+    await validateNoRawPaletteColors(sandbox, contractErrors);
+    await validateArbitraryStyleRatchet(sandbox, contractErrors);
+    validateDesignSystemIndexFreshness(sandbox, contractErrors);
+
+    assert.ok(contractErrors.some((entry) => entry.includes('state-card.tsx:1 StateCardProps must omit \'className\'')));
+    assert.ok(contractErrors.some((entry) => entry.includes('state-card.tsx:2 StateCard has a sealed visual contract and must not accept `className`')));
+    assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx:7 StateCard has a sealed visual contract and does not accept className')));
+    assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx:8 MetricValue has a sealed visual contract and does not accept className')));
+    assert.equal(contractErrors.some((entry) => entry.includes('ContractViolations.tsx:9')), false, 'must not flag @/components/ui/metric-value');
+    assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx:6 avoid raw Tailwind palette class `text-blue-500`')));
+    assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx:6 avoid hardcoded colour class `bg-[#123456]`')));
+    assert.equal(contractErrors.some((entry) => entry.includes('text-[var(--chart-1)]')), false);
+    assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx introduces 2 arbitrary Tailwind style token(s)')));
+    assert.ok(contractErrors.some((entry) => entry.includes('LegacyTokens.tsx arbitrary Tailwind style tokens dropped from 3 to 1; tighten')));
+    assert.ok(contractErrors.some((entry) => entry.includes('apps/hvac-web/design-system-index.json is stale')));
+    assert.ok(contractErrors.some((entry) => entry.includes('docs/architecture/web-design-system-index.md is stale')));
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
   }

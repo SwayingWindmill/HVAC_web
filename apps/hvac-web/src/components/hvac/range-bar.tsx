@@ -28,7 +28,6 @@ export interface RangeBarProps {
   readonly showValue?: boolean;
   /** Print the normal band ("6.5–8.0") after the bar. */
   readonly showRange?: boolean;
-  readonly className?: string;
 }
 
 const VALUE_TONE: Readonly<Record<RangeSeverity, string>> = {
@@ -44,7 +43,7 @@ const MARKER_TONE: Readonly<Record<RangeSeverity, string>> = {
 };
 
 /** A reading beside its normal band: a bullet graph in plain markup, quiet while in range. */
-export function RangeBar({ value, normal, alarm, domain, unit, precision = 1, label, showValue = true, showRange = true, className }: RangeBarProps) {
+export function RangeBar({ value, normal, alarm, domain, unit, precision = 1, label, showValue = true, showRange = true }: RangeBarProps) {
   const verdict = classifyRange(value, normal, alarm);
   const geometry = buildRangeBarGeometry(value, normal, domain);
   const unitText = formatTelemetryUnit(unit);
@@ -54,7 +53,7 @@ export function RangeBar({ value, normal, alarm, domain, unit, precision = 1, la
   const spoken = [label, valueText, unitText, `正常范围 ${rangeText}`, RANGE_POSITION_LABELS[verdict.position]].filter(Boolean).join(' ');
 
   return (
-    <div data-slot="range-bar" data-position={verdict.position} role="img" aria-label={spoken} className={cn('flex min-w-0 items-center gap-2', className)}>
+    <div data-slot="range-bar" data-position={verdict.position} role="img" aria-label={spoken} className="flex min-w-0 items-center gap-2">
       {showValue ? (
         <span className={cn('inline-flex shrink-0 items-center gap-1 text-sm leading-5 font-semibold tabular-nums', VALUE_TONE[verdict.severity])}>
           {verdict.severity !== 'none' ? <SeverityMark level={verdict.severity} label="" /> : null}
@@ -77,7 +76,7 @@ export function RangeBar({ value, normal, alarm, domain, unit, precision = 1, la
           />
         )}
       </span>
-      {showRange ? <span className="shrink-0 font-mono text-[11px] leading-4 text-subtle-foreground tabular-nums">{rangeText}</span> : null}
+      {showRange ? <span className="shrink-0 font-mono text-micro text-subtle-foreground tabular-nums">{rangeText}</span> : null}
     </div>
   );
 }

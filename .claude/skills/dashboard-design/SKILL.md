@@ -16,10 +16,10 @@ metadata:
 This is a pinned copy of the upstream skill. On HVAC Web it supplies the **method** (question → numbers → problem
 rules → layout → states → QA), not the look. When anything below disagrees with the repository, the repository wins:
 
-1. `DESIGN.md` wins on every token, size, colour, radius, font, density and copy rule. Ignore the upstream house
+1. `DESIGN.md` wins on every token, size, colour, radius, font, density and copy rule. Read `docs/architecture/web-design-system-index.md` first for exact token classes (`text-display`, `text-metric-lg`, `text-metric-md`, `text-micro`, `max-w-sheet`, etc.) and sealed component props (`PageSkeleton`, `src/blocks/*`, `src/components/hvac/*`); never pass `className` to sealed blocks. Ignore the upstream house
    style (light grey page, `rounded-2xl` cards, #3e63dd blue, 28–32 px KPI values, 14 px base text, pastel bars,
    letter avatars) and the phone, SwiftUI and ultrawide guidance: HVAC Web is desktop only, 1440 baseline, 1280 minimum.
-2. Pick the page skeleton from `DESIGN.md` §5 page archetypes first; use [layout-ideas.md](references/layout-ideas.md)
+2. Pick the page skeleton from `DESIGN.md` §5 page archetypes and build with `PageSkeleton` / `src/blocks/*` / `src/components/hvac/*` first; use [layout-ideas.md](references/layout-ideas.md)
    only to choose inside an archetype.
 3. Control and realtime pages follow the high-performance HMI rules in `DESIGN.md` §5.4 over the upstream colour
    advice; command safety stays in `docs/specs/operations-control.md`.

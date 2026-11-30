@@ -1,0 +1,2413 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "fonts": {
+      "--font-sans": "\"Geist Variable\", \"PingFang SC\", \"Microsoft YaHei\", \"Hiragino Sans GB\", \"Noto Sans SC\", \"WenQuanYi Micro Hei\", system-ui, sans-serif",
+      "--font-mono": "\"Geist Mono Variable\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    },
+    "easings": {
+      "--ease-out": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "--ease-in": "cubic-bezier(0.4, 0, 1, 1)"
+    },
+    "layoutVars": {
+      "--header-height": "52px",
+      "--aside-width": "352px"
+    },
+    "typography": [
+      {
+        "token": "--text-micro",
+        "className": "text-micro",
+        "fontSize": "11px",
+        "lineHeight": "16px",
+        "letterSpacing": null,
+        "note": "单位、坐标轴、徽章、键位"
+      },
+      {
+        "token": "--text-xs",
+        "className": "text-xs",
+        "fontSize": "12px",
+        "lineHeight": "18px",
+        "letterSpacing": null,
+        "note": "说明、元信息、字段标签"
+      },
+      {
+        "token": "--text-sm",
+        "className": "text-sm",
+        "fontSize": "13px",
+        "lineHeight": "20px",
+        "letterSpacing": null,
+        "note": "正文、表格、菜单、按钮"
+      },
+      {
+        "token": "--text-title",
+        "className": "text-title",
+        "fontSize": "14px",
+        "lineHeight": "20px",
+        "letterSpacing": null,
+        "note": "面板标题、小节标题"
+      },
+      {
+        "token": "--text-metric-md",
+        "className": "text-metric-md",
+        "fontSize": "16px",
+        "lineHeight": "22px",
+        "letterSpacing": "-0.02em",
+        "note": "卡内次数值、详情事实"
+      },
+      {
+        "token": "--text-metric-lg",
+        "className": "text-metric-lg",
+        "fontSize": "24px",
+        "lineHeight": "29px",
+        "letterSpacing": "-0.03em",
+        "note": "指标页签与数字条主数值"
+      },
+      {
+        "token": "--text-display",
+        "className": "text-display",
+        "fontSize": "26px",
+        "lineHeight": "32px",
+        "letterSpacing": "-0.03em",
+        "note": "仅限 PageHeader / 登录页主标题（禁止他处使用）"
+      }
+    ],
+    "radii": [
+      {
+        "token": "--radius-sm",
+        "className": "rounded-sm",
+        "value": "4px"
+      },
+      {
+        "token": "--radius-md",
+        "className": "rounded-md",
+        "value": "6px"
+      },
+      {
+        "token": "--radius-lg",
+        "className": "rounded-lg",
+        "value": "8px"
+      },
+      {
+        "token": "--radius-xl",
+        "className": "rounded-xl",
+        "value": "10px"
+      },
+      {
+        "token": "--radius-2xl",
+        "className": "rounded-2xl",
+        "value": "12px"
+      }
+    ],
+    "containers": [
+      {
+        "token": "--container-aside",
+        "className": "max-w-aside",
+        "value": "352px"
+      },
+      {
+        "token": "--container-dialog-sm",
+        "className": "max-w-dialog-sm",
+        "value": "440px"
+      },
+      {
+        "token": "--container-sheet",
+        "className": "max-w-sheet",
+        "value": "480px"
+      },
+      {
+        "token": "--container-dialog",
+        "className": "max-w-dialog",
+        "value": "560px"
+      },
+      {
+        "token": "--container-sheet-wide",
+        "className": "max-w-sheet-wide",
+        "value": "640px"
+      }
+    ],
+    "elevations": [
+      {
+        "token": "--shadow-xs",
+        "className": "shadow-xs",
+        "value": "var(--elevation-xs)"
+      },
+      {
+        "token": "--shadow-md",
+        "className": "shadow-md",
+        "value": "var(--elevation-md)"
+      },
+      {
+        "token": "--shadow-lg",
+        "className": "shadow-lg",
+        "value": "var(--elevation-lg)"
+      }
+    ],
+    "colors": [
+      {
+        "name": "background",
+        "group": "表面",
+        "role": "页面画布底色",
+        "light": "#f7f7f8",
+        "dark": "#0b0b0d"
+      },
+      {
+        "name": "foreground",
+        "group": "文字与界面",
+        "role": "正文",
+        "light": "#18181b",
+        "dark": "#f4f4f5",
+        "against": "background",
+        "contrastUse": "text"
+      },
+      {
+        "name": "card",
+        "group": "表面",
+        "role": "白色面板底色",
+        "light": "#ffffff",
+        "dark": "#141417"
+      },
+      {
+        "name": "card-foreground",
+        "group": "文字与界面",
+        "role": "卡片文字",
+        "light": "#18181b",
+        "dark": "#f4f4f5",
+        "against": "card",
+        "contrastUse": "text"
+      },
+      {
+        "name": "popover",
+        "group": "表面",
+        "role": "浮层与菜单底色",
+        "light": "#ffffff",
+        "dark": "#1b1b20"
+      },
+      {
+        "name": "popover-foreground",
+        "group": "文字与界面",
+        "role": "浮层正文",
+        "light": "#18181b",
+        "dark": "#f4f4f5"
+      },
+      {
+        "name": "primary",
+        "group": "品牌与操作",
+        "role": "主按钮、选中项",
+        "light": "#3f5bd9",
+        "dark": "#7b93ff",
+        "against": "background",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "primary-foreground",
+        "group": "品牌与操作",
+        "role": "主按钮文字",
+        "light": "#ffffff",
+        "dark": "#0b1030",
+        "against": "primary",
+        "contrastUse": "text"
+      },
+      {
+        "name": "primary-hover",
+        "group": "品牌与操作",
+        "role": "主操作悬停色",
+        "light": "#3550c7",
+        "dark": "#93a7ff"
+      },
+      {
+        "name": "primary-soft",
+        "group": "品牌与操作",
+        "role": "主强调浅底色",
+        "light": "#eef1fd",
+        "dark": "#1c2340"
+      },
+      {
+        "name": "primary-line",
+        "group": "品牌与操作",
+        "role": "主强调浅边框",
+        "light": "#c9d2f7",
+        "dark": "#2e3b70"
+      },
+      {
+        "name": "secondary",
+        "group": "表面",
+        "role": "表头与分段控件底色",
+        "light": "#f4f4f5",
+        "dark": "#222228"
+      },
+      {
+        "name": "secondary-foreground",
+        "group": "文字与界面",
+        "role": "次要按钮文字",
+        "light": "#3f3f46",
+        "dark": "#d4d4d8",
+        "against": "secondary",
+        "contrastUse": "text"
+      },
+      {
+        "name": "muted",
+        "group": "表面",
+        "role": "次级底色",
+        "light": "#f7f7f9",
+        "dark": "#1b1b20"
+      },
+      {
+        "name": "muted-foreground",
+        "group": "文字与界面",
+        "role": "辅助文字",
+        "light": "#52525b",
+        "dark": "#a1a1aa",
+        "against": "background",
+        "contrastUse": "text"
+      },
+      {
+        "name": "subtle-foreground",
+        "group": "文字与界面",
+        "role": "次级说明、单位与时间戳",
+        "light": "#6c6c75",
+        "dark": "#8b8b96",
+        "against": "background",
+        "contrastUse": "text"
+      },
+      {
+        "name": "accent",
+        "group": "表面",
+        "role": "悬停与浅高亮底色",
+        "light": "#f4f4f5",
+        "dark": "#222228"
+      },
+      {
+        "name": "accent-foreground",
+        "group": "文字与界面",
+        "role": "悬停高亮文字",
+        "light": "#18181b",
+        "dark": "#f4f4f5"
+      },
+      {
+        "name": "border",
+        "group": "文字与界面",
+        "role": "分隔线",
+        "light": "#e7e7ea",
+        "dark": "#27272c",
+        "against": "background",
+        "contrastUse": "decorative"
+      },
+      {
+        "name": "divider",
+        "group": "边框与焦点",
+        "role": "面板内部分隔线",
+        "light": "#f0f0f2",
+        "dark": "#1f1f24"
+      },
+      {
+        "name": "input",
+        "group": "边框与焦点",
+        "role": "输入框与控件边框",
+        "light": "#dedee3",
+        "dark": "#34343b"
+      },
+      {
+        "name": "input-hover",
+        "group": "边框与焦点",
+        "role": "控件悬停边框",
+        "light": "#c8c8cf",
+        "dark": "#46464f"
+      },
+      {
+        "name": "ring",
+        "group": "品牌与操作",
+        "role": "键盘焦点环",
+        "light": "#3f5bd9",
+        "dark": "#7b93ff",
+        "against": "background",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "ring-soft",
+        "group": "边框与焦点",
+        "role": "键盘焦点 3px 外圈",
+        "light": "rgba(63,91,217,0.22)",
+        "dark": "rgba(123,147,255,0.3)"
+      },
+      {
+        "name": "destructive",
+        "group": "状态",
+        "role": "故障与危险操作主色",
+        "light": "#d92d20",
+        "dark": "#d9383a"
+      },
+      {
+        "name": "destructive-foreground",
+        "group": "品牌与操作",
+        "role": "危险按钮文字",
+        "light": "#ffffff",
+        "dark": "#ffffff",
+        "against": "destructive",
+        "contrastUse": "text"
+      },
+      {
+        "name": "destructive-hover",
+        "group": "状态",
+        "role": "危险按钮悬停色",
+        "light": "#c4271b",
+        "dark": "#f05a5f"
+      },
+      {
+        "name": "destructive-soft",
+        "group": "状态",
+        "role": "故障状态浅底色",
+        "light": "#fdeceb",
+        "dark": "#3a1716"
+      },
+      {
+        "name": "destructive-text",
+        "group": "状态",
+        "role": "故障、错误",
+        "light": "#b42318",
+        "dark": "#ff8f89",
+        "against": "destructive-soft",
+        "contrastUse": "text"
+      },
+      {
+        "name": "destructive-ring",
+        "group": "状态",
+        "role": "危险焦点外圈",
+        "light": "rgba(217,45,32,0.2)",
+        "dark": "rgba(240,96,90,0.3)"
+      },
+      {
+        "name": "success",
+        "group": "状态",
+        "role": "运行圆点",
+        "light": "#1f9d55",
+        "dark": "#3fbf7f",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "success-soft",
+        "group": "状态",
+        "role": "正常状态浅底色",
+        "light": "#e8f6ee",
+        "dark": "#11301f"
+      },
+      {
+        "name": "success-text",
+        "group": "状态",
+        "role": "正常、已执行",
+        "light": "#18794e",
+        "dark": "#5fd497",
+        "against": "success-soft",
+        "contrastUse": "text"
+      },
+      {
+        "name": "warning",
+        "group": "状态",
+        "role": "需关注圆点",
+        "light": "#d97706",
+        "dark": "#f5b453",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "warning-soft",
+        "group": "状态",
+        "role": "预警状态浅底色",
+        "light": "#fef3e2",
+        "dark": "#33240c"
+      },
+      {
+        "name": "warning-text",
+        "group": "状态",
+        "role": "需关注",
+        "light": "#b45309",
+        "dark": "#f5b453",
+        "against": "warning-soft",
+        "contrastUse": "text"
+      },
+      {
+        "name": "severity-critical",
+        "group": "告警级别",
+        "role": "critical",
+        "light": "#d92d20",
+        "dark": "#f0605a",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "severity-major",
+        "group": "告警级别",
+        "role": "major",
+        "light": "#ea580c",
+        "dark": "#fb8c4c",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "severity-minor",
+        "group": "告警级别",
+        "role": "minor",
+        "light": "#d97706",
+        "dark": "#f5b453",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "severity-warning",
+        "group": "告警级别",
+        "role": "warning",
+        "light": "#0284c7",
+        "dark": "#38bdf8",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "severity-info",
+        "group": "告警级别",
+        "role": "info",
+        "light": "#71717a",
+        "dark": "#a1a1aa",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "chart-1",
+        "group": "图表",
+        "role": "系列 1（用电）",
+        "light": "#3f5bd9",
+        "dark": "#6f87f7",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "chart-2",
+        "group": "图表",
+        "role": "系列 2",
+        "light": "#0e9384",
+        "dark": "#16a394",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "chart-3",
+        "group": "图表",
+        "role": "系列 3",
+        "light": "#8b5cf6",
+        "dark": "#9a7cf2",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "chart-4",
+        "group": "图表",
+        "role": "系列 4",
+        "light": "#d6409f",
+        "dark": "#e05a9f",
+        "against": "card",
+        "contrastUse": "graphic"
+      },
+      {
+        "name": "chart-5",
+        "group": "图表",
+        "role": "对照（上一期），总配虚线或图例",
+        "light": "#c4c4c8",
+        "dark": "#52525b",
+        "against": "card",
+        "contrastUse": "decorative"
+      },
+      {
+        "name": "chart-grid",
+        "group": "图表",
+        "role": "图表网格线",
+        "light": "#f1f1f3",
+        "dark": "#1f1f24"
+      },
+      {
+        "name": "chart-axis",
+        "group": "图表",
+        "role": "图表坐标轴线",
+        "light": "#e4e4e7",
+        "dark": "#2c2c32"
+      },
+      {
+        "name": "chart-fill",
+        "group": "图表",
+        "role": "面积图浅填充",
+        "light": "rgba(63,91,217,0.08)",
+        "dark": "rgba(123,147,255,0.14)"
+      },
+      {
+        "name": "chart-now",
+        "group": "图表",
+        "role": "当前时刻参考线",
+        "light": "rgba(24,24,27,0.35)",
+        "dark": "rgba(244,244,245,0.35)"
+      },
+      {
+        "name": "chart-inactive",
+        "group": "图表",
+        "role": "未选中/完整状态中性填充",
+        "light": "#c4c4cc",
+        "dark": "#4a4a52"
+      },
+      {
+        "name": "heat-0",
+        "group": "热力图",
+        "role": "极低热力格底色",
+        "light": "#f1f1f3",
+        "dark": "#1b1b20"
+      },
+      {
+        "name": "heat-1",
+        "group": "热力图",
+        "role": "较低热力格底色",
+        "light": "#dbe1fb",
+        "dark": "#232c4d"
+      },
+      {
+        "name": "heat-2",
+        "group": "热力图",
+        "role": "中等热力格底色",
+        "light": "#93a5ec",
+        "dark": "#3a52b0"
+      },
+      {
+        "name": "heat-3",
+        "group": "热力图",
+        "role": "高热力格底色",
+        "light": "#3f5bd9",
+        "dark": "#7b93ff"
+      },
+      {
+        "name": "sidebar",
+        "group": "侧栏",
+        "role": "侧栏背景",
+        "light": "#ffffff",
+        "dark": "#141417"
+      },
+      {
+        "name": "sidebar-foreground",
+        "group": "文字与界面",
+        "role": "侧栏文字",
+        "light": "#3f3f46",
+        "dark": "#d4d4d8",
+        "against": "sidebar",
+        "contrastUse": "text"
+      },
+      {
+        "name": "sidebar-accent",
+        "group": "侧栏",
+        "role": "侧栏当前项底色",
+        "light": "#eef1fd",
+        "dark": "#1c2340"
+      },
+      {
+        "name": "sidebar-accent-foreground",
+        "group": "侧栏",
+        "role": "侧栏当前项文字",
+        "light": "#3f5bd9",
+        "dark": "#7b93ff"
+      },
+      {
+        "name": "sidebar-border",
+        "group": "侧栏",
+        "role": "侧栏边框",
+        "light": "#e7e7ea",
+        "dark": "#27272c"
+      },
+      {
+        "name": "overlay",
+        "group": "浮层",
+        "role": "模态框遮罩",
+        "light": "rgba(9,9,11,0.32)",
+        "dark": "rgba(0,0,0,0.6)"
+      },
+      {
+        "name": "tooltip",
+        "group": "浮层",
+        "role": "反色提示底色",
+        "light": "#18181b",
+        "dark": "#f4f4f5"
+      },
+      {
+        "name": "tooltip-foreground",
+        "group": "浮层",
+        "role": "反色提示文字",
+        "light": "#fafafa",
+        "dark": "#18181b"
+      },
+      {
+        "name": "information",
+        "group": "状态",
+        "role": "信息状态色（同 primary）",
+        "light": "var(--primary)",
+        "dark": "var(--primary)"
+      },
+      {
+        "name": "sidebar-primary",
+        "group": "侧栏",
+        "role": "侧栏主色",
+        "light": "var(--primary)",
+        "dark": "var(--primary)"
+      },
+      {
+        "name": "sidebar-primary-foreground",
+        "group": "侧栏",
+        "role": "侧栏主色文字",
+        "light": "var(--primary-foreground)",
+        "dark": "var(--primary-foreground)"
+      },
+      {
+        "name": "sidebar-ring",
+        "group": "侧栏",
+        "role": "侧栏焦点环",
+        "light": "var(--ring)",
+        "dark": "var(--ring)"
+      }
+    ],
+    "arbitraryReplacements": [
+      {
+        "legacy": "text-[11px] leading-4 / text-[11px]",
+        "semantic": "text-micro",
+        "scope": "单位、角标、状态徽章、坐标轴"
+      },
+      {
+        "legacy": "text-[12px] leading-[18px]",
+        "semantic": "text-xs",
+        "scope": "说明文字、标签、元信息"
+      },
+      {
+        "legacy": "text-[13px] leading-5",
+        "semantic": "text-sm",
+        "scope": "正文、表格、按钮、菜单"
+      },
+      {
+        "legacy": "text-[14px] leading-5",
+        "semantic": "text-title",
+        "scope": "面板标题、小节标题"
+      },
+      {
+        "legacy": "text-base leading-[22px] tracking-[-0.02em]",
+        "semantic": "text-metric-md",
+        "scope": "次级指标数值"
+      },
+      {
+        "legacy": "text-[24px] leading-[29px] tracking-[-0.03em]",
+        "semantic": "text-metric-lg",
+        "scope": "主数值、数字条主项"
+      },
+      {
+        "legacy": "text-[26px] leading-[30px] tracking-[-0.03em]",
+        "semantic": "text-display",
+        "scope": "仅限 PageHeader 与 SignInPage"
+      },
+      {
+        "legacy": "rounded-[10px]",
+        "semantic": "rounded-xl",
+        "scope": "面板、卡片、设备块、浮层"
+      },
+      {
+        "legacy": "grid-cols-[minmax(0,1fr)_352px]",
+        "semantic": "grid-cols-[minmax(0,1fr)_var(--aside-width)]",
+        "scope": "带固定右栏的主区布局"
+      },
+      {
+        "legacy": "max-w-[480px] / max-w-[560px] / max-w-[640px]",
+        "semantic": "max-w-sheet / max-w-dialog / max-w-sheet-wide",
+        "scope": "侧栏 Sheet 与表单对话框"
+      }
+    ]
+  },
+  "sharedComponents": [
+    {
+      "name": "DataFreshness",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/data-freshness",
+      "sourceFile": "apps/hvac-web/src/components/hvac/data-freshness.tsx",
+      "styleContract": "sealed",
+      "description": "\"数据 23:29\": quiet while fresh, warm with ● and the age once older than the refresh interval.",
+      "props": [
+        {
+          "name": "observedAt",
+          "required": true,
+          "type": "string | number | Date | null | undefined",
+          "description": "When the shown data was observed (ISO string, epoch ms or Date)."
+        },
+        {
+          "name": "refreshIntervalMs",
+          "required": true,
+          "type": "number",
+          "description": "The page's refresh interval; older data than this plus the grace period turns stale."
+        },
+        {
+          "name": "graceMs",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "timeZone",
+          "required": true,
+          "type": "string",
+          "description": "Site time zone for the clock text."
+        },
+        {
+          "name": "now",
+          "required": false,
+          "type": "number",
+          "description": "Fixed clock for tests and screenshots; by default the label re-checks itself on a timer."
+        }
+      ]
+    },
+    {
+      "name": "EquipmentTile",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/equipment-symbol",
+      "sourceFile": "apps/hvac-web/src/components/hvac/equipment-symbol.tsx",
+      "styleContract": "sealed",
+      "description": "The bare symbol tile, for plant diagrams that place their own labels.",
+      "props": [
+        {
+          "name": "kind",
+          "required": true,
+          "type": "EquipmentKind"
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "EquipmentStatus"
+        },
+        {
+          "name": "size",
+          "required": false,
+          "type": "EquipmentSymbolSize"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "type": "string",
+          "description": "Accessible name; omit when a visible label beside the tile already names it."
+        }
+      ]
+    },
+    {
+      "name": "EquipmentSymbol",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/equipment-symbol",
+      "sourceFile": "apps/hvac-web/src/components/hvac/equipment-symbol.tsx",
+      "styleContract": "sealed",
+      "description": "Tile + name + state words: the three-way state encoding of DESIGN.md §5.4.",
+      "props": [
+        {
+          "name": "kind",
+          "required": true,
+          "type": "EquipmentKind"
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "EquipmentStatus"
+        },
+        {
+          "name": "size",
+          "required": false,
+          "type": "EquipmentSymbolSize"
+        },
+        {
+          "name": "name",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Device name, e.g. \"1# 冷机\"; shown above the state words."
+        },
+        {
+          "name": "commandLabel",
+          "required": false,
+          "type": "string",
+          "description": "Replaces \"下发中\" while a command is pending, e.g. \"待现场确认\"."
+        },
+        {
+          "name": "layout",
+          "required": false,
+          "type": "'inline' | 'below'",
+          "description": "`below` stacks the words under the tile for diagram nodes."
+        }
+      ]
+    },
+    {
+      "name": "PageSkeleton",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/page-skeleton",
+      "sourceFile": "apps/hvac-web/src/components/hvac/page-skeleton.tsx",
+      "styleContract": "sealed",
+      "description": "The fixed page order of DESIGN.md §5.2: header → status row → big-number strip → main view (with an optional 352px aside) → breakdown → detail. Missing layers are left out.",
+      "props": [
+        {
+          "name": "header",
+          "required": true,
+          "type": "{ readonly title: ReactNode; readonly description?: ReactNode; /** Beside the title, e.g. a DataFreshness label. */ readonly meta?: ReactNode; /** Period picker, filters and page actions. */ readonly actions?: ReactNode; }",
+          "description": "The page header: the one place the 26px display size is used."
+        },
+        {
+          "name": "status",
+          "required": false,
+          "type": "{ readonly tone: PageStatusTone; readonly text: ReactNode; readonly action?: ReactNode }",
+          "description": "Only for pages with a normal / not-normal answer."
+        },
+        {
+          "name": "metrics",
+          "required": false,
+          "type": "readonly BigNumber[]",
+          "description": "3–6 numbers answering the page question; at most four in metric-lg."
+        },
+        {
+          "name": "main",
+          "required": true,
+          "type": "ReactNode",
+          "description": "The visual anchor: the chart, plant diagram or list where problems show."
+        },
+        {
+          "name": "aside",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Fixed 352px right column beside the main view, e.g. the selected device on a monitoring page."
+        },
+        {
+          "name": "breakdown",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "detail",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "fixed",
+          "required": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "RangeBar",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/range-bar",
+      "sourceFile": "apps/hvac-web/src/components/hvac/range-bar.tsx",
+      "styleContract": "sealed",
+      "description": "A reading beside its normal band: a bullet graph in plain markup, quiet while in range.",
+      "props": [
+        {
+          "name": "value",
+          "required": true,
+          "type": "number | null | undefined"
+        },
+        {
+          "name": "normal",
+          "required": true,
+          "type": "RangeLimits",
+          "description": "The normal band; either side may be left open."
+        },
+        {
+          "name": "alarm",
+          "required": false,
+          "type": "RangeLimits",
+          "description": "Alarm limits beyond the normal band; outside them the mark escalates from ● to ▲."
+        },
+        {
+          "name": "domain",
+          "required": false,
+          "type": "RangeLimits",
+          "description": "Fixed track ends; by default the band is padded by half its width each side."
+        },
+        {
+          "name": "unit",
+          "required": false,
+          "type": "string | null",
+          "description": "Unit as stored (UCUM code such as `Cel`); shown through the telemetry unit formatter."
+        },
+        {
+          "name": "precision",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "label",
+          "required": true,
+          "type": "string",
+          "description": "What the reading is, for the accessible name, e.g. \"冷冻水出水温度\"."
+        },
+        {
+          "name": "showValue",
+          "required": false,
+          "type": "boolean",
+          "description": "Hide the number when the bar sits under a value that is already printed."
+        },
+        {
+          "name": "showRange",
+          "required": false,
+          "type": "boolean",
+          "description": "Print the normal band (\"6.5–8.0\") after the bar."
+        }
+      ]
+    },
+    {
+      "name": "StatusTracker",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/status-tracker",
+      "sourceFile": "apps/hvac-web/src/components/hvac/status-tracker.tsx",
+      "styleContract": "sealed",
+      "description": "One cell per time slot; quiet grey while covered, warm and hatched where the gateway or data was missing.",
+      "props": [
+        {
+          "name": "cells",
+          "required": true,
+          "type": "readonly TrackerCell[]"
+        },
+        {
+          "name": "subject",
+          "required": true,
+          "type": "TrackerSubject",
+          "description": "gateway: online / offline words, warm red for offline; data: complete / gap words, amber for gaps."
+        },
+        {
+          "name": "timeZone",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "required": true,
+          "type": "string",
+          "description": "Accessible name of the strip, e.g. \"1# 网关 今日在线\"."
+        },
+        {
+          "name": "startLabel",
+          "required": false,
+          "type": "string",
+          "description": "Axis text under the first and last cell, e.g. \"00:00\" / \"现在\"."
+        },
+        {
+          "name": "endLabel",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "DataTableBlock",
+      "layer": "block",
+      "importPath": "@/blocks/data-table",
+      "sourceFile": "apps/hvac-web/src/blocks/data-table/data-table-block.tsx",
+      "styleContract": "sealed",
+      "description": "",
+      "inheritedProps": "Omit<ComponentProps<'section'>, 'title' | 'className'>",
+      "props": [
+        {
+          "name": "title",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "actions",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "controls",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "titleId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "children",
+          "required": true,
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "FactTile",
+      "layer": "block",
+      "importPath": "@/blocks/fact-list",
+      "sourceFile": "apps/hvac-web/src/blocks/fact-list/fact-list.tsx",
+      "styleContract": "sealed",
+      "description": "A label over its value, for facts laid out in a grid rather than a list.",
+      "props": [
+        {
+          "name": "label",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "children",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "valueClassName",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "MetricValue",
+      "layer": "block",
+      "importPath": "@/blocks/metric-card",
+      "sourceFile": "apps/hvac-web/src/blocks/metric-card/metric-card.tsx",
+      "styleContract": "sealed",
+      "description": "A figure with its unit; an absent figure says so instead of showing zero, a stale one is dimmed.",
+      "props": [
+        {
+          "name": "value",
+          "required": true,
+          "type": "string | null"
+        },
+        {
+          "name": "unit",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "stale",
+          "required": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "PageHeader",
+      "layer": "block",
+      "importPath": "@/blocks/page-header",
+      "sourceFile": "apps/hvac-web/src/blocks/page-header/page-header.tsx",
+      "styleContract": "sealed",
+      "description": "The one page title of a route Surface, with its description and local actions.",
+      "props": [
+        {
+          "name": "title",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "meta",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Small facts set beside the title, such as a live status or a count; use PageMeta."
+        },
+        {
+          "name": "actions",
+          "required": false,
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "PageMeta",
+      "layer": "block",
+      "importPath": "@/blocks/page-header",
+      "sourceFile": "apps/hvac-web/src/blocks/page-header/page-header.tsx",
+      "styleContract": "sealed",
+      "description": "A quiet chip beside the page title: what the page measures, or whether it is live. A dot marks a state; an icon marks a scope.",
+      "props": [
+        {
+          "name": "children",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "dot",
+          "required": false,
+          "type": "keyof typeof DOT_TONE"
+        },
+        {
+          "name": "icon",
+          "required": false,
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "Panel",
+      "layer": "block",
+      "importPath": "@/blocks/panel",
+      "sourceFile": "apps/hvac-web/src/blocks/panel/panel.tsx",
+      "styleContract": "layout-only",
+      "description": "A white surface on the page canvas: the one container every page section uses.",
+      "inheritedProps": "ComponentProps<'section'>",
+      "props": []
+    },
+    {
+      "name": "PanelHeader",
+      "layer": "block",
+      "importPath": "@/blocks/panel",
+      "sourceFile": "apps/hvac-web/src/blocks/panel/panel.tsx",
+      "styleContract": "sealed",
+      "description": "The 48px title bar of a panel: what the panel is, a short caption (scope or time, never an explanation), and at most one way onward on the right.",
+      "props": [
+        {
+          "name": "title",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "badge",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "action",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "wrap",
+          "required": false,
+          "type": "boolean",
+          "description": "Allow title and actions to wrap onto multiple lines when space is tight."
+        }
+      ]
+    },
+    {
+      "name": "PanelLink",
+      "layer": "block",
+      "importPath": "@/blocks/panel",
+      "sourceFile": "apps/hvac-web/src/blocks/panel/panel.tsx",
+      "styleContract": "sealed",
+      "description": "The panel's way onward: a quiet \"文字 ›\" link instead of a button.",
+      "inheritedProps": "Omit<LinkProps, 'className'>",
+      "props": [
+        {
+          "name": "children",
+          "required": true,
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "PanelCount",
+      "layer": "block",
+      "importPath": "@/blocks/panel",
+      "sourceFile": "apps/hvac-web/src/blocks/panel/panel.tsx",
+      "styleContract": "sealed",
+      "description": "A count beside a panel title, e.g. how many items wait.",
+      "props": [
+        {
+          "name": "count",
+          "required": true,
+          "type": "number"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "type": "'neutral' | 'urgent'"
+        }
+      ]
+    },
+    {
+      "name": "StateCard",
+      "layer": "block",
+      "importPath": "@/blocks/state/state-card",
+      "sourceFile": "apps/hvac-web/src/blocks/state/state-card.tsx",
+      "styleContract": "sealed",
+      "description": "The one shape every empty, failed, forbidden or not-connected state takes (DESIGN.md, 通用状态): what is missing, what to do next, and the way to it.",
+      "inheritedProps": "Omit<ComponentProps<'section'>, 'title' | 'className'>",
+      "props": [
+        {
+          "name": "icon",
+          "required": false,
+          "type": "ComponentType<{ className?: string }>"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "type": "Tone"
+        },
+        {
+          "name": "title",
+          "required": true,
+          "type": "ReactNode",
+          "description": "A heading element, so a route surface can pass its focusable page heading."
+        },
+        {
+          "name": "description",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "children",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Actions or quick links under the description."
+        },
+        {
+          "name": "fill",
+          "required": false,
+          "type": "boolean",
+          "description": "Center the empty or error state inside a fixed-height canvas container."
+        }
+      ]
+    },
+    {
+      "name": "Main",
+      "layer": "layout",
+      "importPath": "@/components/layout/Main",
+      "sourceFile": "apps/hvac-web/src/components/layout/Main.tsx",
+      "styleContract": "layout-only",
+      "description": "A route's page: one padding and one vertical rhythm for every Surface.",
+      "inheritedProps": "ComponentProps<'div'>",
+      "props": [
+        {
+          "name": "fixed",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "fluid",
+          "required": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "SeverityMark",
+      "layer": "shared",
+      "importPath": "@/components/severity-mark",
+      "sourceFile": "apps/hvac-web/src/components/severity-mark.tsx",
+      "styleContract": "open",
+      "description": "Pass `label=\"\"` when a text label beside the mark already names the severity.",
+      "props": [
+        {
+          "name": "level",
+          "required": true,
+          "type": "SeverityLevel"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "className",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "StatusBadge",
+      "layer": "shared",
+      "importPath": "@/components/status-badge",
+      "sourceFile": "apps/hvac-web/src/components/status-badge.tsx",
+      "styleContract": "open",
+      "description": "",
+      "props": [
+        {
+          "name": "children",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "type": "ReactNode"
+        },
+        {
+          "name": "tone",
+          "required": false,
+          "type": "StatusTone"
+        },
+        {
+          "name": "pulse",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "className",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "InfoTip",
+      "layer": "shared",
+      "importPath": "@/components/info-tip",
+      "sourceFile": "apps/hvac-web/src/components/info-tip.tsx",
+      "styleContract": "open",
+      "description": "An ⓘ beside a label that carries the explanation (formula, scope, caveat) on hover or focus, so pages print facts rather than paragraphs of grey text.",
+      "props": [
+        {
+          "name": "children",
+          "required": true,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "className",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "ConfirmDiscardDialog",
+      "layer": "shared",
+      "importPath": "@/components/confirm-discard-dialog",
+      "sourceFile": "apps/hvac-web/src/components/confirm-discard-dialog.tsx",
+      "styleContract": "open",
+      "description": "Shared confirmation dialog before discarding unsaved edits or confirming an irreversible action.",
+      "props": [
+        {
+          "name": "open",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onOpenChange",
+          "required": true,
+          "type": "(open: boolean) => void"
+        },
+        {
+          "name": "busy",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "keepLabel",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "discardLabel",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "busyLabel",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "onConfirmDiscard",
+          "required": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    {
+      "name": "MetricTabsChartCard",
+      "layer": "shared",
+      "importPath": "@/components/metric-tabs-chart-card",
+      "sourceFile": "apps/hvac-web/src/components/metric-tabs-chart-card.tsx",
+      "styleContract": "open",
+      "description": "A card with a row of metric tabs, each with a value and delta, and a line chart of the selected metric against the previous period.",
+      "inheritedProps": "Omit<React.ComponentProps<typeof Card>, \"title\">",
+      "props": [
+        {
+          "name": "metrics",
+          "required": true,
+          "type": "readonly MetricTab<K>[]"
+        },
+        {
+          "name": "data",
+          "required": true,
+          "type": "Record<string, unknown>[]"
+        },
+        {
+          "name": "xKey",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "selected",
+          "required": false,
+          "type": "K",
+          "description": "Controlled selected metric key."
+        },
+        {
+          "name": "defaultSelected",
+          "required": false,
+          "type": "K"
+        },
+        {
+          "name": "onSelectedChange",
+          "required": false,
+          "type": "(key: K) => void"
+        },
+        {
+          "name": "color",
+          "required": false,
+          "type": "string",
+          "description": "Line color for the selected metric."
+        },
+        {
+          "name": "compareColor",
+          "required": false,
+          "type": "string",
+          "description": "Line color for the previous-period series."
+        },
+        {
+          "name": "compareLabel",
+          "required": false,
+          "type": "string",
+          "description": "Tooltip label for the previous-period series."
+        },
+        {
+          "name": "xFormatter",
+          "required": false,
+          "type": "ComposedChartProps[\"xFormatter\"]"
+        },
+        {
+          "name": "showYAxis",
+          "required": false,
+          "type": "boolean",
+          "description": "Draw a y-axis with grid lines, for readings an operator compares against a scale."
+        },
+        {
+          "name": "showLegend",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "yDomain",
+          "required": false,
+          "type": "ComposedChartProps[\"yDomain\"]",
+          "description": "\"zero\" starts the axis at 0, for magnitudes such as energy."
+        },
+        {
+          "name": "dots",
+          "required": false,
+          "type": "boolean",
+          "description": "Mark every point of the selected series, so an hour between gaps still shows."
+        },
+        {
+          "name": "empty",
+          "required": false,
+          "type": "React.ReactNode",
+          "description": "Shown in place of the chart when there are no rows."
+        },
+        {
+          "name": "chartClassName",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "type": "React.ReactNode",
+          "description": "Panel title bar above the tabs: what the card is, a short caption and one way onward."
+        },
+        {
+          "name": "caption",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "action",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "chartTitle",
+          "required": false,
+          "type": "React.ReactNode",
+          "description": "A line above the chart naming what it plots."
+        },
+        {
+          "name": "chartType",
+          "required": false,
+          "type": "\"area\" | \"bar\"",
+          "description": "Area against a dashed line (default), or bars beside the previous period's bars."
+        },
+        {
+          "name": "onPointClick",
+          "required": false,
+          "type": "ComposedChartProps[\"onPointClick\"]",
+          "description": "Called with the row index of a clicked bucket."
+        }
+      ]
+    },
+    {
+      "name": "HeatmapChartCard",
+      "layer": "shared",
+      "importPath": "@/components/heatmap-chart-card",
+      "sourceFile": "apps/hvac-web/src/components/heatmap-chart-card.tsx",
+      "styleContract": "open",
+      "description": "A card with a headline total, a delta, an optional period switcher, and a matrix heatmap. Hovering a cell swaps the headline to that cell's value and names the cell under it.",
+      "inheritedProps": "Omit<React.ComponentProps<typeof Card>, \"children\"> & Pick< HeatmapChartProps, \"rows\" | \"columns\" | \"color\" | \"max\" | \"scale\" | \"unit\" | \"valueFormatter\" | \"columnLabelEvery\" >",
+      "props": [
+        {
+          "name": "title",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "number | string",
+          "description": "Headline value. Defaults to the sum of every cell. Strings render as-is."
+        },
+        {
+          "name": "delta",
+          "required": false,
+          "type": "number",
+          "description": "Fractional change, e.g. 0.052 for +5.2%."
+        },
+        {
+          "name": "deltaLabel",
+          "required": false,
+          "type": "string",
+          "description": "Context under the headline, e.g. \"vs previous 7 days\"."
+        },
+        {
+          "name": "invertDelta",
+          "required": false,
+          "type": "boolean",
+          "description": "Treat a decrease as good (churn, latency, errors)."
+        },
+        {
+          "name": "format",
+          "required": false,
+          "type": "NumberFormat"
+        },
+        {
+          "name": "currency",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "periods",
+          "required": false,
+          "type": "PeriodOption[]",
+          "description": "Period options for the switcher. Omit to hide it."
+        },
+        {
+          "name": "period",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "defaultPeriod",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "onPeriodChange",
+          "required": false,
+          "type": "(period: string) => void"
+        },
+        {
+          "name": "chartClassName",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "DataTable",
+      "layer": "shared",
+      "importPath": "@/components/data-table",
+      "sourceFile": "apps/hvac-web/src/components/data-table/data-table.tsx",
+      "styleContract": "open",
+      "description": "",
+      "inheritedProps": "Omit<React.ComponentProps<'div'>, 'children'>",
+      "props": [
+        {
+          "name": "table",
+          "required": true,
+          "type": "TanstackTable<DataTableFeatures, TData>"
+        },
+        {
+          "name": "children",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "footer",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "empty",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "filteredEmpty",
+          "required": false,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "onResetFilters",
+          "required": false,
+          "type": "() => void"
+        },
+        {
+          "name": "tableClassName",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "tableAriaLabel",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "getHeaderRowProps",
+          "required": false,
+          "type": "( headerGroup: ReturnType<TanstackTable<DataTableFeatures, TData>['getHeaderGroups']>[number], ) => RowProps"
+        },
+        {
+          "name": "getHeaderCellProps",
+          "required": false,
+          "type": "( header: Header<DataTableFeatures, TData, unknown>, ) => HeaderProps"
+        },
+        {
+          "name": "getRowProps",
+          "required": false,
+          "type": "(row: Row<DataTableFeatures, TData>) => RowProps"
+        },
+        {
+          "name": "getCellProps",
+          "required": false,
+          "type": "( cell: Cell<DataTableFeatures, TData, unknown>, ) => CellProps"
+        }
+      ]
+    },
+    {
+      "name": "TableEmpty",
+      "layer": "shared",
+      "importPath": "@/components/data-table",
+      "sourceFile": "apps/hvac-web/src/components/data-table/data-table.tsx",
+      "styleContract": "open",
+      "description": "An empty table says so plainly, with the same mark everywhere.",
+      "props": [
+        {
+          "name": "children",
+          "required": true,
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "action",
+          "required": false,
+          "type": "React.ReactNode"
+        }
+      ]
+    }
+  ],
+  "uiPrimitives": [
+    {
+      "importPath": "@/components/ui/alert-dialog",
+      "exports": [
+        "AlertDialog",
+        "AlertDialogAction",
+        "AlertDialogCancel",
+        "AlertDialogContent",
+        "AlertDialogDescription",
+        "AlertDialogFooter",
+        "AlertDialogHeader",
+        "AlertDialogMedia",
+        "AlertDialogOverlay",
+        "AlertDialogPortal",
+        "AlertDialogTitle",
+        "AlertDialogTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/alert",
+      "exports": [
+        "Alert",
+        "AlertDescription",
+        "AlertTitle"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "destructive"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/avatar",
+      "exports": [
+        "Avatar",
+        "AvatarFallback",
+        "AvatarImage"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/badge",
+      "exports": [
+        "Badge"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "secondary",
+          "destructive",
+          "success",
+          "warning",
+          "outline",
+          "ghost",
+          "link"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/bar-list",
+      "exports": [
+        "BarList"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/button-group",
+      "exports": [
+        "ButtonGroup",
+        "ButtonGroupSeparator",
+        "ButtonGroupText"
+      ],
+      "variants": {
+        "orientation": [
+          "horizontal",
+          "vertical"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/button",
+      "exports": [
+        "Button"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "outline",
+          "secondary",
+          "ghost",
+          "destructive",
+          "link"
+        ],
+        "size": [
+          "default",
+          "xs",
+          "sm",
+          "lg",
+          "icon",
+          "icon-xs",
+          "icon-sm",
+          "icon-lg"
+        ]
+      },
+      "note": "禁用 variant=\"secondary\"（DESIGN.md §4.1）；控制页最小 size=\"sm\""
+    },
+    {
+      "importPath": "@/components/ui/calendar",
+      "exports": [
+        "Calendar",
+        "CalendarDayButton"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/card",
+      "exports": [
+        "Card",
+        "CardAction",
+        "CardContent",
+        "CardDescription",
+        "CardFooter",
+        "CardHeader",
+        "CardTitle"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/chart",
+      "exports": [
+        "ChartContainer",
+        "ChartEmptySlotTooltip",
+        "ChartLegend",
+        "ChartLegendContent",
+        "ChartStyle",
+        "ChartTooltip",
+        "ChartTooltipContent"
+      ],
+      "variants": {},
+      "note": "Recharts 封装；单图单单位、不做双 Y 轴"
+    },
+    {
+      "importPath": "@/components/ui/checkbox",
+      "exports": [
+        "Checkbox"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/collapsible",
+      "exports": [
+        "Collapsible",
+        "CollapsibleContent",
+        "CollapsibleTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/command",
+      "exports": [
+        "Command",
+        "CommandDialog",
+        "CommandEmpty",
+        "CommandGroup",
+        "CommandInput",
+        "CommandItem",
+        "CommandList",
+        "CommandSeparator",
+        "CommandShortcut"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/composed-chart",
+      "exports": [
+        "ComposedChart"
+      ],
+      "variants": {},
+      "note": "主系列 + 虚线对照系列组合图"
+    },
+    {
+      "importPath": "@/components/ui/delta-badge",
+      "exports": [
+        "DeltaBadge"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/dialog",
+      "exports": [
+        "Dialog",
+        "DialogClose",
+        "DialogContent",
+        "DialogDescription",
+        "DialogFooter",
+        "DialogHeader",
+        "DialogOverlay",
+        "DialogPortal",
+        "DialogTitle",
+        "DialogTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/dropdown-menu",
+      "exports": [
+        "DropdownMenu",
+        "DropdownMenuCheckboxItem",
+        "DropdownMenuContent",
+        "DropdownMenuGroup",
+        "DropdownMenuItem",
+        "DropdownMenuLabel",
+        "DropdownMenuRadioGroup",
+        "DropdownMenuRadioItem",
+        "DropdownMenuSeparator",
+        "DropdownMenuTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/empty",
+      "exports": [
+        "Empty",
+        "EmptyContent",
+        "EmptyDescription",
+        "EmptyHeader",
+        "EmptyMedia",
+        "EmptyTitle"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "icon"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/faceted",
+      "exports": [
+        "Faceted",
+        "FacetedBadgeList",
+        "FacetedContent",
+        "FacetedEmpty",
+        "FacetedGroup",
+        "FacetedInput",
+        "FacetedItem",
+        "FacetedList",
+        "FacetedSeparator",
+        "FacetedTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/field",
+      "exports": [
+        "Field",
+        "FieldContent",
+        "FieldDescription",
+        "FieldError",
+        "FieldGroup",
+        "FieldLabel",
+        "FieldLegend",
+        "FieldSeparator",
+        "FieldSet",
+        "FieldTitle"
+      ],
+      "variants": {
+        "variant": [
+          "legend",
+          "label"
+        ],
+        "orientation": [
+          "vertical",
+          "horizontal",
+          "responsive"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/heatmap-chart",
+      "exports": [
+        "HeatmapChart"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/input-group",
+      "exports": [
+        "InputGroup",
+        "InputGroupAddon",
+        "InputGroupButton",
+        "InputGroupInput",
+        "InputGroupText",
+        "InputGroupTextarea"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/input",
+      "exports": [
+        "Input"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/kbd",
+      "exports": [
+        "Kbd",
+        "KbdGroup"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/label",
+      "exports": [
+        "Label"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/metric-value",
+      "exports": [
+        "MetricValue"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/period-tabs",
+      "exports": [
+        "PeriodTabs"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/popover",
+      "exports": [
+        "Popover",
+        "PopoverAnchor",
+        "PopoverContent",
+        "PopoverTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/radio-group",
+      "exports": [
+        "RadioGroup",
+        "RadioGroupItem"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/select",
+      "exports": [
+        "Select",
+        "SelectContent",
+        "SelectGroup",
+        "SelectItem",
+        "SelectLabel",
+        "SelectScrollDownButton",
+        "SelectScrollUpButton",
+        "SelectSeparator",
+        "SelectTrigger",
+        "SelectValue"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/separator",
+      "exports": [
+        "Separator"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/sheet",
+      "exports": [
+        "Sheet",
+        "SheetClose",
+        "SheetContent",
+        "SheetDescription",
+        "SheetFooter",
+        "SheetHeader",
+        "SheetTitle",
+        "SheetTrigger"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/sidebar",
+      "exports": [
+        "Sidebar",
+        "SidebarContent",
+        "SidebarFooter",
+        "SidebarGroup",
+        "SidebarGroupAction",
+        "SidebarGroupContent",
+        "SidebarGroupLabel",
+        "SidebarHeader",
+        "SidebarInput",
+        "SidebarInset",
+        "SidebarMenu",
+        "SidebarMenuAction",
+        "SidebarMenuBadge",
+        "SidebarMenuButton",
+        "SidebarMenuItem",
+        "SidebarMenuSkeleton",
+        "SidebarMenuSub",
+        "SidebarMenuSubButton",
+        "SidebarMenuSubItem",
+        "SidebarProvider",
+        "SidebarRail",
+        "SidebarSeparator",
+        "SidebarTrigger"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "outline"
+        ],
+        "size": [
+          "default",
+          "sm",
+          "lg"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/skeleton",
+      "exports": [
+        "Skeleton"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/slider",
+      "exports": [
+        "Slider"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/sonner",
+      "exports": [
+        "Toaster"
+      ],
+      "variants": {},
+      "note": "业务代码禁止直引 sonner；统一调用 @/lib/toast"
+    },
+    {
+      "importPath": "@/components/ui/sparkline",
+      "exports": [
+        "Sparkline"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/spinner",
+      "exports": [
+        "Spinner"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/switch",
+      "exports": [
+        "Switch"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/table",
+      "exports": [
+        "Table",
+        "TableBody",
+        "TableCell",
+        "TableHead",
+        "TableHeader",
+        "TableRow"
+      ],
+      "variants": {},
+      "note": "面板或侧栏内的紧凑只读对比表；页面级列表用 DataTableBlock"
+    },
+    {
+      "importPath": "@/components/ui/tabs",
+      "exports": [
+        "Tabs",
+        "TabsContent",
+        "TabsList",
+        "TabsTrigger"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "line"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/textarea",
+      "exports": [
+        "Textarea"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/time-series-canvas",
+      "exports": [
+        "TimeSeriesCanvas",
+        "TimeSeriesTooltipCard"
+      ],
+      "variants": {},
+      "note": "uPlot Canvas 曲线；7 天等高密度历史曲线专用"
+    },
+    {
+      "importPath": "@/components/ui/timeline",
+      "exports": [
+        "Timeline",
+        "TimelineConnector",
+        "TimelineContent",
+        "TimelineDescription",
+        "TimelineHeader",
+        "TimelineItem",
+        "TimelineMarker",
+        "TimelineRail",
+        "TimelineTime",
+        "TimelineTitle"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/toggle-group",
+      "exports": [
+        "ToggleGroup",
+        "ToggleGroupItem"
+      ],
+      "variants": {}
+    },
+    {
+      "importPath": "@/components/ui/toggle",
+      "exports": [
+        "Toggle"
+      ],
+      "variants": {
+        "variant": [
+          "default",
+          "outline"
+        ],
+        "size": [
+          "default",
+          "sm",
+          "lg"
+        ]
+      }
+    },
+    {
+      "importPath": "@/components/ui/tooltip",
+      "exports": [
+        "Tooltip",
+        "TooltipContent",
+        "TooltipProvider",
+        "TooltipTrigger"
+      ],
+      "variants": {}
+    }
+  ],
+  "pageArchitecture": {
+    "skeletonOrder": [
+      {
+        "layer": "页头",
+        "slot": "标题、统计时段、筛选、数据时间",
+        "rule": "`display` 26px 只给页头标题，每页一次"
+      },
+      {
+        "layer": "状态行（可选）",
+        "slot": "一句话状态：● 正常 / ▲ 2 项需要处理",
+        "rule": "只在页面有“正常与否”之分时出现"
+      },
+      {
+        "layer": "大数字条",
+        "slot": "第 5.1 条里的 3～6 个数，最多 4 个用大字",
+        "rule": "用 `metric-lg` 24px；其余用 `metric-md`"
+      },
+      {
+        "layer": "主视图",
+        "slot": "能看出问题的那张图、拓扑或列表",
+        "rule": "页面唯一的视觉锚点，放左上到中部"
+      },
+      {
+        "layer": "构成",
+        "slot": "主视图的拆分：按设备、按时段、按分项",
+        "rule": "和主视图共用筛选与颜色含义"
+      },
+      {
+        "layer": "明细",
+        "slot": "表格、事件、记录",
+        "rule": "只放上面没有的维度；可排序、可导出"
+      }
+    ],
+    "archetypes": [
+      {
+        "name": "态势总览",
+        "question": "我管的站点现在怎么样、哪里要处理？",
+        "skeletonHighlights": "状态行 → 最多 4 个大数字 → “需要处理”列表 → 今日摘要链接到归属页",
+        "pages": "总览、对标",
+        "recommendedComponents": [
+          "PageSkeleton",
+          "Panel",
+          "PanelHeader",
+          "PanelLink",
+          "StatusBadge",
+          "MetricValue"
+        ]
+      },
+      {
+        "name": "运行监控",
+        "question": "设备现在在干什么、哪台不对？",
+        "skeletonHighlights": "设备或水路主视图占大部分；读数带正常范围；右栏放选中对象",
+        "pages": "实时运行、运行控制、数字孪生、设备",
+        "recommendedComponents": [
+          "PageSkeleton",
+          "EquipmentSymbol",
+          "EquipmentTile",
+          "RangeBar",
+          "DataFreshness",
+          "Panel",
+          "FactTile"
+        ]
+      },
+      {
+        "name": "分析",
+        "question": "这段时间怎么样、为什么？",
+        "skeletonHighlights": "页头时段 → 指标页签驱动主图 → 构成 → 明细表（图在上、表在下）",
+        "pages": "能耗分析各页、历史趋势、报告",
+        "recommendedComponents": [
+          "PageSkeleton",
+          "MetricTabsChartCard",
+          "HeatmapChartCard",
+          "DataTableBlock",
+          "Table",
+          "TimeSeriesCanvas"
+        ]
+      },
+      {
+        "name": "工作队列",
+        "question": "有哪些事要处理、先处理哪件？",
+        "skeletonHighlights": "筛选页签 → 按紧急程度排序的列表 → `?inspect=` 详情侧栏",
+        "pages": "告警、故障诊断、工单、通知",
+        "recommendedComponents": [
+          "Main",
+          "PageHeader",
+          "Panel",
+          "DataTableBlock",
+          "StatusBadge",
+          "SeverityMark",
+          "Sheet"
+        ]
+      },
+      {
+        "name": "配置",
+        "question": "规则和资料设得对不对？",
+        "skeletonHighlights": "分区表单或表格；保存才生效",
+        "pages": "系统、集成、运行计划",
+        "recommendedComponents": [
+          "Main",
+          "PageHeader",
+          "Panel",
+          "PanelHeader",
+          "Field",
+          "DataTableBlock",
+          "ConfirmDiscardDialog"
+        ]
+      }
+    ],
+    "aiWorkflow": [
+      "1. 先定问题与原型：从本索引第 1 节选定页面原型（态势总览 / 运行监控 / 分析 / 工作队列 / 配置）并核对 DESIGN.md §5.1 四个前置问题。",
+      "2. 再搭骨架：优先使用 PageSkeleton（或 Main + PageHeader + Panel + DataTableBlock），固定 6 层顺序，严禁自造 KPI 卡或套娃边框。",
+      "3. 最后填零件与令牌：按第 3–4 节精确导入符号与受控 Props；密封组件禁止传 className，字号/颜色/圆角全部走第 2 节语义令牌。"
+    ],
+    "escalationLadder": [
+      "L1 复用现有组件与语义 Props（如 StateCard.fill、PanelHeader.wrap、EquipmentSymbol.layout）。",
+      "L2 在 global.css 调整或扩展语义 CSS 变量（需通过对比度单测与 design:index:generate）。",
+      "L3 确属多页通用的交互需求，给 blocks/ 或 components/hvac/ 补充受控语义变体而非开放 className。",
+      "L4 单页强定制视图（如冷站拓扑画布），在 features/<域>/components/ 抽取独立域组件，不扭曲公共区块。"
+    ]
+  }
+}

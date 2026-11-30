@@ -113,7 +113,7 @@ export function SiteHolidaysPanel({
       <Panel role="region" aria-label="站点节假日日历">
         <PanelHeader
           title="站点节假日日历"
-          className="h-auto min-h-12 flex-wrap py-2"
+          wrap
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Select

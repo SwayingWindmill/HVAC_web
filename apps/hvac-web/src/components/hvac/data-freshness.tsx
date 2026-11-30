@@ -14,7 +14,6 @@ export interface DataFreshnessProps {
   readonly timeZone: string;
   /** Fixed clock for tests and screenshots; by default the label re-checks itself on a timer. */
   readonly now?: number;
-  readonly className?: string;
 }
 
 function useTicker(intervalMs: number, fixed: number | undefined): number {
@@ -28,7 +27,7 @@ function useTicker(intervalMs: number, fixed: number | undefined): number {
 }
 
 /** "数据 23:29": quiet while fresh, warm with ● and the age once older than the refresh interval. */
-export function DataFreshness({ observedAt, refreshIntervalMs, graceMs, timeZone, now: fixedNow, className }: DataFreshnessProps) {
+export function DataFreshness({ observedAt, refreshIntervalMs, graceMs, timeZone, now: fixedNow }: DataFreshnessProps) {
   const now = useTicker(freshnessTickMs(refreshIntervalMs), fixedNow);
   const verdict = classifyFreshness(observedAt, now, refreshIntervalMs, graceMs);
   const iso = observedAt instanceof Date ? observedAt.toISOString() : typeof observedAt === 'number' ? new Date(observedAt).toISOString() : observedAt ?? undefined;
@@ -39,9 +38,8 @@ export function DataFreshness({ observedAt, refreshIntervalMs, graceMs, timeZone
       data-slot="data-freshness"
       data-state={verdict.state}
       className={cn(
-        'inline-flex items-center gap-1.5 text-xs leading-[18px] whitespace-nowrap tabular-nums',
+        'inline-flex items-center gap-1.5 text-xs whitespace-nowrap tabular-nums',
         verdict.state === 'fresh' ? 'text-muted-foreground' : 'font-medium text-warning-text',
-        className,
       )}
     >
       {verdict.state === 'fresh' ? null : <SeverityMark level="minor" label="" />}

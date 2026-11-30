@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export interface DataTableBlockProps extends Omit<ComponentProps<'section'>, 'title'> {
+export interface DataTableBlockProps extends Omit<ComponentProps<'section'>, 'title' | 'className'> {
   readonly title?: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
@@ -18,7 +18,6 @@ export function DataTableBlock({
   controls,
   titleId,
   children,
-  className,
   ...props
 }: DataTableBlockProps) {
   const generatedTitleId = useId();
@@ -28,7 +27,7 @@ export function DataTableBlock({
   return (
     <section
       aria-labelledby={resolvedTitleId}
-      className={cn('min-w-0 space-y-3', className)}
+      className="w-full min-w-0 space-y-3"
       {...props}
     >
       {hasHeader ? (

@@ -21,7 +21,6 @@ export interface StatusTrackerProps {
   /** Axis text under the first and last cell, e.g. "00:00" / "现在". */
   readonly startLabel?: string;
   readonly endLabel?: string;
-  readonly className?: string;
 }
 
 // Shape carries the state as well as colour: ok is a solid neutral bar, partial fills the lower half,
@@ -36,13 +35,13 @@ function cellStyle(status: TrackerStatus, subject: TrackerSubject): { readonly c
 }
 
 /** One cell per time slot; quiet grey while covered, warm and hatched where the gateway or data was missing. */
-export function StatusTracker({ cells, subject, timeZone, label, startLabel, endLabel, className }: StatusTrackerProps) {
+export function StatusTracker({ cells, subject, timeZone, label, startLabel, endLabel }: StatusTrackerProps) {
   const summary = summarizeTracker(cells);
   const words = TRACKER_STATUS_LABELS[subject];
   const spoken = `${label}：${trackerSummaryText(subject, summary)}`;
 
   return (
-    <div data-slot="status-tracker" className={cn('flex min-w-0 flex-col gap-1', className)}>
+    <div data-slot="status-tracker" className="flex min-w-0 flex-col gap-1">
       <ol aria-label={spoken} className="flex h-6 items-stretch gap-0.5">
         {cells.map((cell) => {
           const look = cellStyle(cell.status, subject);
@@ -58,7 +57,7 @@ export function StatusTracker({ cells, subject, timeZone, label, startLabel, end
         })}
       </ol>
       {startLabel || endLabel ? (
-        <div className="flex justify-between font-mono text-[11px] leading-4 text-subtle-foreground tabular-nums" aria-hidden="true">
+        <div className="flex justify-between font-mono text-micro text-subtle-foreground tabular-nums" aria-hidden="true">
           <span>{startLabel}</span>
           <span>{endLabel}</span>
         </div>

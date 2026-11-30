@@ -1,8 +1,14 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
+export interface MetricValueProps {
+  readonly value: string | null;
+  readonly unit?: string;
+  readonly stale?: boolean;
+}
+
 /** A figure with its unit; an absent figure says so instead of showing zero, a stale one is dimmed. */
-export function MetricValue({ value, unit, stale = false }: { readonly value: string | null; readonly unit?: string; readonly stale?: boolean }) {
+export function MetricValue({ value, unit, stale = false }: MetricValueProps) {
   if (value === null) return <span className="text-lg text-muted-foreground">—</span>;
   const content = (
     <span

@@ -443,6 +443,7 @@ for (const file of files) {
     scriptMatch(
       file === 'scripts/web-as-cast-baseline.json' ||
         file === 'scripts/web-file-lines-baseline.json' ||
+        file === 'scripts/web-arbitrary-style-baseline.json' ||
         file === 'scripts/shadcn-cli.ts' ||
         file === 'scripts/check-web-js-runtime.mjs' ||
         file === 'scripts/lib/browser-runtime.mjs',
