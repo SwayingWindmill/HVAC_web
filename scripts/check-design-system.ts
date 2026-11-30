@@ -625,13 +625,7 @@ function effectHookWithoutDeps(call: ts.CallExpression): string | null {
   return null;
 }
 
-// Operator-copy gates (DESIGN.md §1, §2 type scale, §4 dialogs). The run-control page
-// (features/control/** and its route) is being redesigned separately and is excluded for now;
-// remove CONTROL_PAGE_EXCLUSIONS once that redesign lands.
-const CONTROL_PAGE_EXCLUSIONS: readonly string[] = [
-  'apps/hvac-web/src/features/control/',
-  'apps/hvac-web/src/routes/_app._site.operations.control.tsx',
-];
+// Operator-copy gates (DESIGN.md §1, §2 type scale, §4 dialogs).
 
 // `display` (26px and up) belongs to the page header title only. The sign-in page sits outside
 // the app shell and has no PageHeader, so its own title is the one other display-size heading.
@@ -735,11 +729,11 @@ async function validateOperatorCopyGates(root: string, errors: string[]): Promis
 
   for (const path of sourcePaths) {
     const relativePath = repoRelative(root, path);
-    if (CONTROL_PAGE_EXCLUSIONS.some((prefix) => relativePath.startsWith(prefix))) continue;
     const source = await readFile(path, 'utf8');
     const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const allowDisplaySize = DISPLAY_SIZE_ALLOWED_FILES.has(relativePath);
     const allowInternalCodes = INTERNAL_CODE_ALLOWED_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+    const isControlPage = relativePath.startsWith('apps/hvac-web/src/features/control/');
     const report = (node: ts.Node, message: string): void => {
       errors.push(`${relativePath}:${lineOfNode(sourceFile, node)} ${message}`);
     };
@@ -777,6 +771,12 @@ async function validateOperatorCopyGates(root: string, errors: string[]): Promis
             report(node, `${tag} "${start}…" confirms an action and must be written as a question ending in 「？」 (DESIGN.md §4 对话框)`);
           }
         }
+      }
+
+      // Run-control buttons trigger plant actions; 24px ones are below the HMI control size (DESIGN.md §5.4).
+      if (isControlPage && ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'size'
+        && node.initializer && ts.isStringLiteral(node.initializer) && /^(?:xs|icon-xs)$/.test(node.initializer.text)) {
+        report(node, `size="${node.initializer.text}" is below the run-control control size; use sm (28px) for secondary links or the default (32px) for actions (DESIGN.md §5.4)`);
       }
 
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))

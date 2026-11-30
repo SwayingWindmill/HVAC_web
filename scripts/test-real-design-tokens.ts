@@ -286,8 +286,9 @@ test('design system check passes on the repository and rejects violations across
     );
     mkdirSync(join(sandbox, 'apps/hvac-web/src/features/control'), { recursive: true });
     writeFileSync(
-      join(sandbox, 'apps/hvac-web/src/features/control/ExcludedControl.tsx'),
-      'export const ExcludedControl = ({ c }: { c: { pointCode: string } }) => <span className="text-[26px]">{c.pointCode}</span>;\n',
+      join(sandbox, 'apps/hvac-web/src/features/control/BadControl.tsx'),
+      'export const BadControl = ({ c }: { c: { pointCode: string } }) => <span className="text-[26px]">{c.pointCode}</span>;\n'
+        + 'export const TinyButtons = () => <><Button size="xs">批准</Button><Button size="icon-xs" aria-label="刷新" /><Button size="sm">经过 ›</Button></>;\n',
     );
     mkdirSync(join(sandbox, 'apps/hvac-web/src/features/integrations'), { recursive: true });
     writeFileSync(
@@ -370,7 +371,11 @@ test('design system check passes on the repository and rejects violations across
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "总表"')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:16 DialogTitle "端侧版本一键回退…" confirms an action')));
     assert.equal(errors.some((entry: string) => entry.includes('GoodOperatorCopy.tsx')), false);
-    assert.equal(errors.some((entry: string) => entry.includes('features/control/ExcludedControl.tsx')), false);
+    assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:1 `text-[26px]` is the display size reserved for the page header title')));
+    assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:1 UI renders the internal identifier `pointCode`')));
+    assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:2 size="xs" is below the run-control control size')));
+    assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:2 size="icon-xs" is below the run-control control size')));
+    assert.equal(errors.some((entry: string) => entry.includes('size="sm" is below')), false);
     assert.equal(errors.some((entry: string) => entry.includes('features/integrations/RegisterCodes.tsx')), false);
     assert.equal(errors.some((entry: string) => entry.includes('blocks/page-header/page-header.tsx')), false);
 

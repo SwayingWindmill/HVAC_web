@@ -3,7 +3,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { History, Power, RefreshCw, Terminal, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
-import { FocusHeading } from '@/app/FocusHeading';
+import { PageHeader } from '@/blocks/page-header';
 import { PanelLink } from '@/blocks/panel';
 import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
@@ -273,13 +273,12 @@ export function ControlWorkspace() {
 
   return (
     <Main fluid className="min-h-0 flex-1 gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <FocusHeading className="text-[26px] leading-8 font-bold tracking-[-0.03em] text-foreground">运行控制</FocusHeading>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <LiveIndicator mode={liveMode} />
-            {plant.latestSampleAt ? <span>数据 <span className="font-mono">{formatClock(plant.latestSampleAt, site.timezone)}</span></span> : null}
-          </span>
+      <PageHeader
+        title="运行控制"
+        meta={<LiveIndicator mode={liveMode} />}
+        description={plant.latestSampleAt ? <>数据 <span className="font-mono">{formatClock(plant.latestSampleAt, site.timezone)}</span></> : undefined}
+        actions={(
+          <>
           <Button type="button" variant="outline" size="icon" aria-label="刷新" title="刷新" onClick={refreshAll}>
             <RefreshCw />
           </Button>
@@ -304,8 +303,9 @@ export function ControlWorkspace() {
             <Power data-icon="inline-start" />
             停机…
           </Button>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       {controlState.isPending ? (
         <Skeleton className="h-[120px] w-full rounded-[10px]" />
