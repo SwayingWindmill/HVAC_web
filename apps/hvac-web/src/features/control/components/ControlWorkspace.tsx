@@ -4,12 +4,13 @@ import { History, Power, RefreshCw, Terminal, TriangleAlert } from 'lucide-react
 import { useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { PageHeader } from '@/blocks/page-header';
+import { DataFreshness } from '@/components/hvac/data-freshness';
 import { PanelLink } from '@/blocks/panel';
 import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { deviceStatus, formatClock, LiveIndicator } from '@/features/operations/realtime/device-presentation';
+import { deviceStatus, LiveIndicator } from '@/features/operations/realtime/device-presentation';
 import { buildHydraulicSchematic } from '@/features/operations/realtime/hydraulic-schematic-model';
 import { useRealtimePlant } from '@/features/operations/realtime/use-realtime-plant';
 import { siteAutoControlLeaseQuery } from '@/features/optimization/auto-control-api';
@@ -276,7 +277,7 @@ export function ControlWorkspace() {
       <PageHeader
         title="运行控制"
         meta={<LiveIndicator mode={liveMode} />}
-        description={plant.latestSampleAt ? <>数据 <span className="font-mono">{formatClock(plant.latestSampleAt, site.timezone)}</span></> : undefined}
+        description={<DataFreshness observedAt={plant.latestSampleAt} refreshIntervalMs={30_000} timeZone={site.timezone} />}
         actions={(
           <>
           <Button type="button" variant="outline" size="icon" aria-label="刷新" title="刷新" onClick={refreshAll}>
