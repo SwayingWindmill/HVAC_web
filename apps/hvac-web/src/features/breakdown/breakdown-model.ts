@@ -1,4 +1,4 @@
-import { formatDecimal } from '@/lib/operator-format';
+import { formatDecimal } from '../../lib/operator-format.ts';
 // The plant's electricity split by machine. Each machine with a sub-meter reports the energy it
 // drew; the HVAC total meter is the measured whole, and the difference between the two is shown
 // as unallocated, negative when the sub-meters add up past the total. A machine without a
