@@ -5,7 +5,7 @@
 ## 1. 原则
 
 - **令牌名沿用 shadcn/ui 变量**。`--background`、`--primary`、`--muted-foreground` 等名字不变，已安装的组件不用改代码。新增变量都标为“扩展”，在 `@theme inline` 里登记后，就能使用 Tailwind 类名（例如 `bg-primary-soft`、`text-metric-lg`、`max-w-sheet`）。
-- **机器可读索引与定制升级阶梯**：由 `npm run design:index:generate` 自动提取 `global.css`、共享区块与 UI 原语生成 `docs/architecture/web-design-system-index.md`（及 JSON 版），改界面前先查表对齐签名。共享区块和暖通业务组件采用密封视觉接口（不透传 `className`），定制严格走四级阶梯：① 用受控语义 Props（如 `StateCard.fill`、`PanelHeader.wrap`）→ ② 调 `global.css` 语义变量 → ③ 确属多页通用时给共享组件补语义变体 → ④ 单页特例直接在 `features/<域>/components/` 抽独立域组件。
+- **设计索引查签名，规则看本文件**：`npm run design:index:generate` 从 `global.css`、共享区块、暖通业务组件和带变体的 UI 原语生成 `docs/architecture/web-design-system-index.md`（及 JSON 版），改界面前先查表对齐令牌类名和 Props。共享区块和暖通业务组件采用密封视觉接口（不透传 `className`），定制按 5.7 的四级阶梯走。
 - **组件只做组合和定制，不重写**。所有组件都来自项目已安装的 shadcn/ui（radix-nova 风格）和现有封装；外部注册表只新增 3 个组件（见 4.3）。
 - **只有一个强调色**：靛蓝。它只用于四类地方：可点击元素、选中与焦点状态、主数据序列、导航当前项。
 - **语义色只表达状态**，并且同时用形状编码：◆ 紧急、▲ 重要、● 次要、■ 预警、○ 提示。
@@ -333,13 +333,13 @@
 
 ### 5.3 五种原型
 
-| 原型 | 回答的问题 | 骨架要点 | 页面 |
-|---|---|---|---|
-| **态势总览** | 我管的站点现在怎么样、哪里要处理？ | 状态行 → 最多 4 个大数字 → “需要处理”列表 → 今日摘要链接到归属页 | 总览、对标 |
-| **运行监控** | 设备现在在干什么、哪台不对？ | 设备或水路主视图占大部分；读数带正常范围；右栏放选中对象 | 实时运行、运行控制、数字孪生、设备 |
-| **分析** | 这段时间怎么样、为什么？ | 页头时段 → 指标页签驱动主图 → 构成 → 明细表（图在上、表在下） | 能耗分析各页、历史趋势、报告 |
-| **工作队列** | 有哪些事要处理、先处理哪件？ | 筛选页签 → 按紧急程度排序的列表 → `?inspect=` 详情侧栏 | 告警、故障诊断、工单、通知 |
-| **配置** | 规则和资料设得对不对？ | 分区表单或表格；保存才生效 | 系统、集成、运行计划 |
+| 原型 | 回答的问题 | 骨架要点 | 页面 | 推荐组件 |
+|---|---|---|---|---|
+| **态势总览** | 我管的站点现在怎么样、哪里要处理？ | 状态行 → 最多 4 个大数字 → “需要处理”列表 → 今日摘要链接到归属页 | 总览、对标 | `PageSkeleton` `Panel` `PanelHeader` `PanelLink` `StatusBadge` `MetricValue` |
+| **运行监控** | 设备现在在干什么、哪台不对？ | 设备或水路主视图占大部分；读数带正常范围；右栏放选中对象 | 实时运行、运行控制、数字孪生、设备 | `PageSkeleton` `EquipmentSymbol` `EquipmentTile` `RangeBar` `DataFreshness` `Panel` `FactTile` |
+| **分析** | 这段时间怎么样、为什么？ | 页头时段 → 指标页签驱动主图 → 构成 → 明细表（图在上、表在下） | 能耗分析各页、历史趋势、报告 | `PageSkeleton` `MetricTabsChartCard` `HeatmapChartCard` `DataTableBlock` `Table` `TimeSeriesCanvas` |
+| **工作队列** | 有哪些事要处理、先处理哪件？ | 筛选页签 → 按紧急程度排序的列表 → `?inspect=` 详情侧栏 | 告警、故障诊断、工单、通知 | `Main` `PageHeader` `Panel` `DataTableBlock` `StatusBadge` `SeverityMark` `Sheet` |
+| **配置** | 规则和资料设得对不对？ | 分区表单或表格；保存才生效 | 系统、集成、运行计划 | `Main` `PageHeader` `Panel` `PanelHeader` `Field` `DataTableBlock` `ConfirmDiscardDialog` |
 
 - **工作队列的主列表**用 Data Table 分页，不在面板里滚动；4.2 的“还有 N 条 · 前往 … ›”管的是其他页面里的摘要列表。
 - **对标、报告**这类需要逐项比较的页面，可以在分析原型里用排行列表代替主图。
@@ -371,6 +371,21 @@
 - **3 秒测试**：把 1440 截图给没看过这页的人看 3 秒，他要能说出这页在答什么问题、现在正不正常、哪里要处理。
 - **每个面板四种状态都看过**：正常、异常、缺数据、加载。加载用和最终布局轮廓一致的骨架屏，加载完不跳动。
 - **评审顺序**：先查数字诚实（同一个量是否两个名字、两个值），再查视线是否先落在问题上，再查层级，最后查细节。
+
+### 5.7 建造顺序与定制升级阶梯
+
+新建或重做页面（人或 AI 都一样）按三步走：
+
+1. **先定问题与原型**：写好 5.1 的四件事，从 5.3 选一个原型。
+2. **再搭骨架**：用 `PageSkeleton`（或 `Main` + `PageHeader` + `Panel` + `DataTableBlock`），按 5.2 的顺序排层，不自造 KPI 卡，不套娃边框。
+3. **最后填零件与令牌**：组件签名和令牌类名查 [`web-design-system-index.md`](docs/architecture/web-design-system-index.md)；密封组件不传 `className`，字号、颜色、圆角都用语义令牌。
+
+现有组件不够用时，从低往高找，能停在哪级就停在哪级：
+
+1. **用受控语义 Props**：例如 `StateCard.fill`、`PanelHeader.wrap`、`EquipmentSymbol.layout`。
+2. **调 `global.css` 语义变量**：改完要过对比度单测，并重新生成设计索引。
+3. **给共享组件补语义变体**：确属多页通用时，在 `blocks/` 或 `components/hvac/` 加受控变体，不开放 `className`。
+4. **抽独立域组件**：单页强定制视图（例如冷站拓扑画布）放在 `features/<域>/components/`，不扭曲公共区块。
 
 ## 6. 待确认
 

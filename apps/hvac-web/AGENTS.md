@@ -15,7 +15,7 @@ npm run verify:live -- --slug=<标识> --route=<路径>                   # 1440
 
 ## 架构不变量与常见暗坑
 
-- **写/改页面前先查设计索引**：改写页面或新增组件前，先读 `docs/architecture/web-design-system-index.md`（按原型选 `PageSkeleton` / `src/blocks/*` / `src/components/hvac/*` → 查精确 Props 与令牌类名）。`PageHeader`、`PageMeta`、`PanelHeader`、`PanelLink`、`PanelCount`、`StateCard`、`DataTableBlock`、`FactTile`、`@/blocks/metric-card` 的 `MetricValue` 以及全部 `components/hvac/*` 组件均为**密封视觉接口**（禁止传 `className`，需外层容器或受控语义 prop）；`features/` 与 `routes/` 禁写原始调色板/硬编码色，字号圆角间距优先走语义令牌。
+- **写/改页面前先查设计索引**：改写页面或新增组件前，先按 `DESIGN.md` §5.3 选原型和推荐组件（定制只走 §5.7 的升级阶梯），再读 `docs/architecture/web-design-system-index.md` 查精确 Props 与令牌类名。`PageHeader`、`PageMeta`、`PanelHeader`、`PanelLink`、`PanelCount`、`StateCard`、`DataTableBlock`、`FactTile`、`@/blocks/metric-card` 的 `MetricValue` 以及全部 `components/hvac/*` 组件均为**密封视觉接口**（禁止传 `className`，需外层容器或受控语义 prop）；`features/` 与 `routes/` 禁写原始调色板/硬编码色，字号圆角间距优先走语义令牌。
 - **四级定制升级阶梯**：① 复用组件与受控 Props（如 `StateCard.fill`、`PanelHeader.wrap`）→ ② 调整 `global.css` 语义变量 → ③ 确属多页通用时给共享区块补受控语义变体 → ④ 单页特例直接在 `features/<域>/components/` 抽域组件，不扭曲共享区块。
 - **状态单一归属**：URL `?site=` 走 `useWorkspaceScope()`；对象详情在页内侧栏通过 `?inspect=<id>` 打开，不设独立详情路由；服务端数据归 TanStack Query，表单归 React Hook Form + Zod，跨组件纯前端状态才用 Zustand（`nuqs` 与 `@dnd-kit/*` 已清理，勿重新引入）。
 - **四层单向依赖**：`src/routes/` 仅负责路由解析、权限跳转与状态编排；业务逻辑、查询与领域组件放入 `src/features/<域>/`；请求统一走 `@/api/platform-client` 与 `gatewayRequest`，实时推送统一走 `src/platform/telemetry-live/`，保持模块无环 DAG（`design:check` 拦截）。

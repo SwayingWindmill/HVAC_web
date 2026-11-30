@@ -1724,30 +1724,7 @@
   ],
   "uiPrimitives": [
     {
-      "importPath": "@/components/ui/alert-dialog",
-      "exports": [
-        "AlertDialog",
-        "AlertDialogAction",
-        "AlertDialogCancel",
-        "AlertDialogContent",
-        "AlertDialogDescription",
-        "AlertDialogFooter",
-        "AlertDialogHeader",
-        "AlertDialogMedia",
-        "AlertDialogOverlay",
-        "AlertDialogPortal",
-        "AlertDialogTitle",
-        "AlertDialogTrigger"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/alert",
-      "exports": [
-        "Alert",
-        "AlertDescription",
-        "AlertTitle"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -1756,19 +1733,7 @@
       }
     },
     {
-      "importPath": "@/components/ui/avatar",
-      "exports": [
-        "Avatar",
-        "AvatarFallback",
-        "AvatarImage"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/badge",
-      "exports": [
-        "Badge"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -1783,19 +1748,7 @@
       }
     },
     {
-      "importPath": "@/components/ui/bar-list",
-      "exports": [
-        "BarList"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/button-group",
-      "exports": [
-        "ButtonGroup",
-        "ButtonGroupSeparator",
-        "ButtonGroupText"
-      ],
       "variants": {
         "orientation": [
           "horizontal",
@@ -1805,9 +1758,6 @@
     },
     {
       "importPath": "@/components/ui/button",
-      "exports": [
-        "Button"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -1831,128 +1781,17 @@
       "note": "禁用 variant=\"secondary\"（DESIGN.md §4.1）；控制页最小 size=\"sm\""
     },
     {
-      "importPath": "@/components/ui/calendar",
-      "exports": [
-        "Calendar",
-        "CalendarDayButton"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/card",
-      "exports": [
-        "Card",
-        "CardAction",
-        "CardContent",
-        "CardDescription",
-        "CardFooter",
-        "CardHeader",
-        "CardTitle"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/chart",
-      "exports": [
-        "ChartContainer",
-        "ChartEmptySlotTooltip",
-        "ChartLegend",
-        "ChartLegendContent",
-        "ChartStyle",
-        "ChartTooltip",
-        "ChartTooltipContent"
-      ],
       "variants": {},
       "note": "Recharts 封装；单图单单位、不做双 Y 轴"
     },
     {
-      "importPath": "@/components/ui/checkbox",
-      "exports": [
-        "Checkbox"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/collapsible",
-      "exports": [
-        "Collapsible",
-        "CollapsibleContent",
-        "CollapsibleTrigger"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/command",
-      "exports": [
-        "Command",
-        "CommandDialog",
-        "CommandEmpty",
-        "CommandGroup",
-        "CommandInput",
-        "CommandItem",
-        "CommandList",
-        "CommandSeparator",
-        "CommandShortcut"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/composed-chart",
-      "exports": [
-        "ComposedChart"
-      ],
       "variants": {},
       "note": "主系列 + 虚线对照系列组合图"
     },
     {
-      "importPath": "@/components/ui/delta-badge",
-      "exports": [
-        "DeltaBadge"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/dialog",
-      "exports": [
-        "Dialog",
-        "DialogClose",
-        "DialogContent",
-        "DialogDescription",
-        "DialogFooter",
-        "DialogHeader",
-        "DialogOverlay",
-        "DialogPortal",
-        "DialogTitle",
-        "DialogTrigger"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/dropdown-menu",
-      "exports": [
-        "DropdownMenu",
-        "DropdownMenuCheckboxItem",
-        "DropdownMenuContent",
-        "DropdownMenuGroup",
-        "DropdownMenuItem",
-        "DropdownMenuLabel",
-        "DropdownMenuRadioGroup",
-        "DropdownMenuRadioItem",
-        "DropdownMenuSeparator",
-        "DropdownMenuTrigger"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/empty",
-      "exports": [
-        "Empty",
-        "EmptyContent",
-        "EmptyDescription",
-        "EmptyHeader",
-        "EmptyMedia",
-        "EmptyTitle"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -1961,35 +1800,7 @@
       }
     },
     {
-      "importPath": "@/components/ui/faceted",
-      "exports": [
-        "Faceted",
-        "FacetedBadgeList",
-        "FacetedContent",
-        "FacetedEmpty",
-        "FacetedGroup",
-        "FacetedInput",
-        "FacetedItem",
-        "FacetedList",
-        "FacetedSeparator",
-        "FacetedTrigger"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/field",
-      "exports": [
-        "Field",
-        "FieldContent",
-        "FieldDescription",
-        "FieldError",
-        "FieldGroup",
-        "FieldLabel",
-        "FieldLegend",
-        "FieldSeparator",
-        "FieldSet",
-        "FieldTitle"
-      ],
       "variants": {
         "variant": [
           "legend",
@@ -2003,142 +1814,7 @@
       }
     },
     {
-      "importPath": "@/components/ui/heatmap-chart",
-      "exports": [
-        "HeatmapChart"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/input-group",
-      "exports": [
-        "InputGroup",
-        "InputGroupAddon",
-        "InputGroupButton",
-        "InputGroupInput",
-        "InputGroupText",
-        "InputGroupTextarea"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/input",
-      "exports": [
-        "Input"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/kbd",
-      "exports": [
-        "Kbd",
-        "KbdGroup"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/label",
-      "exports": [
-        "Label"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/metric-value",
-      "exports": [
-        "MetricValue"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/period-tabs",
-      "exports": [
-        "PeriodTabs"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/popover",
-      "exports": [
-        "Popover",
-        "PopoverAnchor",
-        "PopoverContent",
-        "PopoverTrigger"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/radio-group",
-      "exports": [
-        "RadioGroup",
-        "RadioGroupItem"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/select",
-      "exports": [
-        "Select",
-        "SelectContent",
-        "SelectGroup",
-        "SelectItem",
-        "SelectLabel",
-        "SelectScrollDownButton",
-        "SelectScrollUpButton",
-        "SelectSeparator",
-        "SelectTrigger",
-        "SelectValue"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/separator",
-      "exports": [
-        "Separator"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/sheet",
-      "exports": [
-        "Sheet",
-        "SheetClose",
-        "SheetContent",
-        "SheetDescription",
-        "SheetFooter",
-        "SheetHeader",
-        "SheetTitle",
-        "SheetTrigger"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/sidebar",
-      "exports": [
-        "Sidebar",
-        "SidebarContent",
-        "SidebarFooter",
-        "SidebarGroup",
-        "SidebarGroupAction",
-        "SidebarGroupContent",
-        "SidebarGroupLabel",
-        "SidebarHeader",
-        "SidebarInput",
-        "SidebarInset",
-        "SidebarMenu",
-        "SidebarMenuAction",
-        "SidebarMenuBadge",
-        "SidebarMenuButton",
-        "SidebarMenuItem",
-        "SidebarMenuSkeleton",
-        "SidebarMenuSub",
-        "SidebarMenuSubButton",
-        "SidebarMenuSubItem",
-        "SidebarProvider",
-        "SidebarRail",
-        "SidebarSeparator",
-        "SidebarTrigger"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -2152,69 +1828,17 @@
       }
     },
     {
-      "importPath": "@/components/ui/skeleton",
-      "exports": [
-        "Skeleton"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/slider",
-      "exports": [
-        "Slider"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/sonner",
-      "exports": [
-        "Toaster"
-      ],
       "variants": {},
       "note": "业务代码禁止直引 sonner；统一调用 @/lib/toast"
     },
     {
-      "importPath": "@/components/ui/sparkline",
-      "exports": [
-        "Sparkline"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/spinner",
-      "exports": [
-        "Spinner"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/switch",
-      "exports": [
-        "Switch"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/table",
-      "exports": [
-        "Table",
-        "TableBody",
-        "TableCell",
-        "TableHead",
-        "TableHeader",
-        "TableRow"
-      ],
       "variants": {},
       "note": "面板或侧栏内的紧凑只读对比表；页面级列表用 DataTableBlock"
     },
     {
       "importPath": "@/components/ui/tabs",
-      "exports": [
-        "Tabs",
-        "TabsContent",
-        "TabsList",
-        "TabsTrigger"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -2223,50 +1847,12 @@
       }
     },
     {
-      "importPath": "@/components/ui/textarea",
-      "exports": [
-        "Textarea"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/time-series-canvas",
-      "exports": [
-        "TimeSeriesCanvas",
-        "TimeSeriesTooltipCard"
-      ],
       "variants": {},
       "note": "uPlot Canvas 曲线；7 天等高密度历史曲线专用"
     },
     {
-      "importPath": "@/components/ui/timeline",
-      "exports": [
-        "Timeline",
-        "TimelineConnector",
-        "TimelineContent",
-        "TimelineDescription",
-        "TimelineHeader",
-        "TimelineItem",
-        "TimelineMarker",
-        "TimelineRail",
-        "TimelineTime",
-        "TimelineTitle"
-      ],
-      "variants": {}
-    },
-    {
-      "importPath": "@/components/ui/toggle-group",
-      "exports": [
-        "ToggleGroup",
-        "ToggleGroupItem"
-      ],
-      "variants": {}
-    },
-    {
       "importPath": "@/components/ui/toggle",
-      "exports": [
-        "Toggle"
-      ],
       "variants": {
         "variant": [
           "default",
@@ -2278,136 +1864,6 @@
           "lg"
         ]
       }
-    },
-    {
-      "importPath": "@/components/ui/tooltip",
-      "exports": [
-        "Tooltip",
-        "TooltipContent",
-        "TooltipProvider",
-        "TooltipTrigger"
-      ],
-      "variants": {}
     }
-  ],
-  "pageArchitecture": {
-    "skeletonOrder": [
-      {
-        "layer": "页头",
-        "slot": "标题、统计时段、筛选、数据时间",
-        "rule": "`display` 26px 只给页头标题，每页一次"
-      },
-      {
-        "layer": "状态行（可选）",
-        "slot": "一句话状态：● 正常 / ▲ 2 项需要处理",
-        "rule": "只在页面有“正常与否”之分时出现"
-      },
-      {
-        "layer": "大数字条",
-        "slot": "第 5.1 条里的 3～6 个数，最多 4 个用大字",
-        "rule": "用 `metric-lg` 24px；其余用 `metric-md`"
-      },
-      {
-        "layer": "主视图",
-        "slot": "能看出问题的那张图、拓扑或列表",
-        "rule": "页面唯一的视觉锚点，放左上到中部"
-      },
-      {
-        "layer": "构成",
-        "slot": "主视图的拆分：按设备、按时段、按分项",
-        "rule": "和主视图共用筛选与颜色含义"
-      },
-      {
-        "layer": "明细",
-        "slot": "表格、事件、记录",
-        "rule": "只放上面没有的维度；可排序、可导出"
-      }
-    ],
-    "archetypes": [
-      {
-        "name": "态势总览",
-        "question": "我管的站点现在怎么样、哪里要处理？",
-        "skeletonHighlights": "状态行 → 最多 4 个大数字 → “需要处理”列表 → 今日摘要链接到归属页",
-        "pages": "总览、对标",
-        "recommendedComponents": [
-          "PageSkeleton",
-          "Panel",
-          "PanelHeader",
-          "PanelLink",
-          "StatusBadge",
-          "MetricValue"
-        ]
-      },
-      {
-        "name": "运行监控",
-        "question": "设备现在在干什么、哪台不对？",
-        "skeletonHighlights": "设备或水路主视图占大部分；读数带正常范围；右栏放选中对象",
-        "pages": "实时运行、运行控制、数字孪生、设备",
-        "recommendedComponents": [
-          "PageSkeleton",
-          "EquipmentSymbol",
-          "EquipmentTile",
-          "RangeBar",
-          "DataFreshness",
-          "Panel",
-          "FactTile"
-        ]
-      },
-      {
-        "name": "分析",
-        "question": "这段时间怎么样、为什么？",
-        "skeletonHighlights": "页头时段 → 指标页签驱动主图 → 构成 → 明细表（图在上、表在下）",
-        "pages": "能耗分析各页、历史趋势、报告",
-        "recommendedComponents": [
-          "PageSkeleton",
-          "MetricTabsChartCard",
-          "HeatmapChartCard",
-          "DataTableBlock",
-          "Table",
-          "TimeSeriesCanvas"
-        ]
-      },
-      {
-        "name": "工作队列",
-        "question": "有哪些事要处理、先处理哪件？",
-        "skeletonHighlights": "筛选页签 → 按紧急程度排序的列表 → `?inspect=` 详情侧栏",
-        "pages": "告警、故障诊断、工单、通知",
-        "recommendedComponents": [
-          "Main",
-          "PageHeader",
-          "Panel",
-          "DataTableBlock",
-          "StatusBadge",
-          "SeverityMark",
-          "Sheet"
-        ]
-      },
-      {
-        "name": "配置",
-        "question": "规则和资料设得对不对？",
-        "skeletonHighlights": "分区表单或表格；保存才生效",
-        "pages": "系统、集成、运行计划",
-        "recommendedComponents": [
-          "Main",
-          "PageHeader",
-          "Panel",
-          "PanelHeader",
-          "Field",
-          "DataTableBlock",
-          "ConfirmDiscardDialog"
-        ]
-      }
-    ],
-    "aiWorkflow": [
-      "1. 先定问题与原型：从本索引第 1 节选定页面原型（态势总览 / 运行监控 / 分析 / 工作队列 / 配置）并核对 DESIGN.md §5.1 四个前置问题。",
-      "2. 再搭骨架：优先使用 PageSkeleton（或 Main + PageHeader + Panel + DataTableBlock），固定 6 层顺序，严禁自造 KPI 卡或套娃边框。",
-      "3. 最后填零件与令牌：按第 3–4 节精确导入符号与受控 Props；密封组件禁止传 className，字号/颜色/圆角全部走第 2 节语义令牌。"
-    ],
-    "escalationLadder": [
-      "L1 复用现有组件与语义 Props（如 StateCard.fill、PanelHeader.wrap、EquipmentSymbol.layout）。",
-      "L2 在 global.css 调整或扩展语义 CSS 变量（需通过对比度单测与 design:index:generate）。",
-      "L3 确属多页通用的交互需求，给 blocks/ 或 components/hvac/ 补充受控语义变体而非开放 className。",
-      "L4 单页强定制视图（如冷站拓扑画布），在 features/<域>/components/ 抽取独立域组件，不扭曲公共区块。"
-    ]
-  }
+  ]
 }
