@@ -1,15 +1,12 @@
 import { memo, useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+  TimeSeriesCanvas,
+  TimeSeriesTooltipCard,
+  type TimeSeriesBand,
+  type TimeSeriesLine,
+  type TimeSeriesMark,
+  type TimeSeriesRegion,
+} from '@/components/ui/time-series-canvas';
 import { formatCompactTime, formatDecimal, formatTime } from '@/lib/operator-format';
 import type { TrendGranularity } from '../timeline';
 import type { TrendsHoverStore } from '../trends-hover-store';
@@ -17,12 +14,6 @@ import type { TrendGaugeLane, TrendGaugeRow } from '../trends-model';
 
 const NOOP_SUBSCRIBE = () => () => {};
 const NULL_HOVER_SNAPSHOT = () => null;
-const CHART_MARGIN = { top: 8, right: 12, left: 0, bottom: 0 } as const;
-const Y_DOMAIN: ['auto', 'auto'] = ['auto', 'auto'];
-const TOOLTIP_CURSOR = { strokeDasharray: '3 3' } as const;
-
-type FlatLaneRow = Record<string, number | readonly [number, number] | null>;
-
 function useTrendsHoverAt(hoverStore?: TrendsHoverStore): number | null {
   return useSyncExternalStore(
     hoverStore ? hoverStore.subscribe : NOOP_SUBSCRIBE,
@@ -31,25 +22,30 @@ function useTrendsHoverAt(hoverStore?: TrendsHoverStore): number | null {
   );
 }
 
-function flattenLaneRows(
-  rows: readonly TrendGaugeRow[],
-  series: TrendGaugeLane['series'],
-): { readonly flatRows: FlatLaneRow[]; readonly rowByAt: ReadonlyMap<number, TrendGaugeRow> } {
-  const rowByAt = new Map<number, TrendGaugeRow>();
-  const flatRows: FlatLaneRow[] = new Array(rows.length);
+interface LaneColumns {
+  readonly x: number[];
+  readonly values: (number | null)[][];
+  readonly lower: (number | null)[][];
+  readonly upper: (number | null)[][];
+  readonly compare: (number | null)[][];
+}
+
+// One array per series, the column layout the canvas chart draws from.
+function laneColumns(rows: readonly TrendGaugeRow[], series: TrendGaugeLane['series']): LaneColumns {
+  const make = () => series.map(() => new Array<number | null>(rows.length));
+  const columns: LaneColumns = { x: new Array<number>(rows.length), values: make(), lower: make(), upper: make(), compare: make() };
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r];
-    rowByAt.set(row.at, row);
-    const flat: FlatLaneRow = { at: row.at };
+    columns.x[r] = row.at;
     for (let s = 0; s < series.length; s += 1) {
       const cell = row.values[series[s].ref];
-      flat[`v_${s}`] = cell?.value ?? null;
-      flat[`b_${s}`] = cell?.band ?? null;
-      flat[`c_${s}`] = cell?.compareValue ?? null;
+      columns.values[s][r] = cell?.value ?? null;
+      columns.lower[s][r] = cell?.band?.[0] ?? null;
+      columns.upper[s][r] = cell?.band?.[1] ?? null;
+      columns.compare[s][r] = cell?.compareValue ?? null;
     }
-    flatRows[r] = flat;
   }
-  return { flatRows, rowByAt };
+  return columns;
 }
 
 export interface TrendOverlaySpan {
@@ -149,29 +145,7 @@ const LaneHeaderReadout = memo(function LaneHeaderReadout({
   );
 });
 
-const LaneCrosshairOverlay = memo(function LaneCrosshairOverlay({
-  fromMs,
-  toMs,
-  hoverStore,
-}: {
-  readonly fromMs: number;
-  readonly toMs: number;
-  readonly hoverStore?: TrendsHoverStore;
-}) {
-  const hoverAt = useTrendsHoverAt(hoverStore);
-  if (hoverAt === null || hoverAt < fromMs || hoverAt > toMs) return null;
-  const percent = ((hoverAt - fromMs) / Math.max(1, toMs - fromMs)) * 100;
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute top-[8px] right-[12px] bottom-[30px] left-[48px]">
-      <div
-        className="absolute inset-y-0 w-px border-l border-dashed border-[var(--chart-now)] opacity-70"
-        style={{ left: `${percent}%` }}
-      />
-    </div>
-  );
-});
-
-const LaneRechartsPlot = memo(function LaneRechartsPlot({
+const LaneCanvasPlot = memo(function LaneCanvasPlot({
   lane,
   fromMs,
   toMs,
@@ -194,42 +168,62 @@ const LaneRechartsPlot = memo(function LaneRechartsPlot({
   readonly commandMarks: readonly TrendOverlayMark[];
   readonly hoverStore?: TrendsHoverStore;
 }) {
-  const config: ChartConfig = useMemo(
-    () => Object.fromEntries(lane.series.map((s) => [s.ref, { label: s.label, color: s.colorVar }])),
-    [lane.series],
+  const columns = useMemo(() => laneColumns(lane.rows, lane.series), [lane.rows, lane.series]);
+  const lines = useMemo<TimeSeriesLine[]>(() => {
+    const compare: TimeSeriesLine[] = showCompare
+      ? lane.series.map((s, index) => ({
+          key: `${s.ref}-compare`,
+          label: `${s.label} ${compareLabel}`,
+          color: lane.series.length === 1 ? 'var(--chart-5)' : s.colorVar,
+          opacity: lane.series.length === 1 ? 0.9 : 0.45,
+          width: 1.25,
+          dash: [3, 3],
+          curve: s.isSetpoint ? 'step' : 'smooth',
+          values: columns.compare[index],
+        }))
+      : [];
+    const current: TimeSeriesLine[] = lane.series.map((s, index) => ({
+      key: s.ref,
+      label: s.label,
+      color: s.colorVar,
+      width: s.isSetpoint ? 1.5 : 2,
+      dash: s.isSetpoint ? [6, 3] : undefined,
+      curve: s.isSetpoint ? 'step' : 'smooth',
+      values: columns.values[index],
+    }));
+    return [...compare, ...current];
+  }, [columns, compareLabel, lane.series, showCompare]);
+  const bands = useMemo<TimeSeriesBand[]>(
+    () =>
+      lane.series.flatMap((s, index) =>
+        s.isSetpoint
+          ? []
+          : [{ key: `${s.ref}-band`, color: s.colorVar, opacity: 0.12, lower: columns.lower[index], upper: columns.upper[index] }],
+      ),
+    [columns, lane.series],
   );
-  const { flatRows, rowByAt } = useMemo(
-    () => flattenLaneRows(lane.rows, lane.series),
-    [lane.rows, lane.series],
+  const regions = useMemo<TimeSeriesRegion[]>(
+    () => alarmSpans.map((span) => ({ key: span.id, fromMs: span.fromMs, toMs: span.toMs, color: SEVERITY_FILL[span.severity], opacity: 0.11 })),
+    [alarmSpans],
   );
-  const xDomain = useMemo<[number, number]>(() => [fromMs, toMs], [fromMs, toMs]);
+  const marks = useMemo<TimeSeriesMark[]>(
+    () => commandMarks.map((mark) => ({ key: mark.id, atMs: mark.atMs, color: 'var(--primary)', dash: [3, 3], opacity: 0.75 })),
+    [commandMarks],
+  );
+  const xDomain = useMemo<readonly [number, number]>(() => [fromMs, toMs], [fromMs, toMs]);
   const formatTickX = useCallback((val: number) => formatAxisTick(val, granularity, timezone), [granularity, timezone]);
   const formatTickY = useCallback((val: number) => formatDecimal(val, lane.unit === 'm³/h' ? 0 : 1), [lane.unit]);
-  const handleMouseMove = useCallback(
-    (state: { readonly activeLabel?: number | string | null }) => {
-      const activeLabel = state?.activeLabel;
-      if (typeof activeLabel === 'number' && Number.isFinite(activeLabel)) {
-        hoverStore?.setHoverAt(activeLabel);
-      }
-    },
-    [hoverStore],
-  );
-  const handleMouseLeave = useCallback(() => hoverStore?.setHoverAt(null), [hoverStore]);
+  const handleHover = useCallback((atMs: number | null) => hoverStore?.setHoverAt(atMs), [hoverStore]);
 
-  const renderTooltipContent = useCallback(
-    ({ active, payload }: { readonly active?: boolean; readonly payload?: ReadonlyArray<{ readonly payload?: unknown }> }) => {
-      const raw = payload?.[0]?.payload;
-      const atVal = raw && typeof raw === 'object' && 'at' in raw && typeof raw.at === 'number' ? raw.at : null;
-      const row = atVal !== null ? rowByAt.get(atVal) : undefined;
-      if (!active || !row) return null;
+  const renderTooltip = useCallback(
+    (index: number) => {
+      const row = lane.rows[index];
+      if (!row) return null;
       const startText = formatCompactTime(new Date(row.at).toISOString(), timezone);
       const endClock = formatTime(new Date(row.endMs).toISOString(), timezone).slice(-5);
 
       return (
-        <div className="grid min-w-52 gap-1.5 rounded-lg border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-md">
-          <p className="font-medium tabular-nums">
-            {startText}–{endClock}
-          </p>
+        <TimeSeriesTooltipCard title={`${startText}–${endClock}`} className="min-w-52">
           {lane.series.map((s) => {
             const cell = row.values[s.ref];
             const unitSuffix = s.unit ? ` ${s.unit}` : '';
@@ -266,116 +260,30 @@ const LaneRechartsPlot = memo(function LaneRechartsPlot({
               </div>
             );
           })}
-        </div>
+        </TimeSeriesTooltipCard>
       );
     },
-    [compareLabel, lane.series, rowByAt, showCompare, timezone],
+    [compareLabel, lane.rows, lane.series, showCompare, timezone],
   );
 
   return (
-    <div className="relative">
-      <ChartContainer config={config} className="aspect-auto h-[210px] w-full">
-        <ComposedChart
-          data={flatRows}
-          syncId="hvac-trends-sync"
-          syncMethod="value"
-          margin={CHART_MARGIN}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-        >
-          <CartesianGrid vertical={false} />
-          <XAxis
-            dataKey="at"
-            type="number"
-            scale="time"
-            domain={xDomain}
-            tickFormatter={formatTickX}
-            tickLine={false}
-            axisLine={false}
-            minTickGap={36}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            domain={Y_DOMAIN}
-            tickFormatter={formatTickY}
-          />
-
-          {alarmSpans.map((span) => (
-            <ReferenceArea
-              key={span.id}
-              x1={Math.max(fromMs, span.fromMs)}
-              x2={Math.min(toMs, span.toMs)}
-              fill={SEVERITY_FILL[span.severity]}
-              fillOpacity={0.11}
-              strokeOpacity={0}
-              ifOverflow="hidden"
-            />
-          ))}
-
-          {commandMarks.map((mark) => (
-            <ReferenceLine
-              key={mark.id}
-              x={mark.atMs}
-              stroke="var(--primary)"
-              strokeDasharray="3 3"
-              strokeOpacity={0.75}
-              ifOverflow="hidden"
-            />
-          ))}
-
-          <ChartTooltip cursor={TOOLTIP_CURSOR} content={renderTooltipContent} />
-
-          {lane.series.map((s, index) =>
-            !s.isSetpoint ? (
-              <Area
-                key={`${s.ref}-band`}
-                dataKey={`b_${index}`}
-                stroke="none"
-                fill={s.colorVar}
-                fillOpacity={0.12}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-            ) : null,
-          )}
-
-          {showCompare
-            ? lane.series.map((s, index) => (
-                <Line
-                  key={`${s.ref}-compare`}
-                  type={s.isSetpoint ? 'stepAfter' : 'monotone'}
-                  dataKey={`c_${index}`}
-                  stroke={lane.series.length === 1 ? 'var(--chart-5)' : s.colorVar}
-                  strokeOpacity={lane.series.length === 1 ? 0.9 : 0.45}
-                  strokeWidth={1.25}
-                  strokeDasharray="3 3"
-                  dot={false}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              ))
-            : null}
-
-          {lane.series.map((s, index) => (
-            <Line
-              key={s.ref}
-              type={s.isSetpoint ? 'stepAfter' : 'monotone'}
-              dataKey={`v_${index}`}
-              name={s.label}
-              stroke={s.colorVar}
-              strokeWidth={s.isSetpoint ? 1.5 : 2}
-              strokeDasharray={s.isSetpoint ? '6 3' : undefined}
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          ))}
-        </ComposedChart>
-      </ChartContainer>
-      <LaneCrosshairOverlay fromMs={fromMs} toMs={toMs} hoverStore={hoverStore} />
-    </div>
+    <TimeSeriesCanvas
+      aria-label={`${lane.title}趋势图`}
+      x={columns.x}
+      lines={lines}
+      bands={bands}
+      regions={regions}
+      marks={marks}
+      xDomain={xDomain}
+      timeZone={timezone}
+      formatX={formatTickX}
+      formatY={formatTickY}
+      height={210}
+      yAxisWidth={48}
+      cursorStore={hoverStore}
+      onHover={handleHover}
+      renderTooltip={renderTooltip}
+    />
   );
 });
 
@@ -417,7 +325,7 @@ export const TrendsChartStack = memo(function TrendsChartStack({
             compareLabel={compareLabel}
             hoverStore={hoverStore}
           />
-          <LaneRechartsPlot
+          <LaneCanvasPlot
             lane={lane}
             fromMs={fromMs}
             toMs={toMs}
