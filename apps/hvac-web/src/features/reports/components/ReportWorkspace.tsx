@@ -74,52 +74,53 @@ export function ReportWorkspace() {
 
   return (
     <Main>
-      <PageHeader
-        className="print:hidden"
-        title="报告"
-        description={site.displayName}
-        meta={view === 'year' ? <PageMeta>{year} 年</PageMeta> : span.complete ? <PageMeta dot="live">已结月</PageMeta> : <PageMeta dot="warning">本月进行中，统计到当前</PageMeta>}
-        actions={(
-          <div className="flex items-center gap-2 print:hidden">
-            <PeriodTabs aria-label="报告周期" options={VIEWS} value={view} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, view: value }), replace: true })} />
-            {view === 'month' ? (
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="上一个月"
-                  disabled={months.indexOf(month) === months.length - 1}
-                  onClick={() => void navigate({ search: (previous) => ({ ...previous, month: months[months.indexOf(month) + 1] }), replace: true })}
-                >
-                  <ChevronLeft />
-                </Button>
-                <Select value={month} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, month: value }), replace: true })}>
-                  <SelectTrigger className="h-8 w-36" aria-label="报告月份"><SelectValue /></SelectTrigger>
-                  <SelectContent>{months.map((option) => <SelectItem key={option} value={option}>{monthLabel(option)}</SelectItem>)}</SelectContent>
+      <div className="print:hidden">
+        <PageHeader
+          title="报告"
+          description={site.displayName}
+          meta={view === 'year' ? <PageMeta>{year} 年</PageMeta> : span.complete ? <PageMeta dot="live">已结月</PageMeta> : <PageMeta dot="warning">本月进行中，统计到当前</PageMeta>}
+          actions={(
+            <div className="flex items-center gap-2 print:hidden">
+              <PeriodTabs aria-label="报告周期" options={VIEWS} value={view} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, view: value }), replace: true })} />
+              {view === 'month' ? (
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="上一个月"
+                    disabled={months.indexOf(month) === months.length - 1}
+                    onClick={() => void navigate({ search: (previous) => ({ ...previous, month: months[months.indexOf(month) + 1] }), replace: true })}
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <Select value={month} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, month: value }), replace: true })}>
+                    <SelectTrigger className="h-8 w-36" aria-label="报告月份"><SelectValue /></SelectTrigger>
+                    <SelectContent>{months.map((option) => <SelectItem key={option} value={option}>{monthLabel(option)}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="下一个月"
+                    disabled={months.indexOf(month) === 0}
+                    onClick={() => void navigate({ search: (previous) => ({ ...previous, month: months[months.indexOf(month) - 1] }), replace: true })}
+                  >
+                    <ChevronRight />
+                  </Button>
+                </div>
+              ) : (
+                <Select value={String(year)} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, year: Number(value) }), replace: true })}>
+                  <SelectTrigger className="h-8 w-28" aria-label="报告年份"><SelectValue /></SelectTrigger>
+                  <SelectContent>{years.map((option) => <SelectItem key={option} value={String(option)}>{option} 年</SelectItem>)}</SelectContent>
                 </Select>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="下一个月"
-                  disabled={months.indexOf(month) === 0}
-                  onClick={() => void navigate({ search: (previous) => ({ ...previous, month: months[months.indexOf(month) - 1] }), replace: true })}
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            ) : (
-              <Select value={String(year)} onValueChange={(value) => void navigate({ search: (previous) => ({ ...previous, year: Number(value) }), replace: true })}>
-                <SelectTrigger className="h-8 w-28" aria-label="报告年份"><SelectValue /></SelectTrigger>
-                <SelectContent>{years.map((option) => <SelectItem key={option} value={String(option)}>{option} 年</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              <Printer data-icon="inline-start" />
-              导出 PDF
-            </Button>
-          </div>
-        )}
-      />
+              )}
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer data-icon="inline-start" />
+                导出 PDF
+              </Button>
+            </div>
+          )}
+        />
+      </div>
       {view === 'month' && !span.complete ? <DataGapBanner siteId={site.id} timeZone={site.timezone} className={sheetFrame} /> : null}
       {view === 'year' ? <YearlyReport key={year} year={year} now={now} /> : <MonthlyReport key={month} month={month} span={span} />}
     </Main>

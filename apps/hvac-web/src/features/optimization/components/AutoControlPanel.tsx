@@ -72,7 +72,7 @@ export function AutoControlPanel({
     <div className="flex w-full min-w-0 flex-col gap-4">
       <Panel aria-label="自动控制租约">
         <PanelHeader
-          className="h-auto min-h-12 flex-wrap py-2.5 sm:h-12 sm:py-0"
+          wrap
           title={(
             <span className="flex items-center gap-1.5">
               {isAuto ? (

@@ -18,6 +18,15 @@
   --text-sm--line-height: 20px;
   --text-title: 14px;
   --text-title--line-height: 20px;
+  --text-metric-md: 16px;
+  --text-metric-md--line-height: 22px;
+  --text-metric-md--letter-spacing: -0.02em;
+  --text-metric-lg: 24px;
+  --text-metric-lg--line-height: 29px;
+  --text-metric-lg--letter-spacing: -0.03em;
+  --text-display: 26px;
+  --text-display--line-height: 32px;
+  --text-display--letter-spacing: -0.03em;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -71,6 +80,11 @@
   --radius-lg: 8px;
   --radius-xl: 10px;
   --radius-2xl: 12px;
+  --container-aside: 352px;
+  --container-dialog-sm: 440px;
+  --container-sheet: 480px;
+  --container-dialog: 560px;
+  --container-sheet-wide: 640px;
 
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
@@ -115,6 +129,7 @@
   color-scheme: light dark;
   /* The top bar's height: the shell lays out under it and side sheets open below it. */
   --header-height: 52px;
+  --aside-width: 352px;
   --background:#f7f7f8;
   --foreground:#18181b;
   --card:#ffffff;

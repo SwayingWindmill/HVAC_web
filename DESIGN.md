@@ -4,7 +4,8 @@
 
 ## 1. 原则
 
-- **令牌名沿用 shadcn/ui 变量**。`--background`、`--primary`、`--muted-foreground` 等名字不变，已安装的组件不用改代码。新增变量都标为“扩展”，在 `@theme inline` 里登记后，就能使用 Tailwind 类名（例如 `bg-primary-soft`）。
+- **令牌名沿用 shadcn/ui 变量**。`--background`、`--primary`、`--muted-foreground` 等名字不变，已安装的组件不用改代码。新增变量都标为“扩展”，在 `@theme inline` 里登记后，就能使用 Tailwind 类名（例如 `bg-primary-soft`、`text-metric-lg`、`max-w-sheet`）。
+- **机器可读索引与定制升级阶梯**：由 `npm run design:index:generate` 自动提取 `global.css`、共享区块与 UI 原语生成 `docs/architecture/web-design-system-index.md`（及 JSON 版），改界面前先查表对齐签名。共享区块和暖通业务组件采用密封视觉接口（不透传 `className`），定制严格走四级阶梯：① 用受控语义 Props（如 `StateCard.fill`、`PanelHeader.wrap`）→ ② 调 `global.css` 语义变量 → ③ 确属多页通用时给共享组件补语义变体 → ④ 单页特例直接在 `features/<域>/components/` 抽独立域组件。
 - **组件只做组合和定制，不重写**。所有组件都来自项目已安装的 shadcn/ui（radix-nova 风格）和现有封装；外部注册表只新增 3 个组件（见 4.3）。
 - **只有一个强调色**：靛蓝。它只用于四类地方：可点击元素、选中与焦点状态、主数据序列、导航当前项。
 - **语义色只表达状态**，并且同时用形状编码：◆ 紧急、▲ 重要、● 次要、■ 预警、○ 提示。
@@ -91,16 +92,16 @@
 
 ### 2.2 字体
 
-| 令牌 | 字号 / 行高 · 字重 · 字距 | 用途 |
-|---|---|---|
-| display | 26 / 32 · 700 · −3% | 页面标题，每页一个 |
-| metric-lg | 24 / 29 · 600 · −3% | 主数值，例如指标页签、面板中的主数 |
-| metric-md | 16 / 22 · 600 · −2% | 次数值，例如卡内小指标、详情里的事实 |
-| title | 14 / 20 · 600 | 面板标题、小节标题 |
-| body-strong | 13 / 20 · 600 | 列表项标题、表格主列 |
-| body | 13 / 20 · 400 | 正文、表格、菜单；按钮用同字号，字重 500 |
-| caption | 12 / 18 · 400 | 说明、元信息；字段标签用同字号，字重 500 |
-| micro | 11 / 16 · 500 | 单位、坐标轴、徽章、键位 |
+| 令牌 | Tailwind 类名 | 字号 / 行高 · 字重 · 字距 | 用途 |
+|---|---|---|---|
+| display | `text-display` | 26 / 32 · 700 · −3% | 页面标题，每页一个 |
+| metric-lg | `text-metric-lg` | 24 / 29 · 600 · −3% | 主数值，例如指标页签、面板中的主数 |
+| metric-md | `text-metric-md` | 16 / 22 · 600 · −2% | 次数值，例如卡内小指标、详情里的事实 |
+| title | `text-title` | 14 / 20 · 600 | 面板标题、小节标题 |
+| body-strong | `text-sm font-semibold` | 13 / 20 · 600 | 列表项标题、表格主列 |
+| body | `text-sm` | 13 / 20 · 400 | 正文、表格、菜单；按钮用同字号，字重 500 |
+| caption | `text-xs` | 12 / 18 · 400 | 说明、元信息；字段标签用同字号，字重 500 |
+| micro | `text-micro` | 11 / 16 · 500 | 单位、坐标轴、徽章、键位 |
 
 - 字体栈：`"Geist", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif`。
   - 中文使用系统字体；拉丁字母和数字使用 Geist。
@@ -154,11 +155,11 @@
   - 顶栏 52px；
   - 侧栏 216px，收起后 56px；
   - 主区内边距：上 22、左右 28、下 24。
-- **内容区**：12 列，列间距 16px；右栏固定 352px；面板之间横竖都间隔 16px。
+- **内容区**：12 列，列间距 16px；右栏固定 352px（`var(--aside-width)` / `max-w-aside`）；面板之间横竖都间隔 16px。
 - **浮层宽度**：
-  - 详情 Sheet 480px，宽版 640px；
-  - 对话框 440px（确认类）或 560px（表单类）；
-  - 命令面板 560px。
+  - 详情 Sheet 480px（`max-w-sheet`），宽版 640px（`max-w-sheet-wide`）；
+  - 对话框 440px（`max-w-dialog-sm`，确认类）或 560px（`max-w-dialog`，表单类）；
+  - 命令面板 560px（`max-w-dialog`）。
 
 ### 2.7 组件尺寸
 

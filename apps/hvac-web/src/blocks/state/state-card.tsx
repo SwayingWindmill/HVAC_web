@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'primary';
@@ -11,11 +11,7 @@ const TONE: Record<Tone, string> = {
   primary: 'bg-primary-soft text-primary',
 };
 
-/**
- * The one shape every empty, failed, forbidden or not-connected state takes (DESIGN.md, 通用状态):
- * what is missing, what to do next, and the way to it.
- */
-export function StateCard({ icon: Icon, tone = 'neutral', title, description, children, className, ...props }: {
+export interface StateCardProps extends Omit<ComponentProps<'section'>, 'title' | 'className'> {
   readonly icon?: ComponentType<{ className?: string }>;
   readonly tone?: Tone;
   /** A heading element, so a route surface can pass its focusable page heading. */
@@ -23,10 +19,17 @@ export function StateCard({ icon: Icon, tone = 'neutral', title, description, ch
   readonly description?: ReactNode;
   /** Actions or quick links under the description. */
   readonly children?: ReactNode;
-  readonly className?: string;
-} & Omit<React.ComponentProps<'section'>, 'title'>) {
+  /** Center the empty or error state inside a fixed-height canvas container. */
+  readonly fill?: boolean;
+}
+
+/**
+ * The one shape every empty, failed, forbidden or not-connected state takes (DESIGN.md, 通用状态):
+ * what is missing, what to do next, and the way to it.
+ */
+export function StateCard({ icon: Icon, tone = 'neutral', title, description, children, fill = false, ...props }: StateCardProps) {
   return (
-    <section className={cn('flex flex-col items-center gap-2 px-6 py-12 text-center', className)} {...props}>
+    <section className={cn('flex flex-col items-center gap-2 px-6 py-12 text-center', fill && 'h-full justify-center')} {...props}>
       {Icon ? (
         <span className={cn('mb-1 flex size-10 items-center justify-center rounded-xl', TONE[tone])}>
           <Icon className="size-5" aria-hidden="true" />

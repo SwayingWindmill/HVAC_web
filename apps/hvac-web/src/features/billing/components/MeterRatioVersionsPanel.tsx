@@ -127,7 +127,7 @@ export function MeterRatioVersionsPanel({
               </InfoTip>
             </span>
           }
-          className="h-auto min-h-12 flex-wrap py-2"
+          wrap
           action={
             <div className="flex flex-wrap items-center gap-3">
               <label

@@ -94,7 +94,11 @@ test('package-lock changes compile and unit test without database fan-out', () =
 test('HVAC Web changes select the web unit profile cleanly', () => {
   for (const file of [
     'apps/hvac-web/src/app/router.ts',
+    'apps/hvac-web/design-system-index.json',
     'scripts/check-design-system.ts',
+    'scripts/generate-design-system-index.ts',
+    'scripts/lib/design-system-style-contracts.ts',
+    'scripts/web-arbitrary-style-baseline.json',
     'scripts/check-verify-runtime.ts',
     'scripts/test-verify-runtime.ts',
     'scripts/verify-live-web.ts',
@@ -358,6 +362,9 @@ test('repository governance enforces 1:1 skill parity, required hook files, and 
       'tsconfig.scripts.json',
       'scripts/web-as-cast-baseline.json',
       'scripts/web-file-lines-baseline.json',
+      'scripts/web-arbitrary-style-baseline.json',
+      'scripts/generate-design-system-index.ts',
+      'scripts/lib/design-system-style-contracts.ts',
       'scripts/coverage-baseline.json',
       'scripts/check-coverage-regression.ts',
       'scripts/verify-live-web.ts',
@@ -383,7 +390,7 @@ test('repository governance enforces 1:1 skill parity, required hook files, and 
     ]).length,
     0,
   );
-  assert.equal(findRequiredGuardrailFileViolations(['.agents/hooks.json']).length, 27);
+  assert.equal(findRequiredGuardrailFileViolations(['.agents/hooks.json']).length, 30);
 
   const verifyMapSandbox = mkdtempSync(join(tmpdir(), 'hvac-verify-map-'));
   try {
