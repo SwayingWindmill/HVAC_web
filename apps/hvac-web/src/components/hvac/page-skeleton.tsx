@@ -41,6 +41,8 @@ export interface PageSkeletonProps {
   readonly main: ReactNode;
   /** Fixed 352px right column beside the main view, e.g. the selected device on a monitoring page. */
   readonly aside?: ReactNode;
+  /** Where the aside moves beside the main view; see {@link MainWithAside}. */
+  readonly asideFrom?: AsideBreakpoint;
   readonly breakdown?: ReactNode;
   readonly detail?: ReactNode;
   readonly fixed?: boolean;
@@ -91,20 +93,64 @@ function StatusRow({ tone, text, action }: NonNullable<PageSkeletonProps['status
 }
 
 /**
+ * The content width from which the aside sits beside the main view; below it the aside stacks underneath.
+ * `4xl` (896px) and `5xl` (1024px) stack it as one column. `6xl` (1152px) is for a main view that needs about
+ * 744px of its own (a plant diagram); stacked, its aside cards go two or three across.
+ */
+export type AsideBreakpoint = '4xl' | '5xl' | '6xl';
+
+const ASIDE_LAYOUT: Readonly<Record<AsideBreakpoint, { readonly row: string; readonly aside: string }>> = {
+  '4xl': {
+    row: '@4xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]',
+    aside: 'flex flex-col *:last:flex-1',
+  },
+  '5xl': {
+    row: '@5xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]',
+    aside: 'flex flex-col *:last:flex-1',
+  },
+  '6xl': {
+    row: '@6xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]',
+    aside: 'grid content-start @3xl/main:grid-cols-2 @4xl/main:grid-cols-3 @6xl/main:flex @6xl/main:flex-col @6xl/main:*:last:flex-1',
+  },
+};
+
+export interface MainWithAsideProps {
+  /** The visual anchor; its last Panel grows to the height of the row, notices and notes keep their own height. */
+  readonly main: ReactNode;
+  /** Cards in the 352px column; the last one grows so both columns end on one line. */
+  readonly aside: ReactNode;
+  readonly asideFrom?: AsideBreakpoint;
+  readonly 'aria-label'?: string;
+}
+
+/**
+ * The main view with its 352px right column (DESIGN.md §5.2). The two columns always share one height: the
+ * main view's first panel and the aside's last card stretch, so neither column ends above the other with an
+ * empty strip under it. Every page with a right column uses this instead of writing its own grid; the design
+ * check rejects a hand-written `minmax(0,1fr)_352px` grid elsewhere.
+ */
+export function MainWithAside({ main, aside, asideFrom = '4xl', 'aria-label': ariaLabel }: MainWithAsideProps) {
+  const layout = ASIDE_LAYOUT[asideFrom];
+  return (
+    <div data-slot="page-main" className={cn('grid min-h-0 flex-1 grid-cols-1 gap-4', layout.row)}>
+      <div className="flex min-w-0 flex-col gap-4 *:data-[slot=panel]:last-of-type:flex-1">{main}</div>
+      <aside aria-label={ariaLabel} className={cn('min-w-0 gap-4', layout.aside)}>{aside}</aside>
+    </div>
+  );
+}
+
+/**
  * The fixed page order of DESIGN.md §5.2: header → status row → big-number strip → main view (with an
  * optional 352px aside) → breakdown → detail. Missing layers are left out.
  */
-export function PageSkeleton({ header, status, metrics, main, aside, breakdown, detail, fixed }: PageSkeletonProps) {
+export function PageSkeleton({ header, status, metrics, main, aside, asideFrom, breakdown, detail, fixed }: PageSkeletonProps) {
   return (
     <Main fixed={fixed}>
       <PageHeader title={header.title} description={header.description} meta={header.meta} actions={header.actions} />
       {status ? <StatusRow {...status} /> : null}
       {metrics && metrics.length > 0 ? <BigNumberStrip metrics={metrics} /> : null}
       {aside ? (
-        <div data-slot="page-main" className="grid min-h-0 grid-cols-[minmax(0,1fr)_var(--aside-width)] gap-4">
-          <div className="min-w-0">{main}</div>
-          <aside className="min-w-0">{aside}</aside>
-        </div>
+        <MainWithAside main={main} aside={aside} asideFrom={asideFrom} />
       ) : (
         <div data-slot="page-main" className="min-w-0">{main}</div>
       )}

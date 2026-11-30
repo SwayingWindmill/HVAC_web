@@ -7,6 +7,7 @@ import { MetricTabsChartCard, type MetricTab } from "@/components/metric-tabs-ch
 import { PageHeader } from "@/blocks/page-header";
 import { Panel, PanelHeader, PanelLink } from "@/blocks/panel";
 import { Main } from "@/components/layout/Main";
+import { MainWithAside } from "@/components/hvac/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSiteEquipment } from "@/features/assets/use-device-names";
@@ -289,16 +290,20 @@ export function OverviewWorkspace() {
       />
       <DataGapBanner siteId={site.id} timeZone={site.timezone} context="overview" />
 
-      <div className="grid items-stretch gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_352px]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <MainWithAside
+        asideFrom="5xl"
+        main={(
+        <>
           <TodayAgainstYesterday
             metric={search.metric ?? "electricityKWh"}
             onMetricChange={handleMetricChange}
           />
           <OverviewPlantNowSection siteId={site.id} timeZone={site.timezone} />
           <HourlyElectricity />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        </>
+        )}
+        aside={(
+        <>
           <AttentionPanel
             siteId={site.id}
             timeZone={site.timezone}
@@ -327,8 +332,9 @@ export function OverviewWorkspace() {
             assetName={assetName}
           />
           <SavingsPanel siteId={site.id} timeZone={site.timezone} />
-        </div>
-      </div>
+        </>
+        )}
+      />
     </Main>
   );
 }

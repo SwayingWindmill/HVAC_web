@@ -116,6 +116,7 @@ test('a measure cites the setpoint command it came from, named as the control pa
   await page.goto(`/operations/control?site=${SITE_ID}`);
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
   await expect(faceplate.getByRole('heading', { level: 2 })).toHaveText('CHILLER-01');
+  await faceplate.getByText('调整设定值…').click();
   const setpointInput = faceplate.getByRole('textbox', { name: '冷冻水出水设定温度目标值' });
   await setpointInput.fill('8');
   await setpointInput.press('Enter');

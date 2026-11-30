@@ -849,6 +849,38 @@
       ]
     },
     {
+      "name": "MainWithAside",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/page-skeleton",
+      "sourceFile": "apps/hvac-web/src/components/hvac/page-skeleton.tsx",
+      "styleContract": "open",
+      "description": "The main view with its 352px right column (DESIGN.md §5.2). The two columns always share one height: the main view's first panel and the aside's last card stretch, so neither column ends above the other with an empty strip under it. Every page with a right column uses this instead of writing its own grid; the design check rejects a hand-written `minmax(0,1fr)_352px` grid elsewhere.",
+      "props": [
+        {
+          "name": "main",
+          "required": true,
+          "type": "ReactNode",
+          "description": "The visual anchor; its last Panel grows to the height of the row, notices and notes keep their own height."
+        },
+        {
+          "name": "aside",
+          "required": true,
+          "type": "ReactNode",
+          "description": "Cards in the 352px column; the last one grows so both columns end on one line."
+        },
+        {
+          "name": "asideFrom",
+          "required": false,
+          "type": "AsideBreakpoint"
+        },
+        {
+          "name": "aria-label",
+          "required": false,
+          "type": "string"
+        }
+      ]
+    },
+    {
       "name": "PageSkeleton",
       "layer": "hvac",
       "importPath": "@/components/hvac/page-skeleton",
@@ -885,6 +917,12 @@
           "required": false,
           "type": "ReactNode",
           "description": "Fixed 352px right column beside the main view, e.g. the selected device on a monitoring page."
+        },
+        {
+          "name": "asideFrom",
+          "required": false,
+          "type": "AsideBreakpoint",
+          "description": "Where the aside moves beside the main view; see {@link MainWithAside}."
         },
         {
           "name": "breakdown",

@@ -444,21 +444,31 @@ export function DeviceFaceplate({
           </Button>
         ) : null}
 
-        {target.settings.map((setting) => (
-          <InlineSetpointEditor
-            key={setting.pointId}
-            target={target}
-            setting={setting}
-            device={device}
-            canSet={evalRes.canSet}
-            blockReason={evalRes.settingBlockReason}
-            timeZone={timeZone}
-            onCommand={onCommand}
-          />
-        ))}
+        {target.settings.length > 0 ? (
+          // Setpoints are a second-step task: folded so the right column keeps the page's height (DESIGN.md §5.2).
+          <details key={target.assetId} className="text-xs">
+            <summary className="w-fit cursor-pointer rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft">
+              调整设定值…
+            </summary>
+            <div className="mt-2 flex flex-col gap-3">
+              {target.settings.map((setting) => (
+                <InlineSetpointEditor
+                  key={setting.pointId}
+                  target={target}
+                  setting={setting}
+                  device={device}
+                  canSet={evalRes.canSet}
+                  blockReason={evalRes.settingBlockReason}
+                  timeZone={timeZone}
+                  onCommand={onCommand}
+                />
+              ))}
+            </div>
+          </details>
+        ) : null}
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-divider px-4 py-3 text-xs">
+      <div className="mt-auto flex flex-col gap-2 border-t border-divider px-4 py-3 text-xs">
         <div className="flex items-center gap-2">
           {activeLock
             ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />

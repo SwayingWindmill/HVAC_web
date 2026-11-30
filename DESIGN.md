@@ -237,7 +237,7 @@
 | Alert / Empty / Skeleton / Spinner | 同名组件 | 空状态区分“筛选后为空”和“本来就没有” |
 | 设备符号 | `components/hvac/equipment-symbol`（`EquipmentSymbol`、`EquipmentTile`） | 冷机、冷冻泵、冷却泵、冷却塔、阀门、水管，字形和状态画法照运行控制定稿的「设备符号 × 状态」图例（24 网格，线宽 1.4）。`resolveEquipmentStatus` 先定底层状态（故障 → 检修锁定 → 运行/停止 → 无数据），“下发中”是叠在底层状态上的一层。三重编码：运行是实心亮块（浅色下深灰底白字形，深色下亮灰底），停止是 muted 底加虚线框，故障是浅红底红框加“!”角标，检修锁定是斜线底加锁角标，无数据是点线框；下发中再加 2px 靛蓝外圈和时钟角标；每种都配文字。不用红绿表示开停。方块 36（列表）/ 52（拓扑图）。冷冻泵和冷却泵同形，靠名字区分 |
 | 正常范围条 | `components/hvac/range-bar`（`RangeBar`） | 读数 + 正常区间（可只给上限或下限）；越界 ● 次要、超过报警限 ▲ 重要，读数和标记一起变色；单位走 `formatTelemetryUnit`，不显示 `Cel` 这类原始码 |
-| 页面骨架 | `components/hvac/page-skeleton`（`PageSkeleton`） | 第 5.2 节固定插槽：`header` → `status` → `metrics` → `main`（可带 352px `aside`）→ `breakdown` → `detail`。26px 只在 `header` 里；`metrics` 最多 6 个、前 4 个用 `metric-lg`，其余自动降为 `metric-md`，超过 6 个直接报错 |
+| 页面骨架 | `components/hvac/page-skeleton`（`PageSkeleton`、`MainWithAside`） | 第 5.2 节固定插槽：`header` → `status` → `metrics` → `main`（可带 352px `aside`）→ `breakdown` → `detail`。不走整套骨架的页面，用 `MainWithAside` 画主视图加右栏，两栏同高。26px 只在 `header` 里；`metrics` 最多 6 个、前 4 个用 `metric-lg`，其余自动降为 `metric-md`，超过 6 个直接报错 |
 | 数据新鲜度 | `components/hvac/data-freshness`（`DataFreshness`） | “数据 23:29”，按站点时区；超过刷新周期再加一个周期的宽限后，变暖色并加 ● 和“· N 分钟前”；没有时间写“数据 — · 还没收到” |
 | 状态条 | `components/hvac/status-tracker`（`StatusTracker`） | 一格一时段，`buildTrackerCells` 按覆盖率分成完整 / 部分 / 缺失 / 未到；完整是灰色实心，部分是下半格暖色，缺失用斜线占位，未到是虚线框；网关离线用红、数据缺口用琥珀；悬停看时段 |
 
@@ -329,6 +329,9 @@
 - **只有一个锚点**：视线按 F 型从左上开始扫。突出主角的办法是让其余元素降一级字重或颜色，不是把主角放大加粗。
 - **监控类页面一屏放完**：在 1440×900 下，大数字条和主视图不用滚动就能看全；构成和明细可以往下滚。
 - **同一行面板内容量接近**：半空的面板并到相邻面板或挪到短的一行，不拉伸留白。
+- **主视图和右栏底边对齐**：带 352px 右栏的页面一律用 `MainWithAside`（或 `PageSkeleton` 的 `aside` 插槽），不要自己写 `grid-cols-[minmax(0,1fr)_352px]`。它让主视图里最后一个面板和右栏最后一张卡片撑满同一行高，两栏底边对齐，不会一边下面空一截。设计检查会拦住手写的这种网格。
+- **右栏只放选中对象的第一步操作**：设定值、批量参数这类第二步的操作，收进「调整设定值…」之类的折叠项。右栏不能比主视图长出一截。
+- **按数量重复的卡片不随数量拉宽**：机组列、设备卡这类网格用 `repeat(auto-fill, minmax(…))`，不要用 `auto-fit`，否则只有一两个时会横着铺满整行。设计检查会拦住 `auto-fit`。
 - **正常时安静**：一切正常时，页面只用中性色加靛蓝强调色；暖色和红色只出现在异常上。
 
 ### 5.3 五种原型

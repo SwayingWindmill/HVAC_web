@@ -6,7 +6,8 @@ import { notifySuccess } from '@/lib/toast';
 import { PageHeader } from '@/blocks/page-header';
 import { DataFreshness } from '@/components/hvac/data-freshness';
 import { EquipmentStateLegend } from '@/components/hvac/equipment-symbol';
-import { PanelLink } from '@/blocks/panel';
+import { MainWithAside } from '@/components/hvac/page-skeleton';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -353,10 +354,10 @@ export function ControlWorkspace() {
       ) : null}
 
       {registry.isPending ? (
-        <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_352px]">
-          <Skeleton className="h-[480px] rounded-[10px]" />
-          <Skeleton className="h-[480px] rounded-[10px]" />
-        </div>
+        <MainWithAside
+          main={<Skeleton className="h-[480px] rounded-[10px]" />}
+          aside={<Skeleton className="h-[480px] rounded-[10px]" />}
+        />
       ) : registry.isError ? (
         <div className="flex flex-col items-start gap-2 rounded-[10px] border border-border bg-card px-6 py-8">
           <p className="text-sm text-destructive-text">设备清单暂时读不到</p>
@@ -371,8 +372,10 @@ export function ControlWorkspace() {
           <p className="text-xs text-muted-foreground">设备登记了控制点并关联到资产后，会出现在这里</p>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_352px]">
-          <section aria-label="冷站水路" className="@container/canvas flex min-w-0 flex-col rounded-[10px] border border-border bg-card shadow-xs">
+        <MainWithAside
+          aria-label="需要处理与选中设备"
+          main={(
+          <Panel aria-label="冷站水路" className="@container/canvas">
             <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider px-4 py-2">
               <h2 className="text-sm font-semibold">冷站水路</h2>
               <ToggleGroup
@@ -403,9 +406,10 @@ export function ControlWorkspace() {
             ) : (
               <PlantSwissTable shared={sharedCanvasProps} />
             )}
-          </section>
-
-          <div className="flex min-w-0 flex-col gap-4">
+          </Panel>
+          )}
+          aside={(
+          <>
             <ActiveCommandChannel
               commands={list}
               faults={faults}
@@ -442,8 +446,9 @@ export function ControlWorkspace() {
               onInspect={inspect}
               onOpenHistory={() => setHistoryOpen(true)}
             />
-          </div>
-        </div>
+          </>
+          )}
+        />
       )}
 
       <ConfirmCommand pending={pending} siteId={site.id} csrfToken={csrfToken} onClose={() => setPending(null)} />

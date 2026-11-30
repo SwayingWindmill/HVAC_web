@@ -138,7 +138,9 @@ function TopologyDeviceNode({
   const priorityLock = shared.priorityLocks.get(target.deviceId);
   const evalRes = evaluateDeviceGates({ ...shared, target, device, lock, priorityLock });
   const selected = shared.selectedAssetId === target.assetId;
-  const readings = deviceInlineReadings(target, device, target.assetType === 'CHILLER' ? 4 : 2);
+  // One reading per row, as the approved mockup draws it: a unit column is ~180px wide, and the selected
+  // device's card in the right column carries the rest.
+  const readings = deviceInlineReadings(target, device, 1);
   const locked = Boolean(lock && lock.lockMode !== 'UNLOCKED');
   const equipment = controlEquipmentStatus(device, locked, Boolean(evalRes.openCommand));
   const stateText = equipment.state === 'fault'
@@ -229,7 +231,8 @@ function UnitColumn({
       style={chillerLocked ? UNIT_HATCH : undefined}
       className="flex min-w-0 flex-col rounded-lg border border-border p-2.5"
     >
-      <div className="flex min-w-0 items-center gap-2 px-0.5 pb-2">
+      {/* Wraps instead of truncating the unit name when the meter reading does not fit beside it. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5 pb-2">
         <button
           type="button"
           onClick={() => shared.onSelectAsset(unit.chiller.assetId)}
@@ -352,7 +355,8 @@ export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedP
           <p className="text-xs text-muted-foreground">切换到「全部」查看所有受控设备</p>
         </div>
       ) : (
-        <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 px-4">
+        // auto-fill keeps the empty tracks, so one or two units keep a unit's width instead of spanning the canvas.
+        <div className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 px-4">
           {visibleUnits.map((unit) => (
             <UnitColumn key={unit.chiller.assetId} unit={unit} supplemental={combinedSingle ? shared.others : []} shared={shared} />
           ))}
