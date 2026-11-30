@@ -57,11 +57,10 @@ export interface EquipmentTileProps {
   readonly size?: EquipmentSymbolSize;
   /** Accessible name; omit when a visible label beside the tile already names it. */
   readonly title?: string;
-  readonly className?: string;
 }
 
 /** The bare symbol tile, for plant diagrams that place their own labels. */
-export function EquipmentTile({ kind, status, size = 'md', title, className }: EquipmentTileProps) {
+export function EquipmentTile({ kind, status, size = 'md', title }: EquipmentTileProps) {
   const style = equipmentTileStyle(status.state);
   const surface = SURFACE[style.surface];
   const px = EQUIPMENT_TILE_PX[size];
@@ -71,12 +70,10 @@ export function EquipmentTile({ kind, status, size = 'md', title, className }: E
       data-state={status.state}
       data-commanding={status.commanding || undefined}
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center',
-        size === 'lg' ? 'rounded-xl' : 'rounded-[10px]',
+        'relative inline-flex shrink-0 items-center justify-center rounded-xl',
         surface.className,
         borderClass(style),
         status.commanding && 'ring-2 ring-primary ring-offset-2 ring-offset-card',
-        className,
       )}
       style={{ width: px, height: px, ...surface.style }}
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}
@@ -116,23 +113,22 @@ export interface EquipmentSymbolProps {
   readonly commandLabel?: string;
   /** `below` stacks the words under the tile for diagram nodes. */
   readonly layout?: 'inline' | 'below';
-  readonly className?: string;
 }
 
 /** Tile + name + state words: the three-way state encoding of DESIGN.md §5.4. */
-export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel, layout = 'inline', className }: EquipmentSymbolProps) {
+export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel, layout = 'inline' }: EquipmentSymbolProps) {
   const style = equipmentTileStyle(status.state);
   return (
     <span
       data-slot="equipment-symbol"
       data-state={status.state}
-      className={cn('inline-flex min-w-0', layout === 'below' ? 'flex-col items-center gap-1.5 text-center' : 'items-center gap-2.5', className)}
+      className={cn('inline-flex min-w-0', layout === 'below' ? 'flex-col items-center gap-1.5 text-center' : 'items-center gap-2.5')}
       title={typeof name === 'string' ? equipmentAccessibleName(kind, status, name) : undefined}
     >
       <EquipmentTile kind={kind} status={status} size={size} />
       <span className="flex min-w-0 flex-col">
         {name ? <span className="truncate text-sm leading-5 font-medium text-foreground">{name}</span> : null}
-        <span className={cn('text-xs leading-[18px]', status.state === 'running' ? 'font-medium text-foreground' : STATE_TEXT[style.tone])}>
+        <span className={cn('text-xs', status.state === 'running' ? 'font-medium text-foreground' : STATE_TEXT[style.tone])}>
           {equipmentStatusText({ state: status.state, commanding: false })}
           {status.commanding ? <span className="font-medium text-primary"> · {commandLabel ?? EQUIPMENT_COMMANDING_LABEL}</span> : null}
         </span>

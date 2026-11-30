@@ -289,7 +289,6 @@ export function RegistryResourceWorkbench({
         />
 
         <DataTableBlock
-          className="min-w-0"
           title={RESOURCE_COPY[resourceType].tableTitle}
           description="停用或退役的记录会保留历史关联"
           controls={(

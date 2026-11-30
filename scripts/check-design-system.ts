@@ -5,6 +5,12 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { Generator, getConfig } from '@tanstack/router-generator';
+import { validateDesignSystemIndexFreshness } from './generate-design-system-index.ts';
+import {
+  validateArbitraryStyleRatchet,
+  validateNoRawPaletteColors,
+  validateSealedDesignComponents,
+} from './lib/design-system-style-contracts.ts';
 
 // Checks the Web code against the design system's composition rules (DESIGN.md) and pinned
 // web-platform guardrails (docs/architecture/modern-web-guidance-source-review-2026-11-11.md).
@@ -202,45 +208,6 @@ function validateColorSchemeSetup(indexHtml: string, globalCss: string, errors: 
   const headBlock = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(indexHtml)?.[1] ?? '';
   if (!/localStorage\.getItem\(\s*['"]hvac-theme-mode['"]\s*\)/.test(headBlock) || !/classList\.toggle\(\s*['"]dark['"]/.test(headBlock)) {
     errors.push('apps/hvac-web/index.html <head> must include the pre-paint hvac-theme-mode bootstrap script toggling the dark class to prevent theme FOUC');
-  }
-}
-
-function jsxOpeningTag(source: string, tagStartIndex: number): string {
-  let braceDepth = 0;
-  let quote: string | null = null;
-  for (let index = tagStartIndex; index < source.length; index += 1) {
-    const ch = source[index];
-    if (quote) {
-      if (ch === '\\') {
-        index += 1;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      quote = ch;
-      continue;
-    }
-    if (ch === '{') braceDepth += 1;
-    else if (ch === '}' && braceDepth > 0) braceDepth -= 1;
-    else if (ch === '>' && braceDepth === 0) return source.slice(tagStartIndex, index + 1);
-  }
-  return source.slice(tagStartIndex);
-}
-
-async function validateFactTileProps(root: string, errors: string[]): Promise<void> {
-  const srcRoot = resolve(root, 'apps/hvac-web/src');
-  for (const path of await collectFeatureSources(srcRoot)) {
-    const source = await readFile(path, 'utf8');
-    const relativePath = repoRelative(root, path);
-    for (const match of source.matchAll(/<FactTile(?=\s|\/?>)/g)) {
-      const openingTag = jsxOpeningTag(source, match.index);
-      if (/\sclassName\s*=/.test(openingTag)) {
-        const line = source.slice(0, match.index).split('\n').length;
-        errors.push(`${relativePath}:${line} FactTile does not accept className; pass valueClassName for the <dd> value or wrap FactTile in <div className="col-span-..."> for grid layout`);
-      }
-    }
   }
 }
 
@@ -637,6 +604,7 @@ const DISPLAY_SIZE_ALLOWED_FILES: ReadonlySet<string> = new Set([
 function displaySizeToken(classText: string): string | null {
   for (const token of classText.trim().split(/\s+/)) {
     const base = token.split(':').at(-1) ?? '';
+    if (base === 'text-display') return base;
     const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(base)?.[1];
     if (px !== undefined && Number(px) >= 26) return base;
     if (/^text-[3-9]xl$/.test(base)) return base;
@@ -1113,7 +1081,9 @@ export async function validateDesignSystem(rawRoot = defaultRoot): Promise<{ err
   await validateContentGrammar(root, errors);
   await validateDataTableSurfaceGrammar(root, errors);
   await validateImeSafeEnterHandlers(root, errors);
-  await validateFactTileProps(root, errors);
+  await validateSealedDesignComponents(root, errors);
+  await validateNoRawPaletteColors(root, errors);
+  await validateArbitraryStyleRatchet(root, errors);
   await validateWebAstAndCopyGuardrails(root, errors);
   await validateOperatorCopyGates(root, errors);
   await validateWebModuleGraph(root, errors);
@@ -1141,6 +1111,7 @@ export async function validateDesignSystem(rawRoot = defaultRoot): Promise<{ err
     errors.push('apps/hvac-web/src/global.css must import ./styles/shadcn-tailwind.css; the shadcn package is not installed');
   }
   validateColorSchemeSetup(indexHtml, globalCss, errors);
+  validateDesignSystemIndexFreshness(root, errors);
 
   return { errors };
 }

@@ -44,12 +44,11 @@ export interface PageSkeletonProps {
   readonly breakdown?: ReactNode;
   readonly detail?: ReactNode;
   readonly fixed?: boolean;
-  readonly className?: string;
 }
 
 const VALUE_SIZE: Readonly<Record<BigNumberSize, string>> = {
-  lg: 'text-[24px] leading-[29px] tracking-[-0.03em]',
-  md: 'text-base leading-[22px] tracking-[-0.02em]',
+  lg: 'text-metric-lg',
+  md: 'text-metric-md',
 };
 
 const SEVERITY_TEXT = { critical: 'text-destructive-text', major: 'text-destructive-text', minor: 'text-warning-text' } as const;
@@ -63,16 +62,16 @@ function BigNumberStrip({ metrics }: { readonly metrics: readonly BigNumber[] })
         const unit = formatTelemetryUnit(metric.unit);
         return (
           <div key={metric.key} data-size={size} className="flex min-w-0 flex-col gap-1 px-4 py-3">
-            <span className="truncate text-xs leading-[18px] font-medium text-muted-foreground">{metric.label}</span>
+            <span className="truncate text-xs font-medium text-muted-foreground">{metric.label}</span>
             <span className={cn('inline-flex items-baseline gap-1.5 font-semibold tabular-nums', VALUE_SIZE[size], metric.severity ? SEVERITY_TEXT[metric.severity] : 'text-foreground')}>
               {metric.severity ? <SeverityMark level={metric.severity} className="self-center" /> : null}
               {metric.value ?? '—'}
               {metric.value !== null && unit ? <span className="text-xs font-medium tracking-normal text-subtle-foreground">{unit}</span> : null}
             </span>
             {metric.value === null && metric.missingReason ? (
-              <span className="truncate text-xs leading-[18px] text-muted-foreground">{metric.missingReason}</span>
+              <span className="truncate text-xs text-muted-foreground">{metric.missingReason}</span>
             ) : metric.compare ? (
-              <span className="min-w-0 text-xs leading-[18px] text-muted-foreground">{metric.compare}</span>
+              <span className="min-w-0 text-xs text-muted-foreground">{metric.compare}</span>
             ) : null}
           </div>
         );
@@ -95,14 +94,14 @@ function StatusRow({ tone, text, action }: NonNullable<PageSkeletonProps['status
  * The fixed page order of DESIGN.md §5.2: header → status row → big-number strip → main view (with an
  * optional 352px aside) → breakdown → detail. Missing layers are left out.
  */
-export function PageSkeleton({ header, status, metrics, main, aside, breakdown, detail, fixed, className }: PageSkeletonProps) {
+export function PageSkeleton({ header, status, metrics, main, aside, breakdown, detail, fixed }: PageSkeletonProps) {
   return (
-    <Main fixed={fixed} className={className}>
+    <Main fixed={fixed}>
       <PageHeader title={header.title} description={header.description} meta={header.meta} actions={header.actions} />
       {status ? <StatusRow {...status} /> : null}
       {metrics && metrics.length > 0 ? <BigNumberStrip metrics={metrics} /> : null}
       {aside ? (
-        <div data-slot="page-main" className="grid min-h-0 grid-cols-[minmax(0,1fr)_352px] gap-4">
+        <div data-slot="page-main" className="grid min-h-0 grid-cols-[minmax(0,1fr)_var(--aside-width)] gap-4">
           <div className="min-w-0">{main}</div>
           <aside className="min-w-0">{aside}</aside>
         </div>

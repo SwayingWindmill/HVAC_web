@@ -3,25 +3,24 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-interface PageHeaderProps {
+export interface PageHeaderProps {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   /** Small facts set beside the title, such as a live status or a count; use PageMeta. */
   readonly meta?: ReactNode;
   readonly actions?: ReactNode;
-  readonly className?: string;
 }
 
 /** The one page title of a route Surface, with its description and local actions. */
-export function PageHeader({ title, description, meta, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, description, meta, actions }: PageHeaderProps) {
   return (
-    <header className={cn('flex items-end justify-between gap-4', className)}>
+    <header className="flex items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-[26px] leading-[30px] font-bold tracking-[-0.03em] text-foreground">{title}</h1>
+          <h1 className="text-display font-bold text-foreground">{title}</h1>
           {meta}
         </div>
-        {description ? <p className="text-xs leading-[18px] text-muted-foreground">{description}</p> : null}
+        {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>
@@ -40,18 +39,19 @@ const CHIP_TONE = {
   warning: 'border-transparent bg-warning-soft text-warning-text',
 } as const;
 
+export interface PageMetaProps {
+  readonly children: ReactNode;
+  readonly dot?: keyof typeof DOT_TONE;
+  readonly icon?: ReactNode;
+}
+
 /**
  * A quiet chip beside the page title: what the page measures, or whether it is live. A dot
  * marks a state; an icon marks a scope.
  */
-export function PageMeta({ children, dot, icon, className }: {
-  readonly children: ReactNode;
-  readonly dot?: keyof typeof DOT_TONE;
-  readonly icon?: ReactNode;
-  readonly className?: string;
-}) {
+export function PageMeta({ children, dot, icon }: PageMetaProps) {
   return (
-    <Badge variant="outline" className={cn('h-[22px] gap-1.5 rounded-full px-[9px] text-xs font-medium [&>svg]:size-3.5!', CHIP_TONE[dot ?? 'idle'], className)}>
+    <Badge variant="outline" className={cn('h-[22px] gap-1.5 rounded-full px-[9px] text-xs font-medium [&>svg]:size-3.5!', CHIP_TONE[dot ?? 'idle'])}>
       {dot ? <span className={cn('size-1.5 rounded-full', DOT_TONE[dot])} aria-hidden="true" /> : icon}
       {children}
     </Badge>

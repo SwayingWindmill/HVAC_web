@@ -60,7 +60,7 @@ export function StatusBadge({
   return (
     <Badge
       variant="outline"
-      className={cn('h-5 gap-1.5 rounded-md border-transparent px-[7px] text-[11px] font-medium select-none', config.badge, className)}
+      className={cn('h-5 gap-1.5 rounded-md border-transparent px-[7px] text-micro font-medium select-none', config.badge, className)}
     >
       {shouldPulse ? (
         <span className="relative flex size-1.5 shrink-0" aria-hidden="true">

@@ -259,7 +259,6 @@ export function ExecutionMonitorsTable({
   return (
     <DataTableBlock
       title="30 分钟执行监护"
-      className="w-full min-w-0"
       actions={
         monitors.length > 0 ? (
           <ToggleGroup

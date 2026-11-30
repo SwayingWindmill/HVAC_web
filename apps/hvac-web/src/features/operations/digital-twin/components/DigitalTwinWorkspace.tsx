@@ -224,7 +224,7 @@ export function DigitalTwinWorkspace() {
           />
         </ErrorBoundary>
       ) : registry.isError ? (
-        <StateCard className="h-full justify-center" title={<h2 className="text-title font-semibold">设备登记读取失败</h2>} description="刷新页面重试；仍然失败时检查网络或稍后再来。" />
+        <StateCard fill title={<h2 className="text-title font-semibold">设备登记读取失败</h2>} description="刷新页面重试；仍然失败时检查网络或稍后再来。" />
       ) : (
         <Skeleton className="h-full w-full rounded-none" />
       )}
