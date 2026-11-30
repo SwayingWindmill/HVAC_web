@@ -120,7 +120,7 @@ test('a measure cites the setpoint command it came from, named as the control pa
   await setpointInput.fill('8');
   await setpointInput.press('Enter');
   await page.getByRole('alertdialog').getByRole('button', { name: '确认下发' }).click();
-  await page.getByRole('button', { name: /^历史/ }).click();
+  await page.getByRole('button', { name: /^指令记录/ }).click();
   await expect(page.getByRole('list', { name: '指令记录' }).getByRole('listitem').first()).toContainText('已执行');
 
   await page.goto(`/energy-analysis/savings?site=${SITE_ID}`);
