@@ -124,12 +124,16 @@ export function KeyReadings({ device }: { readonly device: PlantDevice }) {
   );
 }
 
-/** A plant reading as a headline figure; a stale or degraded value is dimmed, never shown as current. */
-export function ReadingMetric({ reading, digits, unit }: { readonly reading: PlantReading | null; readonly digits: number; readonly unit: string }) {
-  const present = reading && reading.state === 'PRESENT' && reading.numeric !== null ? reading : null;
+/**
+ * A plant reading as a figure, sized by its container; a stale or degraded value is dimmed, never shown as
+ * current. Without `digits` it prints the reading as the point reports it, with the point's own unit.
+ */
+export function ReadingMetric({ reading, digits, unit }: { readonly reading: PlantReading | null; readonly digits?: number; readonly unit?: string }) {
+  const present = reading && reading.state === 'PRESENT' && (digits === undefined || reading.numeric !== null) ? reading : null;
+  const value = present ? (digits === undefined ? present.display : formatDecimal(present.numeric!, digits)) : null;
   return (
     <>
-      <MetricValue value={present ? formatDecimal(present.numeric!, digits) : null} unit={unit} stale={present ? !present.current && !present.lowConfidence : false} />
+      <MetricValue value={value} unit={unit ?? present?.unit ?? undefined} stale={present ? !present.current && !present.lowConfidence : false} />
       {present?.lowConfidence ? <LowConfidenceBadge /> : null}
     </>
   );

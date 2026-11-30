@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 439,
+  "maxTotal": 413,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 4,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -53,9 +53,6 @@
     "apps/hvac-web/src/features/load/components/LoadWorkspace.tsx": 3,
     "apps/hvac-web/src/features/notifications/NotificationCenter.tsx": 2,
     "apps/hvac-web/src/features/operations/digital-twin/components/TwinCorners.tsx": 10,
-    "apps/hvac-web/src/features/operations/realtime/components/HydraulicSchematicPrimitives.tsx": 10,
-    "apps/hvac-web/src/features/operations/realtime/components/PlantHydraulicSchematic.tsx": 4,
-    "apps/hvac-web/src/features/operations/realtime/components/RealtimeWorkspace.tsx": 12,
     "apps/hvac-web/src/features/operations/realtime/components/RecentEventsPanel.tsx": 3,
     "apps/hvac-web/src/features/operations/realtime/device-presentation.tsx": 1,
     "apps/hvac-web/src/features/operations/systems-devices/components/DeviceInspector.tsx": 7,

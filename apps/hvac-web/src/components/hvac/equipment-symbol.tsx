@@ -4,11 +4,13 @@ import { cn } from '@/lib/utils';
 import {
   EQUIPMENT_COMMANDING_LABEL,
   EQUIPMENT_TILE_PX,
+  EQUIPMENT_STATE_LABELS,
   commandBadgeCorner,
   equipmentAccessibleName,
   equipmentStatusText,
   equipmentTileStyle,
   type EquipmentKind,
+  type EquipmentState,
   type EquipmentStatus,
   type EquipmentSurface,
   type EquipmentSymbolSize,
@@ -134,5 +136,30 @@ export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel,
         </span>
       </span>
     </span>
+  );
+}
+
+const LEGEND_STATES: readonly EquipmentState[] = ['running', 'stopped', 'fault', 'locked'];
+
+export interface EquipmentStateLegendProps {
+  /** Which states to explain, in order; defaults to 运行 · 停止 · 故障 · 检修锁定. */
+  readonly states?: readonly EquipmentState[];
+}
+
+/** The key beside a plant diagram: each state's tile surface and border at swatch size, with its word. */
+export function EquipmentStateLegend({ states = LEGEND_STATES }: EquipmentStateLegendProps) {
+  return (
+    <ul aria-label="图例" className="flex items-center gap-3 text-micro font-medium text-subtle-foreground">
+      {states.map((state) => {
+        const style = equipmentTileStyle(state);
+        const surface = SURFACE[style.surface];
+        return (
+          <li key={state} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn('size-3 rounded-sm', surface.className, borderClass(style))} style={surface.style} />
+            {EQUIPMENT_STATE_LABELS[state]}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
