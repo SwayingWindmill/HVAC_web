@@ -904,6 +904,145 @@
       ]
     },
     {
+      "name": "PipeRun",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/plant-flow-diagram",
+      "sourceFile": "apps/hvac-web/src/components/hvac/plant-flow-diagram.tsx",
+      "styleContract": "open",
+      "description": "A straight pipe that fills its container: horizontal for a header main, vertical for a run through a column.",
+      "props": [
+        {
+          "name": "orientation",
+          "required": true,
+          "type": "'horizontal' | 'vertical'"
+        },
+        {
+          "name": "active",
+          "required": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "PipeReading",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/plant-flow-diagram",
+      "sourceFile": "apps/hvac-web/src/components/hvac/plant-flow-diagram.tsx",
+      "styleContract": "open",
+      "description": "A reading written on a pipe: a small label over the figure, no box around it.",
+      "props": [
+        {
+          "name": "label",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "children",
+          "required": true,
+          "type": "ReactNode",
+          "description": "The figure, e.g. a ReadingMetric; sized here."
+        },
+        {
+          "name": "notes",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Small lines under the figure: a flow, a pressure, or why the figure is doubtful."
+        },
+        {
+          "name": "align",
+          "required": false,
+          "type": "'start' | 'center' | 'end'"
+        },
+        {
+          "name": "size",
+          "required": false,
+          "type": "'md' | 'lg'",
+          "description": "lg for the one figure in the middle of a loop."
+        }
+      ]
+    },
+    {
+      "name": "PlantFlowNode",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/plant-flow-diagram",
+      "sourceFile": "apps/hvac-web/src/components/hvac/plant-flow-diagram.tsx",
+      "styleContract": "open",
+      "description": "One equipment group on the diagram: a small floating card over the pipe.",
+      "props": [
+        {
+          "name": "label",
+          "required": true,
+          "type": "string",
+          "description": "Accessible name of the group, e.g. \"冷却泵，4 台中 2 台运行\"."
+        },
+        {
+          "name": "title",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "count",
+          "required": false,
+          "type": "string",
+          "description": "\"2/4\": running over total."
+        },
+        {
+          "name": "layout",
+          "required": true,
+          "type": "keyof typeof NODE_WIDTH",
+          "description": "pair: tiles two across (towers, pumps); row: four across (chillers); list: text rows (terminals)."
+        },
+        {
+          "name": "tiles",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Equipment tiles, laid out by `layout`; leave empty for a list node."
+        },
+        {
+          "name": "children",
+          "required": false,
+          "type": "ReactNode",
+          "description": "Free content under the title, for list nodes."
+        },
+        {
+          "name": "note",
+          "required": false,
+          "type": "{ readonly text: string; readonly tone: PlantFlowNodeNoteTone } | null"
+        }
+      ]
+    },
+    {
+      "name": "PlantLoopDiagram",
+      "layer": "hvac",
+      "importPath": "@/components/hvac/plant-flow-diagram",
+      "sourceFile": "apps/hvac-web/src/components/hvac/plant-flow-diagram.tsx",
+      "styleContract": "open",
+      "description": "The two water loops around the chillers, with readings on the pipes and equipment cards placed on them.",
+      "props": [
+        {
+          "name": "condenser",
+          "required": false,
+          "type": "PlantLoopSlots & { readonly towers: ReactNode }",
+          "description": "Omitted for an air-cooled plant."
+        },
+        {
+          "name": "chilled",
+          "required": true,
+          "type": "PlantLoopSlots"
+        },
+        {
+          "name": "chillers",
+          "required": true,
+          "type": "ReactNode"
+        },
+        {
+          "name": "terminals",
+          "required": true,
+          "type": "ReactNode"
+        }
+      ]
+    },
+    {
       "name": "RangeBar",
       "layer": "hvac",
       "importPath": "@/components/hvac/range-bar",
