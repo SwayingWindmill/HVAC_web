@@ -146,7 +146,7 @@ function PriorityLockForm({
     onMutate: () => onBusyChange(true),
     onSettled: () => onBusyChange(false),
     onSuccess: (saved) => {
-      notifySuccess(`已为 ${target.assetName} 设置${DEVICE_PRIORITY_TIER_LABEL[saved.lockedPriority]}锁定`);
+      notifySuccess(`已为 ${target.assetName} 设置优先级锁：${DEVICE_PRIORITY_TIER_LABEL[saved.lockedPriority]}及以上`);
       void refreshState();
       onClose();
     },
@@ -206,7 +206,7 @@ function PriorityLockForm({
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <ShieldAlert className="size-4 text-primary" aria-hidden="true" />
-          {target.assetName} 优先级仲裁锁
+          给 {target.assetName} 设置优先级锁？
         </DialogTitle>
         <DialogDescription>
           锁定期间仅允许不低于所选优先级的指令下发，其余低优先级指令会被网关拦截。

@@ -6,9 +6,9 @@ export type MutableDevicePriorityTier = DevicePriorityLockMutation['lockedPriori
 export const DEVICE_PRIORITY_TIER_LABEL: Readonly<Record<DevicePriorityTier, string>> = {
   SAFETY_INTERLOCK: '安全联锁',
   PROTECTION_RULE: '保护规则',
-  MANUAL_OVERRIDE: '人工接管',
+  MANUAL_OVERRIDE: '人工干预',
   AI_OPTIMIZATION: 'AI 优化',
-  SCHEDULE: '日常日程',
+  SCHEDULE: '定时日程',
 };
 
 export const MUTABLE_PRIORITY_TIERS: readonly {

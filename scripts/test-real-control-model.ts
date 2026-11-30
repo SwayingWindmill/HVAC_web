@@ -8,6 +8,7 @@ import {
   isSingleLoopCombined,
   orderHydraulicChain,
 } from '../apps/hvac-web/src/features/control/control-gates.ts';
+import { controlActorLabel } from '../apps/hvac-web/src/features/control/control-constants.ts';
 import { controlErrorMessage, stepUpErrorPresentation } from '../apps/hvac-web/src/features/control/control-errors.ts';
 import {
   activePriorityLocks,
@@ -213,6 +214,18 @@ test('stepUpErrorPresentation distinguishes all four TOTP reasons and flags enro
 test('controlErrorMessage translates DEVICE_PRIORITY_LOCKED and COMMAND_PRIORITY_INVALID', () => {
   assert.match(controlErrorMessage('DEVICE_PRIORITY_LOCKED', 'fallback'), /更高优先级的安全联锁或人工指令锁定/);
   assert.match(controlErrorMessage('COMMAND_PRIORITY_INVALID', 'fallback'), /指令优先级与控制来源不匹配/);
+});
+
+test('controlErrorMessage tells a maintenance-window refusal apart from a lock under the same COMMAND_CONTROL_LOCKED code', () => {
+  assert.match(controlErrorMessage('COMMAND_CONTROL_LOCKED', 'fallback', 'Site maintenance window active'), /检修窗口，只能停机和复位/);
+  assert.match(controlErrorMessage('COMMAND_CONTROL_LOCKED', 'fallback', 'Asset control locked'), /人工接管或安全退出，或这台设备被锁定/);
+});
+
+test('controlActorLabel names an unnamed person 其他人员 and keeps 系统 for records no person set', () => {
+  assert.equal(controlActorLabel({ updatedBy: 'u-2', updatedByName: '周敏' }, 'u-1'), '周敏');
+  assert.equal(controlActorLabel({ updatedBy: 'u-1', updatedByName: null }, 'u-1'), '我');
+  assert.equal(controlActorLabel({ updatedBy: 'u-2', updatedByName: ' ' }, 'u-1'), '其他人员');
+  assert.equal(controlActorLabel({ updatedBy: null, updatedByName: null }, 'u-1'), '系统');
 });
 
 test('activePriorityLocks filters expired locks and formats remaining countdown and DLQ reasons in Chinese', () => {

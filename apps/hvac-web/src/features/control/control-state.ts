@@ -67,13 +67,14 @@ export const controlStateKeys = {
   site: (siteId: string) => ['control-state', siteId] as const,
 };
 
-async function send<T>(path: string, request: Parameters<typeof gatewayRequest<T>>[1]): Promise<T> {
+async function send<T>(path: string, request: Parameters<typeof gatewayRequest<T>>[1], rejectedFallback = '没有保存成功，请刷新后再试'): Promise<T> {
   const result = await gatewayRequest<T>(path, request);
   if (result.kind === 'ok') return result.value;
   if (result.kind === 'routeMissing') throw new CommandRequestError(result.status, undefined, ROUTE_MISSING_MESSAGE);
   const code = result.kind === 'unavailable' ? undefined : result.problem.code;
   const reason = result.kind === 'unavailable' ? undefined : result.problem.reason;
-  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '控制状态暂时读不到，请稍后再试' : '没有保存成功，请刷新后再试'), reason);
+  const title = result.kind === 'unavailable' ? undefined : result.problem.title;
+  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '控制状态暂时读不到，请稍后再试' : rejectedFallback, title), reason);
 }
 
 /** The Site's control mode and asset locks; a missing route means this deployment has no control boundary yet. */
@@ -116,7 +117,7 @@ export function executeSiteShutdown(siteId: string, input: SiteControlShutdownRe
     idempotencyKey,
     body: input,
     parse: (payload) => siteControlShutdownResponseSchema.parse(payload),
-  });
+  }, '指令没有被接受，请刷新后再试');
 }
 
 /** The asset's lock when it is locked; unlocked rows are not locks. */

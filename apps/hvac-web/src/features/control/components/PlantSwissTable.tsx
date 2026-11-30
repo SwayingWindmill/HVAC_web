@@ -40,7 +40,7 @@ function SwissDeviceTile({
     : evalRes.openCommand
       ? STATUS_PRESENTATION[evalRes.openCommand.status].label
       : priorityLock
-        ? `${DEVICE_PRIORITY_TIER_LABEL[priorityLock.lockedPriority]}锁`
+        ? `优先级锁：${DEVICE_PRIORITY_TIER_LABEL[priorityLock.lockedPriority]}及以上`
         : evalRes.interlockHintText
           ? evalRes.interlockHintText
           : reading
@@ -197,7 +197,7 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   className="border-destructive/35 text-destructive-text hover:bg-destructive-soft"
                   disabled={!shared.canManage}
                   onClick={() => shared.onAbort(unit)}
@@ -209,7 +209,7 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
                   <Button
                     type="button"
                     variant={!startSeq || seqWhy !== '' || running || shared.maintenance !== null ? 'outline' : 'default'}
-                    size="xs"
+                    size="sm"
                     disabled={!startSeq || seqWhy !== '' || running || shared.maintenance !== null}
                     title={seqWhy || (running ? '主机已在运行' : shared.maintenance ? MAINTENANCE_BLOCKED : undefined)}
                     onClick={() => {
@@ -232,7 +232,7 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     className="hover:border-destructive/40 hover:text-destructive-text"
                     disabled={!stopSeq || seqWhy !== '' || stopped}
                     title={seqWhy || (stopped ? '主机已停' : undefined)}

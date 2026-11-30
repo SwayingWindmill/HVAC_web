@@ -66,13 +66,8 @@ export function CommandActionConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {pendingAction ? (
-          <div className="flex flex-col gap-1 rounded-md border border-divider bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            {summary ? <span className="font-medium text-foreground">{summary}</span> : null}
-            <span>
-              指令编号：<span className="font-mono text-foreground">{pendingAction.command.commandId}</span>
-            </span>
-          </div>
+        {pendingAction && summary ? (
+          <div className="rounded-md border border-divider bg-muted/30 px-3 py-2 text-sm font-medium">{summary}</div>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
