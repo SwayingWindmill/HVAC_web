@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { contrastGrade, contrastRatio, surfaceOf, tinted, TOKEN_GROUPS } from '../apps/hvac-web/src/features/system/design-system/design-tokens.ts';
 import { isOneOf, isPlainRecord } from '../apps/hvac-web/src/lib/typed.ts';
+import { cn, PROJECT_FONT_SIZES } from '../apps/hvac-web/src/lib/utils.ts';
 import { validateDesignSystem } from './check-design-system.ts';
 import { validateDesignSystemIndexFreshness } from './generate-design-system-index.ts';
 import {
@@ -490,5 +491,16 @@ test('sealed visual contracts, palette guard, arbitrary style ratchet and index 
     assert.ok(contractErrors.some((entry) => entry.includes('docs/architecture/web-design-system-index.md is stale')));
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
+  }
+});
+
+test('cn keeps every project font size next to a text colour', () => {
+  const css = readFileSync(fileURLToPath(new URL('../apps/hvac-web/src/global.css', import.meta.url)), 'utf8');
+  const builtIn = new Set(['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl']);
+  const declared = [...css.matchAll(/^\s*--text-([a-z0-9-]+):/gm)].map((match) => match[1]).filter((size) => !size.includes('--') && !builtIn.has(size));
+  assert.deepEqual([...declared].sort(), [...PROJECT_FONT_SIZES].sort(), 'register new global.css --text-* sizes in PROJECT_FONT_SIZES');
+  for (const size of declared) {
+    assert.equal(cn(`font-semibold text-${size}`, 'text-foreground'), `font-semibold text-${size} text-foreground`);
+    assert.equal(cn('text-xs', `text-${size}`), `text-${size}`);
   }
 });
