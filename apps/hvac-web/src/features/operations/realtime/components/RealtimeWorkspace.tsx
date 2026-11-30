@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { ChevronRight, Lock, RefreshCw } from 'lucide-react';
+import { AlertCircle, ChevronRight, Lock, PackageOpen, RefreshCw } from 'lucide-react';
 import { Panel } from '@/blocks/panel';
+import { StateCard } from '@/blocks/state/state-card';
 import { DataFreshness } from '@/components/hvac/data-freshness';
 import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
 import type { PageStatusTone } from '@/components/hvac/page-skeleton-model';
@@ -180,16 +181,28 @@ export function RealtimeWorkspace() {
         <div className="flex flex-col gap-4">
           <DataGapBanner siteId={site.id} timeZone={site.timezone} />
           {registry.isError ? (
-            <p className="rounded-lg border border-destructive-soft bg-destructive-soft/40 px-4 py-3 text-sm text-destructive-text">设备清单暂时读不到：{registry.error.message}</p>
+            <Panel>
+              <StateCard
+                icon={AlertCircle}
+                tone="danger"
+                title={<h2 className="text-title font-semibold">设备清单暂时读不到</h2>}
+                description={registry.error.message}
+              >
+                <Button variant="outline" size="sm" onClick={() => void registry.refetch()}>重试</Button>
+              </StateCard>
+            </Panel>
           ) : null}
           {currentUnavailable ? (
             <p className="rounded-lg border border-warning-soft bg-warning-soft/50 px-4 py-3 text-sm text-warning-text">当前读数暂时读不到，恢复连接后会自动更新。</p>
           ) : null}
           {loading ? <Skeleton className="h-96 rounded-xl" /> : null}
           {!loading && registry.isSuccess && plant.devices.length === 0 ? (
-            <Panel className="items-center gap-2 px-6 py-12 text-center">
-              <p className="text-sm font-semibold">该站点还没有登记设备</p>
-              <p className="text-xs text-muted-foreground">在 系统管理 → 设备与点位登记 登记冷站设备和点位后，这里会显示实时运行情况</p>
+            <Panel>
+              <StateCard
+                icon={PackageOpen}
+                title={<h2 className="text-title font-semibold">该站点还没有登记设备</h2>}
+                description="在 系统管理 → 设备与点位登记 登记冷站设备和点位后，这里会显示实时运行情况"
+              />
             </Panel>
           ) : null}
           {ready ? (
