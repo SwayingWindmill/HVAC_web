@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   EQUIPMENT_STATE_LABELS,
+  commandBadgeCorner,
   equipmentAccessibleName,
-  equipmentStateStyle,
-  resolveEquipmentState,
+  equipmentStatusText,
+  equipmentTileStyle,
+  resolveEquipmentStatus,
   type EquipmentState,
 } from '../apps/hvac-web/src/components/hvac/equipment-symbol-model.ts';
 import { buildRangeBarGeometry, classifyRange, formatRangeLimits } from '../apps/hvac-web/src/components/hvac/range-bar-model.ts';
@@ -18,38 +20,41 @@ import {
   trackerSummaryText,
 } from '../apps/hvac-web/src/components/hvac/status-tracker-model.ts';
 
-const STATES: readonly EquipmentState[] = ['running', 'stopped', 'fault', 'locked', 'commanding', 'unknown'];
+const STATES: readonly EquipmentState[] = ['running', 'stopped', 'fault', 'locked', 'unknown'];
 
-test('equipment state precedence: fault, then pending command, then lock, then run state', () => {
-  assert.equal(resolveEquipmentState({ runState: 'RUNNING', fault: true, commandPending: true, locked: true }), 'fault');
-  assert.equal(resolveEquipmentState({ runState: 'FAULT' }), 'fault');
-  assert.equal(resolveEquipmentState({ runState: 'RUNNING', commandPending: true, locked: true }), 'commanding');
-  assert.equal(resolveEquipmentState({ runState: 'RUNNING', locked: true }), 'locked');
-  assert.equal(resolveEquipmentState({ runState: 'running' }), 'running');
-  assert.equal(resolveEquipmentState({ runState: 'OPEN' }), 'running');
-  assert.equal(resolveEquipmentState({ runState: 'STANDBY' }), 'stopped');
-  assert.equal(resolveEquipmentState({ runState: 'CLOSED' }), 'stopped');
-  assert.equal(resolveEquipmentState({ runState: null }), 'unknown');
-  assert.equal(resolveEquipmentState({ runState: 'GARBAGE' }), 'unknown');
+test('equipment state precedence: fault, then lock, then run state; a pending command overlays any of them', () => {
+  assert.deepEqual(resolveEquipmentStatus({ runState: 'RUNNING', fault: true, commandPending: true, locked: true }), { state: 'fault', commanding: true });
+  assert.deepEqual(resolveEquipmentStatus({ runState: 'FAULT' }), { state: 'fault', commanding: false });
+  assert.deepEqual(resolveEquipmentStatus({ runState: 'RUNNING', locked: true }), { state: 'locked', commanding: false });
+  assert.deepEqual(resolveEquipmentStatus({ runState: 'STOPPED', commandPending: true }), { state: 'stopped', commanding: true });
+  assert.equal(resolveEquipmentStatus({ runState: 'running' }).state, 'running');
+  assert.equal(resolveEquipmentStatus({ runState: 'OPEN' }).state, 'running');
+  assert.equal(resolveEquipmentStatus({ runState: 'STANDBY' }).state, 'stopped');
+  assert.equal(resolveEquipmentStatus({ runState: 'CLOSED' }).state, 'stopped');
+  assert.equal(resolveEquipmentStatus({ runState: null }).state, 'unknown');
+  assert.equal(resolveEquipmentStatus({ runState: 'GARBAGE' }).state, 'unknown');
 });
 
-test('every equipment state is readable without colour: shape cue and word differ', () => {
+test('every equipment state is readable without colour: surface, border, badge and word differ', () => {
   const signatures = new Set(STATES.map((state) => {
-    const style = equipmentStateStyle(state);
-    return `${style.brightness}|${style.outline}|${style.badge}`;
+    const style = equipmentTileStyle(state);
+    return `${style.surface}|${style.border}|${style.badge}`;
   }));
-  assert.equal(signatures.size, STATES.length, 'brightness + outline + badge must be unique per state');
+  assert.equal(signatures.size, STATES.length, 'surface + border + badge must be unique per state');
   assert.equal(new Set(STATES.map((state) => EQUIPMENT_STATE_LABELS[state])).size, STATES.length);
-  // Running vs stopped differ in brightness alone, never in colour (DESIGN.md §5.4).
-  assert.equal(equipmentStateStyle('running').tone, 'neutral');
-  assert.equal(equipmentStateStyle('stopped').tone, 'neutral');
-  assert.notEqual(equipmentStateStyle('running').brightness, equipmentStateStyle('stopped').brightness);
-  // Only the abnormal state is coloured as a problem.
-  assert.deepEqual(STATES.filter((state) => equipmentStateStyle(state).tone === 'fault'), ['fault']);
-  // The pulse is reserved for a command in progress.
-  assert.deepEqual(STATES.filter((state) => equipmentStateStyle(state).badge === 'pulse'), ['commanding']);
-  assert.equal(equipmentAccessibleName('chiller', 'running', '1# 冷机'), '1# 冷机 运行');
-  assert.equal(equipmentAccessibleName('condenser-pump', 'fault'), '冷却泵 故障');
+  // Running vs stopped differ by surface and border, never by colour (DESIGN.md §5.4).
+  assert.equal(equipmentTileStyle('running').tone, 'neutral');
+  assert.equal(equipmentTileStyle('stopped').tone, 'neutral');
+  assert.notEqual(equipmentTileStyle('running').surface, equipmentTileStyle('stopped').surface);
+  assert.deepEqual(STATES.filter((state) => equipmentTileStyle(state).tone === 'fault'), ['fault']);
+  // The command clock never covers the fault or lock badge.
+  assert.equal(commandBadgeCorner('running'), 'top-right');
+  assert.equal(commandBadgeCorner('fault'), 'bottom-right');
+  assert.equal(commandBadgeCorner('locked'), 'bottom-right');
+  assert.equal(equipmentStatusText({ state: 'stopped', commanding: true }), '停止 · 下发中');
+  assert.equal(equipmentStatusText({ state: 'stopped', commanding: true }, '待现场确认'), '停止 · 待现场确认');
+  assert.equal(equipmentAccessibleName('chiller', { state: 'running', commanding: false }, '1# 冷机'), '1# 冷机 运行');
+  assert.equal(equipmentAccessibleName('condenser-pump', { state: 'fault', commanding: false }), '冷却泵 故障');
 });
 
 test('range classification escalates from minor to major beyond the alarm limits', () => {

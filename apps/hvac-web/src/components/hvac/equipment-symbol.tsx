@@ -1,130 +1,141 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Clock3, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  EQUIPMENT_STATE_LABELS,
-  EQUIPMENT_SYMBOL_PX,
+  EQUIPMENT_COMMANDING_LABEL,
+  EQUIPMENT_TILE_PX,
+  commandBadgeCorner,
   equipmentAccessibleName,
-  equipmentStateStyle,
+  equipmentStatusText,
+  equipmentTileStyle,
   type EquipmentKind,
-  type EquipmentState,
-  type EquipmentStateStyle,
+  type EquipmentStatus,
+  type EquipmentSurface,
   type EquipmentSymbolSize,
+  type EquipmentTileStyle,
 } from './equipment-symbol-model';
 
-// Brightness is read as contrast against the canvas so it holds in both themes: a running body is a
-// solid foreground fill (light on the dark canvas, ink on the light one); a stopped body is a hollow,
-// low-contrast outline.
-interface Paint {
-  readonly body: { readonly fill: string; readonly stroke: string };
-  readonly detail: string;
-}
-
-function paintFor(style: EquipmentStateStyle): Paint {
-  if (style.tone === 'fault') return { body: { fill: 'var(--destructive-soft)', stroke: 'var(--severity-critical)' }, detail: 'var(--severity-critical)' };
-  if (style.tone === 'progress') return { body: { fill: 'var(--primary-soft)', stroke: 'var(--primary)' }, detail: 'var(--primary)' };
-  if (style.brightness === 'lit') return { body: { fill: 'var(--foreground)', stroke: 'var(--foreground)' }, detail: 'var(--card)' };
-  if (style.brightness === 'dim') return { body: { fill: 'var(--muted)', stroke: 'var(--subtle-foreground)' }, detail: 'var(--subtle-foreground)' };
-  return { body: { fill: 'none', stroke: 'var(--subtle-foreground)' }, detail: 'var(--subtle-foreground)' };
-}
-
-// Glyphs on a 32×32 grid; the top-right 10×10 corner is kept for the state badge.
-const GLYPHS: Readonly<Record<EquipmentKind, { readonly body: string; readonly detail: string }>> = {
-  // Shell with the evaporator / condenser split and a compressor port.
-  chiller: { body: 'M4 8h24a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-14A1.5 1.5 0 0 1 4 8z', detail: 'M2.5 16.5h27M8 12.25h10M8 20.75h10M23 12.25a1.25 1.25 0 1 0 0 .01M23 20.75a1.25 1.25 0 1 0 0 .01' },
-  // ISA pump: casing circle with the impeller triangle pointing downstream.
-  'chilled-water-pump': { body: 'M16 5a11 11 0 1 1 0 22 11 11 0 0 1 0-22z', detail: 'M12.5 10.5 21.5 16 12.5 21.5z' },
-  'condenser-pump': { body: 'M16 5a11 11 0 1 1 0 22 11 11 0 0 1 0-22z', detail: 'M12.5 10.5 21.5 16 12.5 21.5z' },
-  // Tapered tower with the fan deck on top and the fill pack inside.
-  'cooling-tower': { body: 'M10.5 9.5h11L25 28H7z', detail: 'M8.5 6.5h15M16 6.5v3M11 18h10M10 23h12' },
-  // Gate valve bow-tie with its stem and handwheel.
-  valve: { body: 'M3.5 11v12L16 17zM28.5 11v12L16 17z', detail: 'M16 17V8.5M12 8.5h8' },
-  // A pipe run with the flow arrow.
-  pipe: { body: 'M2.5 13h27v7h-27z', detail: 'M10 16.5h11M18 13.75l3 2.75-3 2.75' },
+// Glyphs on a 24×24 grid, P&ID style, from the control-page mockup legend ("设备符号 × 状态").
+const PUMP =
+  'M4 13a7 7 0 1 0 14 0a7 7 0 1 0-14 0M11 6h10v3.5M1 13h3M8 19.4L6 22h10l-2-2.6M11 13l3-2.2M11 13l-1.2 3.4M11 13l-3.3-.9M11 13m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0';
+const GLYPHS: Readonly<Record<EquipmentKind, string>> = {
+  chiller:
+    'M3 5.5h18v13H3zM3 12h18M1 8h2M21 8h2M1 16h2M21 16h2M6 9.2l1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4 1.5-1.4 1.5 1.4M12 13.6v3.6M10.4 14.5l3.2 1.8M10.4 16.3l3.2-1.8',
+  // Chilled-water and condenser pumps share the centrifugal pump symbol; the name tells them apart.
+  'chilled-water-pump': PUMP,
+  'condenser-pump': PUMP,
+  'cooling-tower': 'M6 21.5l1.6-12h8.8l1.6 12zM5 9.5h14M12 4.5v5M8 5.5h8M7.4 13.5h9.2M6.9 17.5h10.2M10 21.5v-2M14 21.5v-2',
+  valve: 'M3 8v10l9-5zM21 8v10l-9-5zM12 13V5.5M9 5.5h6M1 13h2M21 13h2',
+  // Not in the mockup legend: a pipe run with its flow arrow, drawn in the same stroke style.
+  pipe: 'M1 9h22M1 15h22M8 12h8M13.5 9.8 16 12l-2.5 2.2',
 };
 
-function Badge({ badge }: { readonly badge: EquipmentStateStyle['badge'] }) {
-  if (badge === 'none') return null;
-  return (
-    <g>
-      <circle cx={27} cy={5} r={5} fill="var(--card)" />
-      {badge === 'fault' ? <path d="M27 1.5 30.5 5 27 8.5 23.5 5z" fill="var(--severity-critical)" /> : null}
-      {badge === 'lock' ? (
-        <g fill="none" stroke="var(--foreground)" strokeWidth={1.25} strokeLinecap="round">
-          <path d="M25.25 4.5V3.25a1.75 1.75 0 0 1 3.5 0V4.5" />
-          <rect x={24} y={4.5} width={6} height={4.25} rx={0.75} fill="var(--foreground)" stroke="none" />
-        </g>
-      ) : null}
-      {badge === 'pulse' ? <circle cx={27} cy={5} r={3} fill="var(--primary)" className="motion-safe:animate-pulse" /> : null}
-    </g>
-  );
+// Running is a lit tile: secondary-foreground (zinc-700 in light) with a near-white glyph; in dark mode the same
+// tokens give a light tile with a dark glyph, so a running unit is always the brightest thing against the canvas.
+const SURFACE: Readonly<Record<EquipmentSurface, { readonly className: string; readonly style?: CSSProperties }>> = {
+  solid: { className: 'bg-secondary-foreground text-secondary shadow-[inset_0_1px_0_color-mix(in_oklab,var(--secondary)_22%,transparent)]' },
+  muted: { className: 'bg-muted text-muted-foreground' },
+  soft: { className: 'bg-destructive-soft text-destructive-text' },
+  hatch: { className: 'text-muted-foreground', style: { background: 'repeating-linear-gradient(135deg, var(--divider) 0 3px, var(--card) 3px 6px)' } },
+  none: { className: 'text-subtle-foreground' },
+};
+
+function borderClass(style: EquipmentTileStyle): string {
+  if (style.border === 'none') return 'border-[1.5px] border-transparent';
+  if (style.tone === 'fault') return 'border-[1.5px] border-destructive';
+  if (style.border === 'dashed') return 'border-[1.5px] border-dashed border-input-hover';
+  if (style.border === 'dotted') return 'border-[1.5px] border-dotted border-input';
+  return 'border-[1.5px] border-input-hover';
 }
 
-export interface EquipmentGlyphProps {
+const BADGE_BASE = 'absolute flex items-center justify-center rounded-full border-2 border-card';
+const BADGE_SIZE: Readonly<Record<EquipmentSymbolSize, string>> = { md: 'size-[15px] [&_svg]:size-2', lg: 'size-[18px] [&_svg]:size-2.5' };
+
+export interface EquipmentTileProps {
   readonly kind: EquipmentKind;
-  readonly state: EquipmentState;
+  readonly status: EquipmentStatus;
   readonly size?: EquipmentSymbolSize;
-  /** Accessible name; omit when a visible label beside the glyph already names it. */
+  /** Accessible name; omit when a visible label beside the tile already names it. */
   readonly title?: string;
   readonly className?: string;
 }
 
-/** The bare SVG symbol for plant diagrams that place their own labels. */
-export function EquipmentGlyph({ kind, state, size = 'md', title, className }: EquipmentGlyphProps) {
-  const style = equipmentStateStyle(state);
-  const paint = paintFor(style);
-  const glyph = GLYPHS[kind];
-  const px = EQUIPMENT_SYMBOL_PX[size];
-  const dash = style.outline === 'dashed' ? '3 2' : undefined;
+/** The bare symbol tile, for plant diagrams that place their own labels. */
+export function EquipmentTile({ kind, status, size = 'md', title, className }: EquipmentTileProps) {
+  const style = equipmentTileStyle(status.state);
+  const surface = SURFACE[style.surface];
+  const px = EQUIPMENT_TILE_PX[size];
+  const glyphPx = size === 'lg' ? 30 : 22;
   return (
-    <svg
-      viewBox="0 0 32 32"
-      width={px}
-      height={px}
-      data-state={state}
-      className={cn('shrink-0 overflow-visible', className)}
+    <span
+      data-state={status.state}
+      data-commanding={status.commanding || undefined}
+      className={cn(
+        'relative inline-flex shrink-0 items-center justify-center',
+        size === 'lg' ? 'rounded-xl' : 'rounded-[10px]',
+        surface.className,
+        borderClass(style),
+        status.commanding && 'ring-2 ring-primary ring-offset-2 ring-offset-card',
+        className,
+      )}
+      style={{ width: px, height: px, ...surface.style }}
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}
     >
-      <path d={glyph.body} fill={paint.body.fill} stroke={paint.body.stroke} strokeWidth={1.5} strokeDasharray={dash} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <path d={glyph.detail} fill="none" stroke={paint.detail} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <Badge badge={style.badge} />
-    </svg>
+      <svg viewBox="0 0 24 24" width={glyphPx} height={glyphPx} fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={GLYPHS[kind]} />
+      </svg>
+      {style.badge === 'fault' ? (
+        <span className={cn(BADGE_BASE, BADGE_SIZE[size], '-top-1 -right-1 bg-destructive text-[10px] leading-none font-bold text-destructive-foreground')}>!</span>
+      ) : null}
+      {style.badge === 'lock' ? (
+        <span className={cn(BADGE_BASE, BADGE_SIZE[size], '-top-1 -right-1 bg-muted-foreground text-card')}>
+          <Lock strokeWidth={2.5} />
+        </span>
+      ) : null}
+      {status.commanding ? (
+        <span className={cn(BADGE_BASE, BADGE_SIZE[size], 'bg-primary text-primary-foreground', commandBadgeCorner(status.state) === 'top-right' ? '-top-1 -right-1' : '-right-1 -bottom-1')}>
+          <Clock3 strokeWidth={2.5} />
+        </span>
+      ) : null}
+    </span>
   );
 }
 
-const STATE_TEXT: Readonly<Record<EquipmentStateStyle['tone'], string>> = {
+const STATE_TEXT: Readonly<Record<EquipmentTileStyle['tone'], string>> = {
   neutral: 'text-muted-foreground',
   fault: 'font-medium text-destructive-text',
-  progress: 'font-medium text-primary',
 };
 
 export interface EquipmentSymbolProps {
   readonly kind: EquipmentKind;
-  readonly state: EquipmentState;
+  readonly status: EquipmentStatus;
   readonly size?: EquipmentSymbolSize;
-  /** Device name, e.g. "1# 冷机"; shown above the state word. */
+  /** Device name, e.g. "1# 冷机"; shown above the state words. */
   readonly name?: ReactNode;
-  /** Replaces the default state word, e.g. "待现场确认" for a command step. */
-  readonly stateLabel?: string;
-  /** `below` stacks the words under the symbol for diagram nodes. */
+  /** Replaces "下发中" while a command is pending, e.g. "待现场确认". */
+  readonly commandLabel?: string;
+  /** `below` stacks the words under the tile for diagram nodes. */
   readonly layout?: 'inline' | 'below';
   readonly className?: string;
 }
 
-/** Symbol + name + state word: the three-way state encoding of DESIGN.md §5.4. */
-export function EquipmentSymbol({ kind, state, size = 'md', name, stateLabel, layout = 'inline', className }: EquipmentSymbolProps) {
-  const style = equipmentStateStyle(state);
-  const word = stateLabel ?? EQUIPMENT_STATE_LABELS[state];
+/** Tile + name + state words: the three-way state encoding of DESIGN.md §5.4. */
+export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel, layout = 'inline', className }: EquipmentSymbolProps) {
+  const style = equipmentTileStyle(status.state);
   return (
     <span
       data-slot="equipment-symbol"
-      data-state={state}
-      className={cn('inline-flex min-w-0', layout === 'below' ? 'flex-col items-center gap-1 text-center' : 'items-center gap-2', className)}
-      title={typeof name === 'string' ? equipmentAccessibleName(kind, state, name) : undefined}
+      data-state={status.state}
+      className={cn('inline-flex min-w-0', layout === 'below' ? 'flex-col items-center gap-1.5 text-center' : 'items-center gap-2.5', className)}
+      title={typeof name === 'string' ? equipmentAccessibleName(kind, status, name) : undefined}
     >
-      <EquipmentGlyph kind={kind} state={state} size={size} />
+      <EquipmentTile kind={kind} status={status} size={size} />
       <span className="flex min-w-0 flex-col">
         {name ? <span className="truncate text-sm leading-5 font-medium text-foreground">{name}</span> : null}
-        <span className={cn('text-xs leading-[18px]', state === 'running' ? 'font-medium text-foreground' : STATE_TEXT[style.tone])}>{word}</span>
+        <span className={cn('text-xs leading-[18px]', status.state === 'running' ? 'font-medium text-foreground' : STATE_TEXT[style.tone])}>
+          {equipmentStatusText({ state: status.state, commanding: false })}
+          {status.commanding ? <span className="font-medium text-primary"> · {commandLabel ?? EQUIPMENT_COMMANDING_LABEL}</span> : null}
+        </span>
       </span>
     </span>
   );
