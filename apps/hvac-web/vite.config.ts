@@ -27,7 +27,7 @@ function manualChunks(id: string) {
   }
   if (
     (normalized.includes('/src/components/ui/') || normalized.includes('/src/blocks/')) &&
-    !/\/src\/components\/ui\/(?:chart|composed-chart)\.tsx$/.test(normalized)
+    !/\/src\/components\/ui\/(?:chart|composed-chart|time-series-canvas)\.tsx$/.test(normalized)
   ) {
     return 'ui-core';
   }

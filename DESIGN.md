@@ -229,7 +229,7 @@
 | 页头 | `blocks/page-header` | 展示页面标题、说明与右侧操作区 |
 | Data Table | `components/data-table`（tablecn 来源） | 行高 44（密集 36）；筛选、排序、分页、列显示都写进 URL；选中时出现批量操作条 |
 | Pagination | `components/data-table/data-table-pagination` | 显示“共 N 条”、每页条数、页码 |
-| Chart | `ui/chart`、`ui/composed-chart`、`ui/heatmap-chart`、`ui/sparkline`、`ui/bar-list`、`ui/distribution-bar` | 一张图只用一个单位；不做双 Y 轴；缺数据用斜线占位；同时提供表格视图 |
+| Chart | `ui/chart`、`ui/composed-chart`、`ui/heatmap-chart`、`ui/sparkline`、`ui/bar-list`、`ui/distribution-bar`；点多的时间序列用 `ui/time-series-canvas`（uPlot，见 4.3.2） | 一张图只用一个单位；不做双 Y 轴；缺数据用斜线占位，曲线断开不连；同时提供表格视图 |
 | Metric Card | `ui/kpi-card`、`ui/metric-value` | 五种状态：正常、无可比数据、缺数据、加载、出错 |
 | Field（表单） | `ui/field` + react-hook-form + zod | 标签在上；错误信息替换说明文字；失焦时校验 |
 | Toast | `ui/sonner` | 成功提示 4 秒后消失；错误提示不自动消失，并提供重试 |
@@ -274,7 +274,7 @@
 | 库 | 定位 | 决定 |
 |---|---|---|
 | Recharts | 现用图表库，`ui/chart` 系列都基于它 | 继续作为全站主力 |
-| uPlot | Canvas 绘制的时间序列图，Grafana 用它画时间序列 | 候选：只在历史趋势、高频波形抓拍页实测 Recharts 渲染卡顿后引入，只用在这两页，颜色和坐标轴照 2.1.1 |
+| uPlot | Canvas 绘制的时间序列图，Grafana 用它画时间序列 | 已采用（2026-11），只用在历史趋势。实测 1440 宽、CPU 降速 4 倍时，Recharts 版鼠标每动一下就是一个 150–200 毫秒的长任务，7 天窗口加载最长卡 3.3 秒；换成 uPlot 后悬停基本不掉帧，加载最长约 0.2–0.35 秒。实时运行、用电负荷、能耗分析实测不卡，继续用 Recharts；波形抓拍对话框本来就是手写 SVG。新页面要用 uPlot 先照同样方法实测，数据见 `docs/architecture/web-chart-performance-2026-11-30.md`。通过 `ui/time-series-canvas` 使用，颜色和坐标轴照 2.1.1 |
 | TanStack Virtual | 长列表只渲染看得见的行，和现用 TanStack Table 同一家 | 候选：告警、事件列表单页超过约 1000 行且分页不合适时引入 |
 
 不采用：
