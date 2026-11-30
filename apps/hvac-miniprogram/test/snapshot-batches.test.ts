@@ -16,15 +16,81 @@ test('current values are asked for every device and its observed points, within 
     'entering_cooling_water_temperature', 'fault_code', 'leaving_chilled_water_temperature', 'load_limit', 'power', 'run_state',
   ]);
 
-  // At most 100 devices and 2,048 keys go in one request.
+  // At most 100 devices, 64 keys per device item, and 2,048 total keys go in one batchGet request.
   const devices = Array.from({ length: 150 }, (_, index) => ({ id: `device-${index}`, displayName: `D${index}`, deviceType: 'POWER_METER' }));
   const telemetryPoints = devices.flatMap((device) => Array.from({ length: 10 }, (_, index) => ({
     reportingDeviceId: device.id, pointCode: `p${index}`, sourceKey: `hvac_meter.p${index}`, displayName: `p${index}`,
     pointType: 'TELEMETRY', valueType: 'NUMBER', status: 'ACTIVE',
   })));
   assert.deepEqual(snapshotBatches({ assets: [], devices, telemetryPoints, relationships: [] }).map((batch) => batch.length), [100, 50]);
+
+  const cappedDevices = devices.slice(0, 45);
+  const fiftyKeyPoints = cappedDevices.flatMap((device) => Array.from({ length: 50 }, (_, index) => ({
+    reportingDeviceId: device.id, pointCode: `k${index}`, sourceKey: `hvac_meter.k${index}`, displayName: `k${index}`,
+    pointType: 'TELEMETRY', valueType: 'NUMBER', status: 'ACTIVE',
+  })));
+  assert.deepEqual(snapshotBatches({ assets: [], devices: cappedDevices, telemetryPoints: fiftyKeyPoints, relationships: [] }).map((batch) => batch.length), [40, 5]);
+
   const wide = telemetryPoints.flatMap((point) => Array.from({ length: 30 }, (_, index) => ({ ...point, pointCode: `${point.pointCode}-${index}` })));
-  assert.deepEqual(snapshotBatches({ assets: [], devices, telemetryPoints: wide, relationships: [] }).map((batch) => batch.length), [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]);
+  const wideBatches = snapshotBatches({ assets: [], devices, telemetryPoints: wide, relationships: [] });
+  assert.ok(wideBatches.length <= 25, `expected efficient bin-packing into <= 25 batches, got ${wideBatches.length}`);
+  const requestedKeysByDevice = new Map<string, number>();
+  for (const batch of wideBatches) {
+    assert.ok(batch.length <= 100);
+    const seenIds = new Set<string>();
+    let totalKeys = 0;
+    for (const req of batch) {
+      assert.equal(seenIds.has(req.deviceId), false);
+      seenIds.add(req.deviceId);
+      assert.ok(req.keys.length <= 64);
+      totalKeys += req.keys.length;
+      requestedKeysByDevice.set(req.deviceId, (requestedKeysByDevice.get(req.deviceId) ?? 0) + req.keys.length);
+    }
+    assert.ok(totalKeys <= 2048);
+  }
+  assert.equal(requestedKeysByDevice.size, 150);
+  assert.ok([...requestedKeysByDevice.values()].every((count) => count === 300));
+
+  // A single device with >64 observed keys is split across distinct batchGet calls without exceeding 64 keys per request.
+  const denseDevice = { id: 'dev-dense', displayName: 'Dense', deviceType: 'CHILLER' };
+  const densePoints = Array.from({ length: 130 }, (_, index) => ({
+    reportingDeviceId: 'dev-dense',
+    pointCode: index === 0 ? 'run_state' : `p_${String(index).padStart(3, '0')}`,
+    sourceKey: index === 0 ? 'chiller.run_state' : `chiller.p_${index}`,
+    displayName: `Point ${index}`,
+    pointType: index === 0 ? 'STATE' : 'TELEMETRY',
+    valueType: index === 0 ? 'STRING' : 'NUMBER',
+    status: 'ACTIVE',
+  }));
+  const denseBatches = snapshotBatches({ assets: [], devices: [denseDevice], telemetryPoints: densePoints, relationships: [] });
+  assert.deepEqual(denseBatches.map((batch) => batch.map((req) => req.keys.length)), [[64], [64], [2]]);
+  const mergedPlant = buildPlant(
+    { assets: [], devices: [denseDevice], telemetryPoints: densePoints, relationships: [] },
+    {
+      items: [
+        {
+          deviceId: 'dev-dense',
+          status: 'OK',
+          snapshot: {
+            evaluationAvailability: 'AVAILABLE',
+            presence: { applicability: 'APPLICABLE', currentState: 'ONLINE' },
+            values: [{ key: 'p_001', state: 'PRESENT', value: 12, freshness: 'FRESH', quality: 'GOOD' }],
+          },
+        },
+        {
+          deviceId: 'dev-dense',
+          status: 'OK',
+          snapshot: {
+            evaluationAvailability: 'AVAILABLE',
+            presence: { applicability: 'APPLICABLE', currentState: 'ONLINE' },
+            values: [{ key: 'run_state', state: 'PRESENT', value: 'RUNNING', freshness: 'FRESH', quality: 'GOOD' }],
+          },
+        },
+      ],
+    },
+    recordedAt,
+  );
+  assert.equal(mergedPlant.devices[0].runState, 'RUNNING');
 });
 
 test('fetchPlantDevice calls only the single-device observation-snapshot endpoint and caches asset-model across refreshes', async () => {

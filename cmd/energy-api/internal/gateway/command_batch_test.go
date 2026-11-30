@@ -175,26 +175,14 @@ func TestGatewaySingleAndBatchOfflineQueueTTLAndCancelRoutes(t *testing.T) {
 	}
 
 	highRiskBody := `{"capability":"START","deliveryMode":"FAIL_FAST","ttlSeconds":300,"reason":"批量启机","targets":[{"deviceId":"` + fixture.deviceID + `","pointId":"` + fixture.commandPointID + `"}]}`
-	missingTotpReq := httptest.NewRequest(http.MethodPost, batchesPath, strings.NewReader(highRiskBody))
-	fixture.authenticate(missingTotpReq, true)
-	missingTotpReq.Header.Set("Content-Type", "application/json")
-	missingTotpReq.Header.Set("Idempotency-Key", "batch-highrisk-nototp")
-	missingTotpRec := httptest.NewRecorder()
-	fixture.handler.ServeHTTP(missingTotpRec, missingTotpReq)
-	var stepProblem platformapi.ProblemDetails
-	if missingTotpRec.Code != http.StatusPreconditionRequired || json.NewDecoder(missingTotpRec.Body).Decode(&stepProblem) != nil || stepProblem.Code != "STEP_UP_REQUIRED" {
-		t.Fatalf("expected 428 STEP_UP_REQUIRED for START batch without TOTP, got %d body=%s", missingTotpRec.Code, missingTotpRec.Body.String())
-	}
-
-	highRiskAuthedBody := `{"capability":"START","deliveryMode":"FAIL_FAST","ttlSeconds":300,"reason":"批量启机","targets":[{"deviceId":"` + fixture.deviceID + `","pointId":"` + fixture.commandPointID + `"}],"verificationCode":"123456"}`
-	totpReq := httptest.NewRequest(http.MethodPost, batchesPath, strings.NewReader(highRiskAuthedBody))
-	fixture.authenticate(totpReq, true)
-	totpReq.Header.Set("Content-Type", "application/json")
-	totpReq.Header.Set("Idempotency-Key", "batch-highrisk-totp-ok")
-	totpRec := httptest.NewRecorder()
-	fixture.handler.ServeHTTP(totpRec, totpReq)
-	if totpRec.Code != http.StatusAccepted {
-		t.Fatalf("expected 202 Accepted for START batch with valid TOTP, got %d body=%s", totpRec.Code, totpRec.Body.String())
+	noTotpReq := httptest.NewRequest(http.MethodPost, batchesPath, strings.NewReader(highRiskBody))
+	fixture.authenticate(noTotpReq, true)
+	noTotpReq.Header.Set("Content-Type", "application/json")
+	noTotpReq.Header.Set("Idempotency-Key", "batch-highrisk-no-totp")
+	noTotpRec := httptest.NewRecorder()
+	fixture.handler.ServeHTTP(noTotpRec, noTotpReq)
+	if noTotpRec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 Accepted for routine START batch without TOTP, got %d body=%s", noTotpRec.Code, noTotpRec.Body.String())
 	}
 
 	// 6. Cancel batch cancels remaining queued commands and marks batch CANCELLED.

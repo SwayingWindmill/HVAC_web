@@ -144,36 +144,25 @@ func TestMiniProgramBearerControlReadSubmitIdempotencyAndPolling(t *testing.T) {
 	}
 }
 
-func TestMiniProgramBearerStepUpTOTPAndConflictGuards(t *testing.T) {
+func TestMiniProgramBearerRoutineStartStopControlModeAndConflictGuards(t *testing.T) {
 	fixture, miniToken := newMiniProgramCommandFixture(t)
 	fixture.setCommandPointCapability(commandmodel.CapabilityStart, "", nil)
 
 	startPayloadNoCode := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{}}`
-	// 1. High-risk command without verificationCode fails with 428 STEP_UP_REQUIRED.
-	stepUpRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-1", startPayloadNoCode)
-	if stepUpRec.Code != http.StatusPreconditionRequired {
-		t.Fatalf("missing code status=%d want 428 body=%s", stepUpRec.Code, stepUpRec.Body.String())
-	}
-	var problem platformapi.ProblemDetails
-	if err := json.NewDecoder(stepUpRec.Body).Decode(&problem); err != nil || problem.Code != "STEP_UP_REQUIRED" {
-		t.Fatalf("unexpected 428 problem err=%v body=%s", err, stepUpRec.Body.String())
+	// 1. Routine high-risk START without verificationCode succeeds (202 Accepted) via Bearer session.
+	okRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-1", startPayloadNoCode)
+	if okRec.Code != http.StatusAccepted {
+		t.Fatalf("routine START without TOTP status=%d want 202 body=%s", okRec.Code, okRec.Body.String())
 	}
 
-	// 2. Wrong TOTP returns 428 STEP_UP_REQUIRED with CODE_INVALID.
+	// 2. If caller still sends an invalid TOTP verificationCode, gateway still rejects 428 STEP_UP_REQUIRED.
 	badCodePayload := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{},"verificationCode":"000000"}`
-	badRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-1", badCodePayload)
+	badRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-bad-code", badCodePayload)
 	if badRec.Code != http.StatusPreconditionRequired {
 		t.Fatalf("wrong code status=%d want 428 body=%s", badRec.Code, badRec.Body.String())
 	}
 
-	// 3. Reusing the exact same Idempotency-Key with valid TOTP succeeds cleanly (202).
-	goodCodePayload := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{},"verificationCode":"123456"}`
-	okRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-1", goodCodePayload)
-	if okRec.Code != http.StatusAccepted {
-		t.Fatalf("valid TOTP status=%d want 202 body=%s", okRec.Code, okRec.Body.String())
-	}
-
-	// 4. Asset maintenance lock returns 409 COMMAND_CONTROL_LOCKED for Bearer session too.
+	// 3. Asset maintenance lock returns 409 COMMAND_CONTROL_LOCKED for Bearer session too.
 	lockReq := httptest.NewRequest(http.MethodPut, "/api/v1/assets/"+fixture.assetID+"/control-lock", strings.NewReader(`{"lockMode":"MAINTENANCE_LOCK","reason":"现场维修挂牌"}`))
 	fixture.authenticate(lockReq, true)
 	lockReq.Header.Set("Content-Type", "application/json")
@@ -183,24 +172,20 @@ func TestMiniProgramBearerStepUpTOTPAndConflictGuards(t *testing.T) {
 		t.Fatalf("PUT control-lock status=%d body=%s", lockRec.Code, lockRec.Body.String())
 	}
 
-	lockedCmdRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-locked", goodCodePayload)
+	lockedCmdRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-locked", startPayloadNoCode)
 	lockedRaw := lockedCmdRec.Body.String()
 	var lockedProblem platformapi.ProblemDetails
 	if lockedCmdRec.Code != http.StatusConflict || json.Unmarshal([]byte(lockedRaw), &lockedProblem) != nil || lockedProblem.Code != "COMMAND_CONTROL_LOCKED" {
 		t.Fatalf("locked asset status=%d want 409 COMMAND_CONTROL_LOCKED body=%s", lockedCmdRec.Code, lockedRaw)
 	}
 
-	// 5. Site MANUAL_OVERRIDE returns 409 COMMAND_CONTROL_LOCKED for Bearer session too.
-	overrideReq := httptest.NewRequest(http.MethodPut, "/api/v1/sites/"+fixture.siteID+"/control-mode", strings.NewReader(`{"controlMode":"MANUAL_OVERRIDE","reason":"切到本地控制"}`))
-	fixture.authenticate(overrideReq, true)
-	overrideReq.Header.Set("Content-Type", "application/json")
-	overrideRec := httptest.NewRecorder()
-	fixture.handler.ServeHTTP(overrideRec, overrideReq)
+	// 4. Mini Program Bearer session switches Site control mode via PUT /api/v1/sites/{siteId}/control-mode without Cookie/CSRF.
+	overrideRec := doMiniCommandRequest(fixture.handler, http.MethodPut, "/api/v1/sites/"+fixture.siteID+"/control-mode", miniToken, "mini-mode-override-1", `{"controlMode":"MANUAL_OVERRIDE","reason":"切到本地控制"}`)
 	if overrideRec.Code != http.StatusOK {
-		t.Fatalf("PUT control-mode status=%d body=%s", overrideRec.Code, overrideRec.Body.String())
+		t.Fatalf("Bearer PUT control-mode status=%d body=%s", overrideRec.Code, overrideRec.Body.String())
 	}
 
-	manualRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-manual", goodCodePayload)
+	manualRec := doMiniCommandRequest(fixture.handler, http.MethodPost, publicCommandsPath, miniToken, "mini-intent-start-manual", startPayloadNoCode)
 	manualRaw := manualRec.Body.String()
 	var manualProblem platformapi.ProblemDetails
 	if manualRec.Code != http.StatusConflict || json.Unmarshal([]byte(manualRaw), &manualProblem) != nil || manualProblem.Code != "COMMAND_CONTROL_LOCKED" {

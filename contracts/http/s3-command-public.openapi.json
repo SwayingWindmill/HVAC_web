@@ -35,6 +35,16 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "openOnly",
+            "in": "query",
+            "required": false,
+            "description": "When true, return only active or unreconciled (OUTCOME_UNKNOWN) Commands so recent completed history does not hide in-flight commands.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {

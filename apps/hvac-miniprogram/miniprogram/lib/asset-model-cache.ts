@@ -31,13 +31,27 @@ export interface RawAssetRelationshipRecord {
   readonly revision: number;
 }
 
+export interface RawSpaceRecord {
+  readonly id: string;
+  readonly parentSpaceId?: string | null;
+  readonly code?: string;
+  readonly displayName: string;
+  readonly spaceType?: string;
+  readonly status?: string;
+}
+
 export interface RawSiteAssetModel extends AssetModel {
+  readonly spaces?: readonly RawSpaceRecord[];
   readonly assets: readonly {
     readonly id: string;
     readonly code?: string;
     readonly displayName: string;
     readonly assetType: string;
     readonly status?: string;
+    readonly waterLoop?: string | null;
+    readonly branchCode?: string | null;
+    readonly ratedPower?: number | null;
+    readonly tags?: readonly string[] | null;
   }[];
   readonly devices: readonly {
     readonly id: string;

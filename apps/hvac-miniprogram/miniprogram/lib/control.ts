@@ -56,9 +56,9 @@ export interface AssetControlLockState {
   readonly assetId: string;
   readonly lockMode: AssetControlLockMode;
   readonly reason: string;
-  readonly updatedBy?: string;
-  readonly updatedByName?: string;
-  readonly updatedAt: string;
+  readonly updatedBy?: string | null;
+  readonly updatedByName?: string | null;
+  readonly updatedAt?: string | null;
   readonly revision: number;
 }
 
@@ -74,9 +74,9 @@ export interface SiteControlState {
   readonly siteId: string;
   readonly controlMode: SiteControlMode;
   readonly reason: string;
-  readonly updatedBy?: string;
-  readonly updatedByName?: string;
-  readonly updatedAt: string;
+  readonly updatedBy?: string | null;
+  readonly updatedByName?: string | null;
+  readonly updatedAt?: string | null;
   readonly revision: number;
   readonly assetLocks: readonly AssetControlLockState[];
   readonly devicePriorityLocks?: readonly DevicePriorityLockState[];
@@ -212,9 +212,9 @@ export interface GuardSummary {
   readonly detail: string;
 }
 
-export type ControlGatewayClient = Pick<Gateway, 'get' | 'post'>;
+export type ControlGatewayClient = Pick<Gateway, 'get' | 'post' | 'put'>;
 
-const ACTION_ORDER: readonly ActionCapability[] = [
+export const ACTION_ORDER: readonly ActionCapability[] = [
   'START',
   'STOP',
   'START_UNIT_SEQUENCE',
@@ -222,7 +222,7 @@ const ACTION_ORDER: readonly ActionCapability[] = [
   'RESET_FAULT',
 ];
 
-const SETTING_CAPABILITIES: readonly SettingCapability[] = [
+export const SETTING_CAPABILITIES: readonly SettingCapability[] = [
   'SET_TEMPERATURE_SETPOINT',
   'SET_CHILLED_WATER_TEMPERATURE_SETPOINT',
   'SET_FREQUENCY',
@@ -231,14 +231,14 @@ const SETTING_CAPABILITIES: readonly SettingCapability[] = [
   'SET_OPENING',
 ];
 
-const HIGH_RISK_ACTIONS: ReadonlySet<ActionCapability> = new Set([
+export const HIGH_RISK_ACTIONS: ReadonlySet<ActionCapability> = new Set([
   'START',
   'STOP',
   'START_UNIT_SEQUENCE',
   'STOP_UNIT_SEQUENCE',
 ]);
 
-const MAINTENANCE_ALLOWED_ACTIONS: ReadonlySet<ActionCapability> = new Set([
+export const MAINTENANCE_ALLOWED_ACTIONS: ReadonlySet<ActionCapability> = new Set([
   'STOP',
   'STOP_UNIT_SEQUENCE',
   'RESET_FAULT',
@@ -313,16 +313,16 @@ const CONTROL_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   REGISTRY_REVISION_CONFLICT: '刚才有人调整过控制状态，请刷新后再确认一次。',
 };
 
-const isActionCapability = (value: string): value is ActionCapability =>
+export const isActionCapability = (value: string): value is ActionCapability =>
   (ACTION_ORDER as readonly string[]).includes(value);
 
-const isSettingCapability = (value: string): value is SettingCapability =>
+export const isSettingCapability = (value: string): value is SettingCapability =>
   (SETTING_CAPABILITIES as readonly string[]).includes(value);
 
-const metadataRecord = (point: RawTelemetryPointRecord): Readonly<Record<string, unknown>> =>
+export const metadataRecord = (point: RawTelemetryPointRecord): Readonly<Record<string, unknown>> =>
   point.sourceMetadata && typeof point.sourceMetadata === 'object' ? point.sourceMetadata : {};
 
-const metadataNumber = (meta: Readonly<Record<string, unknown>>, key: string): number | null => {
+export const metadataNumber = (meta: Readonly<Record<string, unknown>>, key: string): number | null => {
   const value = meta[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 };
@@ -352,6 +352,13 @@ export function canSubmitHighRiskCommands(principal: PrincipalCapabilitiesRespon
   const capabilities = principal?.authorization?.capabilities;
   if (!Array.isArray(capabilities)) return false;
   return capabilities.some((capability) => HIGH_RISK_CONTROL_CAPABILITIES.has(capability));
+}
+
+/** Checks whether principal capabilities authorize switching site-wide control mode (REMOTE_AUTO / MANUAL_OVERRIDE / SAFE_SHUTDOWN_EXIT). */
+export function canManageControlMode(principal: PrincipalCapabilitiesResponse | null | undefined): boolean {
+  const capabilities = principal?.authorization?.capabilities;
+  if (!Array.isArray(capabilities)) return false;
+  return capabilities.includes('schedule.manage');
 }
 
 /** True when a command has not yet reached a settled terminal outcome. */
@@ -405,7 +412,7 @@ export function normalizeTotpCode(raw: string): string {
   return raw.replace(/\D+/g, '').slice(0, 6);
 }
 
-function isRelationshipValidAt(rel: RawSiteAssetModel['relationships'][number], at: Date): boolean {
+export function isRelationshipValidAt(rel: RawSiteAssetModel['relationships'][number], at: Date): boolean {
   if (rel.status !== 'ACTIVE') return false;
   const start = new Date(rel.validFrom);
   if (Number.isNaN(start.getTime()) || start > at) return false;
@@ -414,11 +421,11 @@ function isRelationshipValidAt(rel: RawSiteAssetModel['relationships'][number], 
   return !Number.isNaN(end.getTime()) && end > at;
 }
 
-function isRelationshipActive(rel: RawSiteAssetModel['relationships'][number], at: Date): boolean {
+export function isControlRelationshipActive(rel: RawSiteAssetModel['relationships'][number], at: Date): boolean {
   return rel.role === 'CONTROLS' && rel.fromType === 'POINT' && rel.toType === 'ASSET' && isRelationshipValidAt(rel, at);
 }
 
-function parseInterlocks(
+export function parseInterlocks(
   meta: Readonly<Record<string, unknown>>,
   deviceCodeById: ReadonlyMap<string, string>,
 ): InterlockRule[] {
@@ -475,7 +482,7 @@ export function parseDeviceControlTargets(
 
   const grouped = new Map<string, { controllerDeviceId: string; actions: DeviceControlAction[]; settings: DeviceControlSetting[] }>();
   for (const rel of model.relationships) {
-    if (!isRelationshipActive(rel, at)) continue;
+    if (!isControlRelationshipActive(rel, at)) continue;
     const point = activePointsById.get(rel.fromId);
     if (!point || point.pointType !== 'COMMAND' || point.writable !== true) continue;
     if (singleAssetId && point.reportingDeviceId !== deviceId && rel.toId !== singleAssetId) continue;
@@ -496,7 +503,7 @@ export function parseDeviceControlTargets(
         capability,
         label: point.displayName,
         highRisk,
-        requiresCode: highRisk,
+        requiresCode: false,
         interlocks: parseInterlocks(meta, deviceCodeById),
       });
       continue;
@@ -550,8 +557,8 @@ export function parseDeviceControlTargets(
     });
 }
 
-function activeOpenCommandForTarget(
-  target: DeviceControlTarget,
+export function activeOpenCommandForTarget(
+  target: Pick<DeviceControlTarget, 'actions' | 'settings'>,
   commands: readonly CommandRecord[],
 ): CommandRecord | null {
   const pointIds = new Set([
@@ -565,7 +572,7 @@ function activeOpenCommandForTarget(
   return null;
 }
 
-function evaluateInterlockReason(
+export function evaluateInterlockReason(
   action: DeviceControlAction,
   runStateByDeviceId: ReadonlyMap<string, string>,
   nameByDeviceId: ReadonlyMap<string, string>,
@@ -580,7 +587,7 @@ function evaluateInterlockReason(
   return '';
 }
 
-function isActionRelevantForRunState(capability: ActionCapability, device: PlantDevice): string {
+export function isActionRelevantForRunState(capability: ActionCapability, device: Pick<PlantDevice, 'connection' | 'runState'>): string {
   if (device.connection === 'OFFLINE') return '设备当前离线，先排查连接与现场供电再试';
   if (device.connection === 'SLEEPING') return '设备处于休眠状态，请待唤醒后再试';
   if (device.connection !== 'ONLINE') return '暂未确认设备在线状态，请稍后刷新核对';
@@ -821,7 +828,7 @@ export function buildActionConfirmationIntent(options: {
     afterValue: ACTION_AFTER_LABELS[action.capability],
     parameters: {},
     highRisk: action.highRisk,
-    requiresTotp: action.requiresCode,
+    requiresTotp: false,
     acknowledgementLabel: stopping
       ? '我已确认现场人员安全，且停机不影响当前运行负荷'
       : '我已核对现场水路和阀门位置，确认可以下发该操作',
@@ -1008,6 +1015,36 @@ export async function fetchSiteCommands(client: ControlGatewayClient, siteId: st
     `/api/v1/commands?siteId=${encodeURIComponent(siteId)}&limit=${limit}`,
   );
   return Array.isArray(response.data) ? response.data : [];
+}
+
+/** Fetches active / OUTCOME_UNKNOWN commands on a Site without truncation by completed history. */
+export async function fetchOpenSiteCommands(client: ControlGatewayClient, siteId: string, limit = 100): Promise<readonly CommandRecord[]> {
+  const response = await client.get<{ readonly data: readonly CommandRecord[] }>(
+    `/api/v1/commands?siteId=${encodeURIComponent(siteId)}&limit=${limit}&openOnly=true`,
+  );
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function updateSiteControlMode(
+  client: ControlGatewayClient,
+  siteId: string,
+  input: {
+    readonly controlMode: SiteControlMode;
+    readonly reason: string;
+    readonly expectedRevision: number;
+    readonly idempotencyKey?: string;
+  },
+): Promise<SiteControlState> {
+  const key = input.idempotencyKey ?? newIdempotencyKey('mode');
+  return client.put<SiteControlState>(
+    `/api/v1/sites/${encodeURIComponent(siteId)}/control-mode`,
+    {
+      controlMode: input.controlMode,
+      reason: input.reason,
+      expectedRevision: input.expectedRevision,
+    },
+    { 'Idempotency-Key': key },
+  );
 }
 
 export async function fetchCommandById(client: ControlGatewayClient, commandId: string): Promise<CommandRecord> {

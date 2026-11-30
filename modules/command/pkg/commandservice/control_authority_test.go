@@ -152,32 +152,21 @@ func TestControlAuthorityOrderInvariantLocksBeforeStepUpBeforeGrant(t *testing.T
 	now := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
 	h, op := seedPlantHarness(t, now)
 
-	// 1. Peer interlock blocked -> returns 409 COMMAND_INTERLOCK_BLOCKED BEFORE 428 STEP_UP_REQUIRED and consumes 0 IAM grants.
+	// 1. Peer interlock blocked -> returns 409 COMMAND_INTERLOCK_BLOCKED and consumes 0 IAM grants.
 	h.Live.Set(caPumpDev, "run_state", healthyTextObs(now, "STOPPED", 13), "s2:sha256:0000000000000000000000000000000000000000000000000000000000000004")
 	_, err := h.Authority.SubmitOperatorCommand(context.Background(), op, SubmitOperatorCommandInput{
 		AssetID: caChillerID, CommandPointID: caStartPt, IdempotencyKey: "k-interlock-blocked",
 	})
 	var ce *ControlError
 	if !errors.As(err, &ce) || ce.HTTPStatus != http.StatusConflict || ce.Code != "COMMAND_INTERLOCK_BLOCKED" {
-		t.Fatalf("expected 409 COMMAND_INTERLOCK_BLOCKED before step-up, got %v", err)
+		t.Fatalf("expected 409 COMMAND_INTERLOCK_BLOCKED, got %v", err)
 	}
 	if h.IAM.CommandAuthorizeCalls != 0 {
 		t.Fatalf("expected 0 IAM command grant calls, got %d", h.IAM.CommandAuthorizeCalls)
 	}
 
-	// Restore pump RUNNING -> now START hits 428 STEP_UP_REQUIRED BEFORE IAM grant minting.
+	// 2. Lock the chiller asset with pump healthy -> locked check blocks before IAM grant minting.
 	h.Live.Set(caPumpDev, "run_state", healthyTextObs(now, "RUNNING", 14), "s2:sha256:0000000000000000000000000000000000000000000000000000000000000005")
-	_, err = h.Authority.SubmitOperatorCommand(context.Background(), op, SubmitOperatorCommandInput{
-		AssetID: caChillerID, CommandPointID: caStartPt, IdempotencyKey: "k-needs-step-up",
-	})
-	if !errors.As(err, &ce) || ce.HTTPStatus != http.StatusPreconditionRequired || ce.Code != "STEP_UP_REQUIRED" {
-		t.Fatalf("expected 428 STEP_UP_REQUIRED, got %v", err)
-	}
-	if h.IAM.CommandAuthorizeCalls != 0 {
-		t.Fatalf("428 STEP_UP_REQUIRED must not consume an IAM grant, got %d calls", h.IAM.CommandAuthorizeCalls)
-	}
-
-	// Lock the chiller asset -> locked check blocks BEFORE step-up even for START!
 	_, lockErr := h.Authority.PutAssetControlLock(context.Background(), op, caChillerID, AssetControlLockInput{
 		LockMode: AssetControlLockMaintenance, Reason: "filter maintenance", IdempotencyKey: "lock-1",
 	})
@@ -188,25 +177,24 @@ func TestControlAuthorityOrderInvariantLocksBeforeStepUpBeforeGrant(t *testing.T
 		AssetID: caChillerID, CommandPointID: caStartPt, IdempotencyKey: "k-locked-asset",
 	})
 	if !errors.As(err, &ce) || ce.HTTPStatus != http.StatusConflict || ce.Code != "COMMAND_CONTROL_LOCKED" {
-		t.Fatalf("expected 409 COMMAND_CONTROL_LOCKED before step-up, got %v", err)
+		t.Fatalf("expected 409 COMMAND_CONTROL_LOCKED, got %v", err)
 	}
 	if h.IAM.CommandAuthorizeCalls != 0 {
 		t.Fatalf("locked check must not consume an IAM grant, got %d calls", h.IAM.CommandAuthorizeCalls)
 	}
 
-	// Unlock asset & provide step-up -> succeeds and mints/consumes exactly 1 grant.
+	// 3. Unlock asset -> routine START succeeds without TOTP step-up and mints/consumes 1 grant.
 	_, lockErr = h.Authority.PutAssetControlLock(context.Background(), op, caChillerID, AssetControlLockInput{
 		LockMode: AssetControlLockUnlocked, Reason: "done", IdempotencyKey: "unlock-1",
 	})
 	if lockErr != nil {
 		t.Fatalf("unlock failed: %v", lockErr)
 	}
-	op.StepUpTOTPVerified = true
 	out, err := h.Authority.SubmitOperatorCommand(context.Background(), op, SubmitOperatorCommandInput{
 		AssetID: caChillerID, CommandPointID: caStartPt, IdempotencyKey: "k-ok-start",
 	})
 	if err != nil {
-		t.Fatalf("expected verified start command to succeed, got %v", err)
+		t.Fatalf("expected routine start command without TOTP to succeed, got %v", err)
 	}
 	if out.View.CommandID == "" || h.IAM.CommandAuthorizeCalls != 1 {
 		t.Fatalf("unexpected output=%+v grantCalls=%d", out.View, h.IAM.CommandAuthorizeCalls)
@@ -988,7 +976,7 @@ func TestControlAuthorityBatchSubmitPartialReplayStepUpCancelAndClaimSkip(t *tes
 		BusinessRevision: 16, CurrentValue: &val22, ReportedValue: commandmodel.NumberScalar(22), ObservedAt: now,
 	}, "s2:online")
 
-	// 1. Fail-closed TOTP check BEFORE writing any batch or child command when START targets need step-up.
+	// 1. Routine START batch no longer demands TOTP when interlocks and locks are clear.
 	h.Live.Set(caChillerDev, "run_state", &commandmodel.LivePointObservation{
 		EvaluationAvailability: "AVAILABLE", Presence: "ONLINE", Readiness: "CURRENT", Freshness: "FRESH", Quality: "GOOD",
 		BusinessRevision: 10, ReportedValue: commandmodel.TextScalar("STOPPED"), ObservedAt: now,
@@ -998,18 +986,17 @@ func TestControlAuthorityBatchSubmitPartialReplayStepUpCancelAndClaimSkip(t *tes
 		BusinessRevision: 11, ReportedValue: commandmodel.TextScalar("RUNNING"), ObservedAt: now,
 	}, "s2:run-ok")
 	op.StepUpTOTPVerified = false
-	_, err := h.Authority.SubmitOperatorCommandBatch(context.Background(), op, SubmitCommandBatchInput{
-		SiteID: caSiteID, Capability: commandmodel.CapabilityStart, IdempotencyKey: "batch-totp-precheck",
+	startBatch, err := h.Authority.SubmitOperatorCommandBatch(context.Background(), op, SubmitCommandBatchInput{
+		SiteID: caSiteID, Capability: commandmodel.CapabilityStart, IdempotencyKey: "batch-start-no-totp",
 		Targets: []CommandBatchTargetInput{{DeviceID: caChillerDev, PointID: caStartPt}},
 	})
+	if err != nil || startBatch.AcceptedCount != 1 {
+		t.Fatalf("expected routine START batch without TOTP to succeed, got view=%+v err=%v", startBatch, err)
+	}
+	if _, cancelErr := h.Authority.CancelOperatorCommandBatch(context.Background(), op, caSiteID, startBatch.ID, "cleanup before next batch"); cancelErr != nil {
+		t.Fatalf("cleanup cancel startBatch: %v", cancelErr)
+	}
 	var ce *ControlError
-	if !errors.As(err, &ce) || ce.HTTPStatus != 428 || ce.Code != "STEP_UP_REQUIRED" {
-		t.Fatalf("expected 428 STEP_UP_REQUIRED before writes, got %v", err)
-	}
-	listedAfterStepUp, _ := h.Authority.ListOperatorCommandBatches(context.Background(), op, caSiteID, 10)
-	if len(listedAfterStepUp.Items) != 0 {
-		t.Fatalf("expected zero persisted batches when step-up fails pre-check, got %d", len(listedAfterStepUp.Items))
-	}
 
 	// 2. Partial batch: caChillerDev (SLEEPING) + caPumpDev (ONLINE) + bad target -> 2 admitted, 1 rejected.
 	ttl := 300

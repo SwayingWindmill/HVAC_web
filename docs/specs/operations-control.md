@@ -16,9 +16,10 @@
 
 ## 高风险确认
 
-- `START`、`STOP`、`START_UNIT_SEQUENCE`、`STOP_UNIT_SEQUENCE` 的基础风险是高风险，确认框一开始就要 6 位动态口令（`verificationCode`）并勾选「我已和现场确认可以停/开」，两项都齐了「提交」才能点。
-- 设定值的风险按变化幅度评估，确认框先不要口令；网关回 `STEP_UP_REQUIRED` 时确认框不关，补出口令输入框再提交。
-- 批准高风险指令要求 10 分钟内做过两步验证。网关回 `STEP_UP_REQUIRED` 时弹「批准前要再验证一次身份」，「去验证身份」用 `assurance=high` 重新登录，`returnTo` 带上 `?inspect=<指令>`，回来后再点一次「批准」。
+- `START`、`STOP`、`START_UNIT_SEQUENCE`、`STOP_UNIT_SEQUENCE` 等常规设备与机组操作不再每次强制要求 6 位动态口令：网页端勾选「我已和现场确认可以停/开」即可提交；小程序端通过「运行 → 控制」一级视图勾选确认并完成防误触右滑即可直接下发。
+- `POST /api/v1/sites/{siteId}/control-shutdown`（全站安全停机 / 紧急全断 / 中止机组顺控）与开启自动控制租约仍强制要求 6 位动态口令；若服务端特定规则返回 `STEP_UP_REQUIRED`（428），网页与小程序确认弹窗均不关闭，原位展开动态口令输入框补验并沿用同一 `Idempotency-Key` 重试。
+- 设定值的风险按变化幅度评估，确认框默认不问口令；同样在收到 `STEP_UP_REQUIRED` 时原位补录口令。
+- 批准待审批控制指令（`POST /api/v1/commands/{commandId}/approve`）在涉及高风险指令时仍要求 10 分钟内做过两步验证。网关回 `STEP_UP_REQUIRED` 时弹「批准前要再验证一次身份」，「去验证身份」用 `assurance=high` 重新登录，`returnTo` 带上 `?inspect=<指令>`，回来后再点一次「批准」。
 
 ## 网关拒绝时说什么
 
@@ -39,4 +40,4 @@
 ## 验收与测试接缝
 
 1. `npm run web:model:test`（`scripts/test-real-control-model.ts`）：按联锁把冷机和辅机分组、没点名的设备单列、读不到状态的联锁设备也算拦截。
-2. `npm run web:e2e`（`e2e/control.spec.ts`）：设定值从设备行打开且输入法回车不提交；停泵要口令和现场确认、请求体带 `verificationCode`，批准时先提示重新验证身份；切到人工接管撤回待审批指令、按钮置灰、顶栏出现胶囊，有待现场确认的指令时不能安全退出；检修锁定撤回该设备指令，解锁后恢复。
+2. `npm run web:e2e`（`e2e/control.spec.ts`）：设定值从设备行打开且输入法回车不提交；常规停泵仅需勾选现场确认（无动态口令），批准时先提示重新验证身份，服务端按策略返回 `STEP_UP_REQUIRED` 时原位补录口令；切到人工接管撤回待审批指令、按钮置灰、顶栏出现胶囊，有待现场确认的指令时不能安全退出；检修锁定撤回该设备指令，解锁后恢复。

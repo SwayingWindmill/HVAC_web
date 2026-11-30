@@ -1,30 +1,115 @@
-import { fetchSiteAutoControlLease, presentAutoControlLease, type AutoControlLeaseBanner } from '../../lib/control';
+import {
+  buildActionConfirmationIntent,
+  buildSettingConfirmationIntent,
+  canManageControlMode,
+  canSubmitCommands,
+  canSubmitHighRiskCommands,
+  clampAndRoundSetting,
+  CODE_PATTERN,
+  createCommandSubmitMutex,
+  dispatchControlCommand,
+  fetchOpenSiteCommands,
+  fetchSiteAutoControlLease,
+  fetchSiteControlState,
+  mapCommandSubmitError,
+  normalizeTotpCode,
+  presentAutoControlLease,
+  presentCommandStatus,
+  reconcileActiveCommandStatus,
+  startCommandPolling,
+  updateSiteControlMode,
+  type AutoControlLeaseBanner,
+  type AutoControlLeaseState,
+  type CommandRecord,
+  type PendingControlIntent,
+  type PresentedCommandStatus,
+  type PrincipalCapabilitiesResponse,
+  type SiteControlMode,
+  type SiteControlState,
+} from '../../lib/control';
 import { energySeries, siteTodayStart } from '../../lib/energy';
-import type { Plant } from '../../lib/plant';
-import { loadPlant } from '../../lib/plant-load';
+import type { Plant, PlantDevice } from '../../lib/plant';
+import { loadPlant, loadSiteAssetModel, type RawSiteAssetModel } from '../../lib/plant-load';
 import { gateway, registerSignOutHandler, requireSession } from '../../lib/platform';
 import { whileShown } from '../../lib/refresh';
 import { hourlyCop, presentDevices, presentRealtime, type DeviceFilter } from '../../lib/run';
-import { siteClock } from '../../lib/today';
+import {
+  parseSiteControlTargets,
+  presentSiteControl,
+  type SiteControlGroupBy,
+  type SiteControlStatusFilter,
+  type SiteControlTarget,
+  type SiteControlViewModel,
+} from '../../lib/site-control';
 import { currentSite, siteSelectionVersion, type Site } from '../../lib/site';
 import { selectTab } from '../../lib/tab';
+import { siteClock } from '../../lib/today';
 
-// The web polls current values every 30 seconds when its push stream is not open; so does the phone.
 const refresher = whileShown(30_000);
+const submitMutex = createCommandSubmitMutex();
 
-// The last plant read, so switching filters needs no request.
 let plant: Plant | null = null;
+let rawModel: RawSiteAssetModel | null = null;
+let controlTargets: readonly SiteControlTarget[] = [];
+let controlState: SiteControlState | null = null;
+let openCommands: readonly CommandRecord[] = [];
+let leaseState: AutoControlLeaseState | null = null;
+let principalCache: PrincipalCapabilitiesResponse | null = null;
+let currentSiteRef: Site | null = null;
 let lastSiteId: string | null = null;
 let lastSiteVersion = -1;
+let isVisible = false;
+let pageGeneration = 0;
+let activePolling: { readonly cancel: () => void } | null = null;
+let slideTrackMaxX = 220;
+let latestSlideX = 0;
+let expandedGroupIds: string[] | undefined;
+let groupVisibleCounts: Record<string, number> = {};
+
+function stopCommandPolling(): void {
+  if (activePolling !== null) {
+    activePolling.cancel();
+    activePolling = null;
+  }
+}
+
 registerSignOutHandler(() => {
   lastSiteId = null;
   lastSiteVersion = -1;
   plant = null;
+  rawModel = null;
+  controlTargets = [];
+  controlState = null;
+  openCommands = [];
+  leaseState = null;
+  principalCache = null;
+  currentSiteRef = null;
+  expandedGroupIds = undefined;
+  groupVisibleCounts = {};
+  stopCommandPolling();
 });
 
 type Chart = ReturnType<typeof hourlyCop>;
+type Segment = 'realtime' | 'control' | 'devices';
 
-/** Today's hourly efficiency; the note says why there is none. */
+interface SettingSheetState {
+  readonly assetId: string;
+  readonly assetName: string;
+  readonly deviceName: string;
+  readonly pointId: string;
+  readonly label: string;
+  readonly unit: string | null;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly step: number;
+  readonly currentNumeric: number | null;
+  readonly currentText: string;
+  readonly draftValue: number;
+  readonly inputText: string;
+}
+
+const REASON_PRESETS = ['现场人工调试', '设备故障检修', '恢复平台远程控制'] as const;
+
 async function loadChart(site: Site, dayStart: PromiseSettledResult<string | null>, now: Date): Promise<{ chart: Chart | null; note: string }> {
   if (dayStart.status === 'rejected') return { chart: null, note: '今天的能效暂时读不到。' };
   const start = dayStart.value;
@@ -41,7 +126,58 @@ async function loadChart(site: Site, dayStart: PromiseSettledResult<string | nul
   }
 }
 
-type Segment = 'realtime' | 'devices';
+function buildControlViewData(options: {
+  readonly query: string;
+  readonly filter: SiteControlStatusFilter;
+  readonly groupBy: SiteControlGroupBy | undefined;
+  readonly site: Site;
+  readonly now: Date;
+}): SiteControlViewModel | null {
+  if (plant === null) return null;
+  return presentSiteControl({
+    targets: controlTargets,
+    plant,
+    controlState,
+    commands: openCommands,
+    activeLease: leaseState?.activeLease ?? null,
+    canExecuteHighRisk: canSubmitHighRiskCommands(principalCache),
+    canSwitchMode: canManageControlMode(principalCache),
+    query: options.query,
+    filter: options.filter,
+    groupBy: options.groupBy,
+    expandedGroupIds,
+    groupVisibleCounts,
+    nowMs: options.now.getTime(),
+    timezone: options.site.timezone,
+  });
+}
+
+function resolvePlantDeviceFor(target: SiteControlTarget): PlantDevice {
+  if (plant) {
+    const unit = plant.units.find((item) => item.unitId === target.assetId);
+    if (unit) return unit;
+    const direct = plant.devices.find((item) => item.deviceId === target.deviceId);
+    if (direct) return direct;
+    const bound = plant.devices.find((item) => target.telemetryDeviceIds.includes(item.deviceId));
+    if (bound) return bound;
+  }
+  return {
+    deviceId: target.deviceId,
+    name: target.primaryDeviceName,
+    category: 'OTHER',
+    assetId: target.assetId,
+    assetType: target.assetType,
+    waterLoop: null,
+    branchCode: target.branchCode,
+    connection: 'UNKNOWN',
+    runState: 'UNKNOWN',
+    faultCode: null,
+    latestSampleAt: null,
+    hasStaleData: false,
+    readings: [],
+    reading: () => null,
+  };
+}
 
 Page({
   data: {
@@ -56,55 +192,119 @@ Page({
     realtime: null as ReturnType<typeof presentRealtime> | null,
     devices: null as ReturnType<typeof presentDevices> | null,
     deviceCount: 0,
+    showControlSegment: false,
+    controlTargetCount: 0,
+    controlView: null as SiteControlViewModel | null,
+    controlQuery: '',
+    controlFilter: 'all' as SiteControlStatusFilter,
+    controlGroupBy: undefined as SiteControlGroupBy | undefined,
+    commandStatus: null as PresentedCommandStatus | null,
+    pollingNote: '',
+    pendingIntent: null as PendingControlIntent | null,
+    confirmChecked: false,
+    slideX: 0,
+    totpCode: '',
+    submitError: '',
+    showMfaHint: false,
+    submitting: false,
+    settingSheet: null as SettingSheetState | null,
+    modeSheetOpen: false,
+    modeDraft: 'REMOTE_AUTO' as SiteControlMode,
+    modeReason: '',
+    modeError: '',
+    modeSubmitting: false,
+    reasonPresets: REASON_PRESETS,
     chart: null as Chart | null,
     chartNote: '',
     autoLeaseBanner: null as AutoControlLeaseBanner | null,
   },
 
   onShow() {
+    isVisible = true;
     if (!requireSession()) return;
     selectTab(this);
     this.refresh();
     refresher.start(() => this.refresh());
   },
 
-  onHide: refresher.stop,
+  onHide() {
+    isVisible = false;
+    refresher.stop();
+    stopCommandPolling();
+  },
 
-  onUnload: refresher.stop,
+  onUnload() {
+    isVisible = false;
+    pageGeneration += 1;
+    refresher.stop();
+    stopCommandPolling();
+  },
 
   async onPullDownRefresh() {
     await this.refresh({ rereadEquipment: true });
     wx.stopPullDownRefresh();
   },
 
-  /** `rereadEquipment` also re-reads the Sites and their registered equipment, which only change when an administrator edits them. */
   async refresh({ rereadEquipment = false } = {}) {
+    const generation = pageGeneration;
     const version = siteSelectionVersion();
     if (lastSiteId !== null && version !== lastSiteVersion) {
       lastSiteId = null;
       plant = null;
-      this.setData({ loading: true, noSite: false, failed: false, refreshError: '', siteName: '', updatedAt: '', realtime: null, devices: null, deviceCount: 0, chart: null, chartNote: '', autoLeaseBanner: null });
+      rawModel = null;
+      controlTargets = [];
+      expandedGroupIds = undefined;
+      groupVisibleCounts = {};
+      this.setData({
+        loading: true, noSite: false, failed: false, refreshError: '', siteName: '', updatedAt: '',
+        realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+        controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+      });
     }
     try {
       const site = await currentSite(rereadEquipment);
+      if (generation !== pageGeneration) return;
       lastSiteVersion = siteSelectionVersion();
       if (site === null) {
         lastSiteId = null;
+        currentSiteRef = null;
         plant = null;
-        this.setData({ loading: false, noSite: true, failed: false, refreshError: '', siteName: '', updatedAt: '', realtime: null, devices: null, deviceCount: 0, chart: null, chartNote: '', autoLeaseBanner: null });
+        rawModel = null;
+        controlTargets = [];
+        this.setData({
+          loading: false, noSite: true, failed: false, refreshError: '', siteName: '', updatedAt: '',
+          realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+          controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+        });
         return;
       }
       if (site.id !== lastSiteId) {
         lastSiteId = site.id;
         plant = null;
-        this.setData({ loading: true, noSite: false, failed: false, refreshError: '', siteName: site.displayName, updatedAt: '', realtime: null, devices: null, deviceCount: 0, chart: null, chartNote: '', autoLeaseBanner: null });
+        rawModel = null;
+        controlTargets = [];
+        expandedGroupIds = undefined;
+        groupVisibleCounts = {};
+        this.setData({
+          loading: true, noSite: false, failed: false, refreshError: '', siteName: site.displayName, updatedAt: '',
+          realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+          controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+        });
       }
+      currentSiteRef = site;
       const now = new Date();
-      const [plantRead, dayStart, leaseRead] = await Promise.allSettled([
+      const [plantRead, modelRead, dayStart, leaseRead, principalRead, stateRead, commandsRead] = await Promise.allSettled([
         loadPlant(site, rereadEquipment),
+        loadSiteAssetModel(site, rereadEquipment),
         siteTodayStart(site, now),
         fetchSiteAutoControlLease(gateway, site.id),
+        principalCache && !rereadEquipment
+          ? Promise.resolve(principalCache)
+          : gateway.get<PrincipalCapabilitiesResponse>('/api/v1/principal'),
+        fetchSiteControlState(gateway, site.id),
+        fetchOpenSiteCommands(gateway, site.id, 100),
       ]);
+      if (generation !== pageGeneration) return;
       if (plantRead.status === 'rejected') {
         if (this.data.realtime !== null) {
           this.setData({ loading: false, refreshError: '上次刷新失败，当前显示稍早数据，下拉可重试' });
@@ -114,39 +314,87 @@ Page({
         this.setData({ siteName: site.displayName, loading: false, noSite: false, failed: true, refreshError: '', autoLeaseBanner: null });
         return;
       }
+
       plant = plantRead.value;
+      if (modelRead.status === 'fulfilled') rawModel = modelRead.value;
+      if (principalRead.status === 'fulfilled') principalCache = principalRead.value;
+      controlState = stateRead.status === 'fulfilled' ? stateRead.value : null;
+      openCommands = commandsRead.status === 'fulfilled' ? commandsRead.value : [];
+      leaseState = leaseRead.status === 'fulfilled' ? leaseRead.value : null;
+
+      controlTargets = rawModel !== null ? parseSiteControlTargets(rawModel, now) : [];
+      const canControl = canSubmitCommands(principalCache);
+      const showControlSegment = canControl && controlTargets.length > 0;
+      const nextSegment: Segment = this.data.segment === 'control' && !showControlSegment
+        ? 'realtime'
+        : this.data.segment;
+
       const { chart, note } = await loadChart(site, dayStart, now);
+      if (generation !== pageGeneration) return;
       const start = dayStart.status === 'fulfilled' ? dayStart.value : null;
-      const leaseState = leaseRead.status === 'fulfilled' ? leaseRead.value : null;
       const devices = presentDevices(plant, this.data.filter);
+      const controlView = showControlSegment
+        ? buildControlViewData({
+          query: this.data.controlQuery,
+          filter: this.data.controlFilter,
+          groupBy: this.data.controlGroupBy,
+          site,
+          now,
+        })
+        : null;
+
+      if (controlView && expandedGroupIds === undefined && controlView.groups.length > 0) {
+        expandedGroupIds = controlView.groups.filter((group) => group.expanded).map((group) => group.groupId);
+      }
+
+      const activeCommand = openCommands[0] ? presentCommandStatus(openCommands[0]) : null;
       this.setData({
         siteName: site.displayName,
-        // Site clock time needs the Site's midnight; without one the time is left out rather than guessed.
         updatedAt: plant.latestSampleAt !== null && start !== null ? siteClock(plant.latestSampleAt, start) : '',
+        segment: nextSegment,
         loading: false,
         noSite: false,
         failed: false,
         refreshError: '',
         realtime: presentRealtime(plant),
         devices,
-        // The 设备 tab counts what its list shows: 全部, without the gateway's modules.
         deviceCount: devices.filters[0].count,
+        showControlSegment,
+        controlTargetCount: controlTargets.length,
+        controlView,
+        ...(activePolling === null
+          ? { commandStatus: reconcileActiveCommandStatus(this.data.commandStatus, activeCommand, openCommands) }
+          : {}),
         chart,
         chartNote: note,
         autoLeaseBanner: presentAutoControlLease(leaseState, now, site.timezone),
       });
     } catch {
+      if (generation !== pageGeneration) return;
       if (this.data.realtime !== null) {
         this.setData({ loading: false, refreshError: '上次刷新失败，当前显示稍早数据，下拉可重试' });
         return;
       }
-      // The Site list itself could not be read; signed-out failures already went to the sign-in page.
       this.setData({ loading: false, failed: true, refreshError: '' });
     }
   },
 
+  refreshControlProjection() {
+    if (!currentSiteRef || !plant) return;
+    const controlView = buildControlViewData({
+      query: this.data.controlQuery,
+      filter: this.data.controlFilter,
+      groupBy: this.data.controlGroupBy,
+      site: currentSiteRef,
+      now: new Date(),
+    });
+    this.setData({ controlView });
+  },
+
   chooseSegment(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { segment: Segment }>) {
-    this.setData({ segment: event.currentTarget.dataset.segment });
+    const next = event.currentTarget.dataset.segment;
+    if (next === 'control' && !this.data.showControlSegment) return;
+    this.setData({ segment: next });
   },
 
   chooseFilter(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { filter: DeviceFilter }>) {
@@ -154,7 +402,389 @@ Page({
     this.setData({ filter, devices: plant === null ? null : presentDevices(plant, filter) });
   },
 
+  onControlSearch(event: WechatMiniprogram.Input) {
+    this.setData({ controlQuery: event.detail.value ?? '' }, () => this.refreshControlProjection());
+  },
+
+  clearControlSearch() {
+    this.setData({ controlQuery: '' }, () => this.refreshControlProjection());
+  },
+
+  chooseControlFilter(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { filter: SiteControlStatusFilter }>) {
+    this.setData({ controlFilter: event.currentTarget.dataset.filter }, () => this.refreshControlProjection());
+  },
+
+  chooseControlGroupBy(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { groupby: SiteControlGroupBy }>) {
+    expandedGroupIds = undefined;
+    groupVisibleCounts = {};
+    this.setData({ controlGroupBy: event.currentTarget.dataset.groupby }, () => this.refreshControlProjection());
+  },
+
+  toggleGroup(event: WechatMiniprogram.TouchEvent) {
+    const groupId = String(event.currentTarget.dataset.groupId ?? '');
+    if (!groupId) return;
+    const current = new Set(expandedGroupIds ?? []);
+    if (current.has(groupId)) current.delete(groupId);
+    else current.add(groupId);
+    expandedGroupIds = [...current];
+    this.refreshControlProjection();
+  },
+
+  expandMoreInGroup(event: WechatMiniprogram.TouchEvent) {
+    const groupId = String(event.currentTarget.dataset.groupId ?? '');
+    if (!groupId) return;
+    groupVisibleCounts[groupId] = (groupVisibleCounts[groupId] ?? 8) + 20;
+    this.refreshControlProjection();
+  },
+
   openDevice(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { id: string }>) {
     wx.navigateTo({ url: `/pages/device/index?id=${event.currentTarget.dataset.id}` });
+  },
+
+  tapRowAction(event: WechatMiniprogram.TouchEvent) {
+    const assetId = String(event.currentTarget.dataset.assetId ?? '');
+    const pointId = String(event.currentTarget.dataset.pointId ?? '');
+    const disabled = event.currentTarget.dataset.disabled === true || event.currentTarget.dataset.disabled === 'true';
+    const disabledReason = String(event.currentTarget.dataset.reason ?? '');
+    if (disabled) {
+      if (disabledReason) wx.showToast({ title: disabledReason, icon: 'none' });
+      return;
+    }
+    this.openActionSheet(assetId, pointId);
+  },
+
+  tapUnitAction(event: WechatMiniprogram.TouchEvent) {
+    const assetId = String(event.currentTarget.dataset.assetId ?? '');
+    const pointId = String(event.currentTarget.dataset.pointId ?? '');
+    const disabled = event.currentTarget.dataset.disabled === true || event.currentTarget.dataset.disabled === 'true';
+    const disabledReason = String(event.currentTarget.dataset.reason ?? '');
+    if (disabled) {
+      if (disabledReason) wx.showToast({ title: disabledReason, icon: 'none' });
+      return;
+    }
+    this.openActionSheet(assetId, pointId);
+  },
+
+  openActionSheet(assetId: string, pointId: string) {
+    if (!canSubmitCommands(principalCache)) return;
+    const target = controlTargets.find((item) => item.assetId === assetId);
+    const action = target?.actions.find((item) => item.pointId === pointId);
+    if (!target || !action) return;
+    const device = resolvePlantDeviceFor(target);
+    const intent = buildActionConfirmationIntent({
+      action,
+      assetName: target.assetName,
+      device,
+    });
+    latestSlideX = 0;
+    this.setData({
+      settingSheet: null,
+      modeSheetOpen: false,
+      pendingIntent: intent,
+      confirmChecked: false,
+      slideX: 0,
+      totpCode: '',
+      submitError: '',
+      showMfaHint: false,
+    }, () => this.measureSlideTrack());
+  },
+
+  measureSlideTrack() {
+    wx.createSelectorQuery().in(this).select('.slide-track').boundingClientRect((rect) => {
+      if (rect && typeof rect.width === 'number' && rect.width > 80) {
+        slideTrackMaxX = Math.max(120, Math.round(rect.width - 56));
+      }
+    }).exec();
+  },
+
+  toggleHighRiskConfirm() {
+    if (this.data.submitting) return;
+    latestSlideX = 0;
+    this.setData({ confirmChecked: !this.data.confirmChecked, slideX: 0, submitError: '' });
+  },
+
+  onSlideChange(event: WechatMiniprogram.CustomEvent<{ x: number; source: string }>) {
+    latestSlideX = Number(event.detail?.x ?? 0);
+  },
+
+  onSlideEnd() {
+    const intent = this.data.pendingIntent;
+    if (!intent || !this.data.confirmChecked || this.data.submitting) {
+      this.resetSlideThumb();
+      return;
+    }
+    const threshold = Math.max(96, Math.round(slideTrackMaxX * 0.78));
+    if (latestSlideX >= threshold) {
+      try {
+        wx.vibrateShort({ type: 'medium' });
+      } catch {
+        // Ignore haptics errors on devices or simulators without vibration support.
+      }
+      this.setData({ slideX: slideTrackMaxX });
+      void this.confirmSubmit();
+      return;
+    }
+    this.resetSlideThumb();
+  },
+
+  resetSlideThumb() {
+    const resetFrom = latestSlideX;
+    latestSlideX = 0;
+    this.setData({ slideX: resetFrom }, () => {
+      this.setData({ slideX: 0 });
+    });
+  },
+
+  onTotpInput(event: WechatMiniprogram.Input) {
+    this.setData({ totpCode: normalizeTotpCode(event.detail.value), submitError: '' });
+  },
+
+  cancelConfirmation() {
+    if (this.data.submitting) return;
+    latestSlideX = 0;
+    this.setData({
+      pendingIntent: null,
+      confirmChecked: false,
+      slideX: 0,
+      totpCode: '',
+      submitError: '',
+      showMfaHint: false,
+    });
+  },
+
+  openSettingSheet(event: WechatMiniprogram.TouchEvent) {
+    const assetId = String(event.currentTarget.dataset.assetId ?? '');
+    const pointId = String(event.currentTarget.dataset.pointId ?? '');
+    const target = controlTargets.find((item) => item.assetId === assetId);
+    const setting = target?.settings.find((item) => item.pointId === pointId);
+    if (!target || !setting) return;
+
+    const device = resolvePlantDeviceFor(target);
+    const reading = setting.feedbackSourceKey ? device.reading(setting.feedbackSourceKey) : null;
+    const currentNumeric = reading !== null && reading.numeric !== null ? reading.numeric : null;
+    const draftValue = clampAndRoundSetting(currentNumeric ?? setting.minimum, setting);
+    this.setData({
+      pendingIntent: null,
+      modeSheetOpen: false,
+      settingSheet: {
+        assetId: target.assetId,
+        assetName: target.assetName,
+        deviceName: device.name,
+        pointId: setting.pointId,
+        label: setting.label,
+        unit: setting.unit,
+        minimum: setting.minimum,
+        maximum: setting.maximum,
+        step: setting.step,
+        currentNumeric,
+        currentText: currentNumeric !== null ? `${currentNumeric}${setting.unit ? ' ' + setting.unit : ''}` : '未读到',
+        draftValue,
+        inputText: String(draftValue),
+      },
+      submitError: '',
+    });
+  },
+
+  stepSheetSetting(event: WechatMiniprogram.TouchEvent) {
+    const sheet = this.data.settingSheet;
+    if (!sheet || this.data.submitting) return;
+    const deltaSign = Number(event.currentTarget.dataset.delta ?? 0);
+    if (deltaSign !== 1 && deltaSign !== -1) return;
+    const next = clampAndRoundSetting(sheet.draftValue + deltaSign * sheet.step, sheet);
+    this.setData({
+      settingSheet: { ...sheet, draftValue: next, inputText: String(next) },
+      submitError: '',
+    });
+  },
+
+  onSheetSettingInput(event: WechatMiniprogram.Input) {
+    const sheet = this.data.settingSheet;
+    if (!sheet) return;
+    this.setData({
+      settingSheet: { ...sheet, inputText: event.detail.value ?? '' },
+      submitError: '',
+    });
+  },
+
+  submitSettingSheet() {
+    const sheet = this.data.settingSheet;
+    if (!sheet || this.data.submitting) return;
+    const parsed = Number(sheet.inputText.trim());
+    if (!sheet.inputText.trim() || !Number.isFinite(parsed) || parsed < sheet.minimum || parsed > sheet.maximum) {
+      this.setData({ submitError: `请输入 ${sheet.minimum} 至 ${sheet.maximum} 之间的数值` });
+      return;
+    }
+    const target = controlTargets.find((item) => item.assetId === sheet.assetId);
+    const setting = target?.settings.find((item) => item.pointId === sheet.pointId);
+    if (!target || !setting) return;
+    const normalized = clampAndRoundSetting(parsed, setting);
+    const intent = buildSettingConfirmationIntent({
+      setting,
+      assetName: target.assetName,
+      deviceName: sheet.deviceName,
+      currentNumeric: sheet.currentNumeric,
+      targetValue: normalized,
+    });
+    this.setData({ settingSheet: null, pendingIntent: intent, confirmChecked: true }, () => {
+      void this.confirmSubmit();
+    });
+  },
+
+  cancelSettingSheet() {
+    if (this.data.submitting) return;
+    this.setData({ settingSheet: null, submitError: '' });
+  },
+
+  openModeSheet() {
+    if (!canManageControlMode(principalCache) || controlState === null) return;
+    this.setData({
+      pendingIntent: null,
+      settingSheet: null,
+      modeSheetOpen: true,
+      modeDraft: controlState.controlMode,
+      modeReason: '',
+      modeError: '',
+    });
+  },
+
+  selectModeDraft(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { mode: SiteControlMode }>) {
+    if (this.data.modeSubmitting) return;
+    this.setData({ modeDraft: event.currentTarget.dataset.mode, modeError: '' });
+  },
+
+  onModeReasonInput(event: WechatMiniprogram.Input) {
+    this.setData({ modeReason: event.detail.value ?? '', modeError: '' });
+  },
+
+  pickReasonPreset(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { reason: string }>) {
+    if (this.data.modeSubmitting) return;
+    this.setData({ modeReason: event.currentTarget.dataset.reason, modeError: '' });
+  },
+
+  cancelModeSheet() {
+    if (this.data.modeSubmitting) return;
+    this.setData({ modeSheetOpen: false, modeError: '' });
+  },
+
+  async submitModeSwitch() {
+    if (!currentSiteRef || !controlState || this.data.modeSubmitting) return;
+    const reason = this.data.modeReason.trim();
+    if (!reason) {
+      this.setData({ modeError: '请填写切换控制方式的原因，方便交接班追溯。' });
+      return;
+    }
+    const generation = pageGeneration;
+    this.setData({ modeSubmitting: true, modeError: '' });
+    try {
+      await updateSiteControlMode(gateway, currentSiteRef.id, {
+        controlMode: this.data.modeDraft,
+        reason,
+        expectedRevision: controlState.revision,
+      });
+      if (generation !== pageGeneration) return;
+      this.setData({ modeSubmitting: false, modeSheetOpen: false, modeError: '' });
+      await this.refresh();
+    } catch (error) {
+      if (generation !== pageGeneration) return;
+      const mapped = mapCommandSubmitError(error, false);
+      this.setData({ modeSubmitting: false, modeError: mapped.message });
+      if (mapped.shouldRefreshState) {
+        await this.refresh();
+      }
+    }
+  },
+
+  dismissCommandStatus() {
+    if (this.data.commandStatus?.active) return;
+    this.setData({ commandStatus: null, pollingNote: '' });
+  },
+
+  noop() {},
+
+  async confirmSubmit() {
+    const intent = this.data.pendingIntent;
+    if (intent === null || this.data.submitting) return;
+
+    if (intent.highRisk && !this.data.confirmChecked) {
+      this.setData({ submitError: '请先勾选确认现场状态安全后再操作。' });
+      this.resetSlideThumb();
+      return;
+    }
+    const code = normalizeTotpCode(this.data.totpCode);
+    if (intent.requiresTotp && !CODE_PATTERN.test(code)) {
+      this.setData({ submitError: '请输入身份验证器里的 6 位动态口令。' });
+      return;
+    }
+
+    const generation = pageGeneration;
+    await submitMutex.run(async () => {
+      if (generation !== pageGeneration) return;
+      this.setData({ submitting: true, submitError: '', showMfaHint: false });
+      try {
+        const command = await dispatchControlCommand(gateway, intent, code || undefined);
+        if (generation !== pageGeneration) return;
+        const presented = presentCommandStatus(command);
+        latestSlideX = 0;
+        this.setData({
+          submitting: false,
+          pendingIntent: null,
+          confirmChecked: false,
+          slideX: 0,
+          totpCode: '',
+          submitError: '',
+          showMfaHint: false,
+          commandStatus: presented,
+          pollingNote: '',
+        });
+
+        stopCommandPolling();
+        if (presented.active && generation === pageGeneration && isVisible) {
+          activePolling = startCommandPolling({
+            client: gateway,
+            commandId: command.commandId,
+            onUpdate: (_latest, nextPresented) => {
+              if (generation !== pageGeneration) {
+                stopCommandPolling();
+                return;
+              }
+              this.setData({ commandStatus: nextPresented, pollingNote: '' });
+              if (!nextPresented.active) {
+                stopCommandPolling();
+                void this.refresh();
+              }
+            },
+            onTimeout: () => {
+              stopCommandPolling();
+              if (generation !== pageGeneration) return;
+              this.setData({ pollingNote: '指令已提交处理中，请稍后下拉刷新确认现场反馈。' });
+              void this.refresh();
+            },
+            onError: (message) => {
+              stopCommandPolling();
+              if (generation !== pageGeneration) return;
+              this.setData({ pollingNote: message });
+            },
+          });
+        } else {
+          void this.refresh();
+        }
+      } catch (error) {
+        if (generation !== pageGeneration) return;
+        const mapped = mapCommandSubmitError(error, CODE_PATTERN.test(code));
+        const nextIntent = mapped.kind === 'step-up' && !intent.requiresTotp
+          ? { ...intent, requiresTotp: true }
+          : intent;
+        this.resetSlideThumb();
+        this.setData({
+          submitting: false,
+          pendingIntent: nextIntent,
+          submitError: mapped.message,
+          showMfaHint: mapped.showMfaSetupHint,
+        });
+        if (mapped.shouldRefreshState) {
+          void this.refresh();
+        }
+      }
+    });
   },
 });

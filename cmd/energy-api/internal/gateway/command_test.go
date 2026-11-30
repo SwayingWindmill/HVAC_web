@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -320,6 +321,57 @@ func TestGatewayApprovalRequiresCSRFBeforeCommandRead(t *testing.T) {
 	}
 }
 
+func TestGatewayListCommandsOpenOnlyFilterAndValidation(t *testing.T) {
+	fixture := newCommandGatewayFixture(t)
+
+	// Submit one open command first, then 4 newer terminal (CANCELLED) commands behind it.
+	openID := fixture.mustSubmitLowCommand(t, "open-cmd-seed")
+	for i := 0; i < 4; i++ {
+		closedID := fixture.mustSubmitLowCommand(t, "closed-seed-"+strconv.Itoa(i))
+		cancelReq := httptest.NewRequest(http.MethodPost, publicCommandsPath+"/"+closedID+"/cancel", strings.NewReader(`{"reason":"DONE"}`))
+		fixture.authenticate(cancelReq, true)
+		cancelReq.Header.Set("Content-Type", "application/json")
+		cancelRec := httptest.NewRecorder()
+		fixture.handler.ServeHTTP(cancelRec, cancelReq)
+		if cancelRec.Code != http.StatusOK {
+			t.Fatalf("cancel closed %d: status=%d body=%s", i, cancelRec.Code, cancelRec.Body.String())
+		}
+	}
+
+	// Default list with limit=2 is truncated by newer CANCELLED commands, hiding openID.
+	allReq := httptest.NewRequest(http.MethodGet, publicCommandsPath+"?siteId="+fixture.siteID+"&limit=2", nil)
+	fixture.authenticate(allReq, false)
+	allRec := httptest.NewRecorder()
+	fixture.handler.ServeHTTP(allRec, allReq)
+	if allRec.Code != http.StatusOK {
+		t.Fatalf("list limit=2 status=%d body=%s", allRec.Code, allRec.Body.String())
+	}
+
+	// openOnly=true with limit=2 skips CANCELLED commands and returns openID without truncation.
+	openReq := httptest.NewRequest(http.MethodGet, publicCommandsPath+"?siteId="+fixture.siteID+"&limit=2&openOnly=true", nil)
+	fixture.authenticate(openReq, false)
+	openRec := httptest.NewRecorder()
+	fixture.handler.ServeHTTP(openRec, openReq)
+	if openRec.Code != http.StatusOK {
+		t.Fatalf("list openOnly=true status=%d body=%s", openRec.Code, openRec.Body.String())
+	}
+	var openPage struct {
+		Data []commandView `json:"data"`
+	}
+	if json.NewDecoder(openRec.Body).Decode(&openPage) != nil || len(openPage.Data) != 1 || openPage.Data[0].CommandID != openID {
+		t.Fatalf("unexpected openOnly response: %+v body=%s", openPage.Data, openRec.Body.String())
+	}
+
+	// Invalid openOnly query value returns 400.
+	badReq := httptest.NewRequest(http.MethodGet, publicCommandsPath+"?siteId="+fixture.siteID+"&openOnly=maybe", nil)
+	fixture.authenticate(badReq, false)
+	badRec := httptest.NewRecorder()
+	fixture.handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on invalid openOnly, got %d body=%s", badRec.Code, badRec.Body.String())
+	}
+}
+
 func TestGatewayReconcileCommandRoutesAndValidatesAuthority(t *testing.T) {
 	fixture := newCommandGatewayFixture(t)
 	cmdID := fixture.mustSubmitLowCommand(t, "reconcile-seed")
@@ -358,20 +410,30 @@ func TestGatewayReconcileCommandRoutesAndValidatesAuthority(t *testing.T) {
 	}
 }
 
-func TestGatewayHighRiskSubmitRequiresValidTOTP(t *testing.T) {
-	t.Run("missing or malformed code fails with 428 before IAM command grant", func(t *testing.T) {
-		for _, code := range []string{"", "12345", "abcdef"} {
+func TestGatewayHighRiskSubmitSkipsRoutineTOTPAndValidatesOptionalCode(t *testing.T) {
+	t.Run("routine high-risk START succeeds without verificationCode and malformed supplied code still rejects 428", func(t *testing.T) {
+		okFixture := newCommandGatewayFixture(t)
+		okFixture.setCommandPointCapability(commandmodel.CapabilityStart, "", nil)
+		okReq := httptest.NewRequest(http.MethodPost, publicCommandsPath, strings.NewReader(
+			`{"assetId":"`+okFixture.assetID+`","commandPointId":"`+okFixture.commandPointID+`","parameters":{}}`,
+		))
+		okFixture.authenticate(okReq, true)
+		okReq.Header.Set("Content-Type", "application/json")
+		okReq.Header.Set("Idempotency-Key", "routine-start-no-totp")
+		okRec := httptest.NewRecorder()
+		okFixture.handler.ServeHTTP(okRec, okReq)
+		if okRec.Code != http.StatusAccepted || okFixture.identityCalls.Load() != 0 {
+			t.Fatalf("routine START without TOTP status=%d identityCalls=%d body=%s", okRec.Code, okFixture.identityCalls.Load(), okRec.Body.String())
+		}
+
+		for _, code := range []string{"12345", "abcdef"} {
 			fixture := newCommandGatewayFixture(t)
 			fixture.setCommandPointCapability(commandmodel.CapabilityStart, "", nil)
-			body := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{}`
-			if code != "" {
-				body += `,"verificationCode":"` + code + `"`
-			}
-			body += `}`
+			body := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{},"verificationCode":"` + code + `"}`
 			req := httptest.NewRequest(http.MethodPost, publicCommandsPath, strings.NewReader(body))
 			fixture.authenticate(req, true)
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Idempotency-Key", "missing-totp-"+code)
+			req.Header.Set("Idempotency-Key", "bad-optional-totp-"+code)
 			rec := httptest.NewRecorder()
 			fixture.handler.ServeHTTP(rec, req)
 			if rec.Code != http.StatusPreconditionRequired {
@@ -387,7 +449,7 @@ func TestGatewayHighRiskSubmitRequiresValidTOTP(t *testing.T) {
 		}
 	})
 
-	t.Run("locked asset rejects 409 before 428 when code omitted", func(t *testing.T) {
+	t.Run("locked asset rejects 409 when code omitted", func(t *testing.T) {
 		fixture := newCommandGatewayFixture(t)
 		fixture.setCommandPointCapability(commandmodel.CapabilityStart, "", nil)
 		fixture.control.Twin.ControlStates[fixture.siteID] = commandservice.SiteControlStateView{
@@ -403,14 +465,14 @@ func TestGatewayHighRiskSubmitRequiresValidTOTP(t *testing.T) {
 		fixture.handler.ServeHTTP(rec, req)
 		var problem platformapi.ProblemDetails
 		if rec.Code != http.StatusConflict || json.NewDecoder(rec.Body).Decode(&problem) != nil || problem.Code != "COMMAND_CONTROL_LOCKED" {
-			t.Fatalf("expected 409 COMMAND_CONTROL_LOCKED before step-up, got %d body=%s", rec.Code, rec.Body.String())
+			t.Fatalf("expected 409 COMMAND_CONTROL_LOCKED, got %d body=%s", rec.Code, rec.Body.String())
 		}
 		if fixture.identityCalls.Load() != 0 || fixture.control.IAM.CommandAuthorizeCalls != 0 {
 			t.Fatalf("expected 0 identity/grant calls, got identity=%d grant=%d", fixture.identityCalls.Load(), fixture.control.IAM.CommandAuthorizeCalls)
 		}
 	})
 
-	t.Run("identity rejections map to 428 STEP_UP_REQUIRED without reaching command backend", func(t *testing.T) {
+	t.Run("explicit invalid TOTP code still maps identity rejections to 428 STEP_UP_REQUIRED", func(t *testing.T) {
 		cases := []struct {
 			name   string
 			status int
@@ -448,7 +510,7 @@ func TestGatewayHighRiskSubmitRequiresValidTOTP(t *testing.T) {
 		}
 	})
 
-	t.Run("valid TOTP submits high-risk discrete and large-delta setpoint commands", func(t *testing.T) {
+	t.Run("routine high-risk discrete and large-delta setpoint commands succeed without TOTP", func(t *testing.T) {
 		for _, capability := range []commandmodel.Capability{
 			commandmodel.CapabilityStart,
 			commandmodel.CapabilityStop,
@@ -457,29 +519,29 @@ func TestGatewayHighRiskSubmitRequiresValidTOTP(t *testing.T) {
 		} {
 			fixture := newCommandGatewayFixture(t)
 			fixture.setCommandPointCapability(capability, "", nil)
-			body := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{},"verificationCode":"123456"}`
+			body := `{"assetId":"` + fixture.assetID + `","commandPointId":"` + fixture.commandPointID + `","parameters":{}}`
 			req := httptest.NewRequest(http.MethodPost, publicCommandsPath, strings.NewReader(body))
 			fixture.authenticate(req, true)
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Idempotency-Key", "totp-ok-"+strings.ToLower(string(capability)))
+			req.Header.Set("Idempotency-Key", "nototp-ok-"+strings.ToLower(string(capability)))
 			rec := httptest.NewRecorder()
 			fixture.handler.ServeHTTP(rec, req)
-			if rec.Code != http.StatusAccepted {
-				t.Fatalf("%s status=%d body=%s", capability, rec.Code, rec.Body.String())
+			if rec.Code != http.StatusAccepted || fixture.identityCalls.Load() != 0 {
+				t.Fatalf("%s status=%d identity=%d body=%s", capability, rec.Code, fixture.identityCalls.Load(), rec.Body.String())
 			}
 		}
 
 		fixture := newCommandGatewayFixture(t)
-		withCodeReq := httptest.NewRequest(http.MethodPost, publicCommandsPath, strings.NewReader(
-			`{"assetId":"`+fixture.assetID+`","commandPointId":"`+fixture.commandPointID+`","parameters":{"setpointC":25.5},"verificationCode":"123456"}`,
+		noCodeReq := httptest.NewRequest(http.MethodPost, publicCommandsPath, strings.NewReader(
+			`{"assetId":"`+fixture.assetID+`","commandPointId":"`+fixture.commandPointID+`","parameters":{"setpointC":25.5}}`,
 		))
-		fixture.authenticate(withCodeReq, true)
-		withCodeReq.Header.Set("Content-Type", "application/json")
-		withCodeReq.Header.Set("Idempotency-Key", "high-delta-with-totp")
+		fixture.authenticate(noCodeReq, true)
+		noCodeReq.Header.Set("Content-Type", "application/json")
+		noCodeReq.Header.Set("Idempotency-Key", "high-delta-without-totp")
 		rec := httptest.NewRecorder()
-		fixture.handler.ServeHTTP(rec, withCodeReq)
-		if rec.Code != http.StatusAccepted || fixture.identityCalls.Load() != 1 || fixture.commandCalls.Load() != 1 {
-			t.Fatalf("high delta with totp status=%d identity=%d command=%d body=%s", rec.Code, fixture.identityCalls.Load(), fixture.commandCalls.Load(), rec.Body.String())
+		fixture.handler.ServeHTTP(rec, noCodeReq)
+		if rec.Code != http.StatusAccepted || fixture.identityCalls.Load() != 0 || fixture.commandCalls.Load() != 1 {
+			t.Fatalf("high delta without totp status=%d identity=%d command=%d body=%s", rec.Code, fixture.identityCalls.Load(), fixture.commandCalls.Load(), rec.Body.String())
 		}
 	})
 }

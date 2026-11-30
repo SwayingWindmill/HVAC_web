@@ -138,7 +138,7 @@ export function buildActionConfirmation(
       { label: '现在', value: currentReading?.state === 'PRESENT' ? `${statusLabel}（${currentReading.display}${currentReading.unit ? ` ${currentReading.unit}` : ''}）` : statusLabel },
       ...(risky ? [{ label: '风险', value: '高风险，按审批规则批准后下发' }] : []),
     ],
-    requiresCode: risky,
+    requiresCode: false,
     acknowledgement: risky ? (stopping ? '我已和现场确认可以停' : '我已和现场确认可以开') : undefined,
     submitLabel: `提交${ACTION_VERB[action.capability]}`,
   };

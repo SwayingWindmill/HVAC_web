@@ -4,12 +4,14 @@ import type { RawSiteAssetModel } from '../miniprogram/lib/asset-model-cache.ts'
 import {
   buildActionConfirmationIntent,
   buildSettingConfirmationIntent,
+  canManageControlMode,
   canSubmitCommands,
   canSubmitHighRiskCommands,
   clampAndRoundSetting,
   createCommandSubmitMutex,
   dispatchControlCommand,
   evaluateControlGuards,
+  fetchOpenSiteCommands,
   fetchSiteAutoControlLease,
   mapCommandSubmitError,
   normalizeTotpCode,
@@ -18,6 +20,7 @@ import {
   presentCommandStatus,
   reconcileActiveCommandStatus,
   startCommandPolling,
+  updateSiteControlMode,
   type AutoControlLeaseState,
   type CommandRecord,
   type SiteControlState,
@@ -344,7 +347,7 @@ test('mistouch-proof confirmation intents format before/after values cleanly and
   assert.equal(startIntent.beforeValue, '已停止');
   assert.equal(startIntent.afterValue, '启动运行');
   assert.equal(startIntent.highRisk, true);
-  assert.equal(startIntent.requiresTotp, true);
+  assert.equal(startIntent.requiresTotp, false);
   assert.equal(normalizeTotpCode(' 12a34b567 '), '123456');
 });
 
@@ -781,4 +784,38 @@ test('evaluateControlGuards handles high-risk rights, SLEEPING/UNKNOWN connectio
     nowMs,
   });
   assert.equal(expiredSafety.guard.blocked, false);
+});
+
+test('canManageControlMode, fetchOpenSiteCommands, and updateSiteControlMode wire control mode switching cleanly', async () => {
+  assert.equal(canManageControlMode(null), false);
+  assert.equal(canManageControlMode({ authorization: { capabilities: ['command.submit.high'] } }), false);
+  assert.equal(canManageControlMode({ authorization: { capabilities: ['schedule.manage'] } }), true);
+
+  const requests: TransportRequest[] = [];
+  const gateway = createGateway({
+    origin: 'https://hvac.example.test',
+    chunked: noStreams,
+    session: memorySession('mini-bearer-1'),
+    onSignedOut: () => {},
+    transport: async (request) => {
+      requests.push(request);
+      if (request.method === 'GET') {
+        return { statusCode: 200, data: { data: [] } };
+      }
+      return { statusCode: 200, data: remoteAutoState({ controlMode: 'MANUAL_OVERRIDE', reason: '现场巡检', revision: 2 }) };
+    },
+  });
+
+  await fetchOpenSiteCommands(gateway, 'site-1', 100);
+  const updated = await updateSiteControlMode(gateway, 'site-1', {
+    controlMode: 'MANUAL_OVERRIDE',
+    reason: '现场巡检',
+    expectedRevision: 1,
+    idempotencyKey: 'mode-test-key-1',
+  });
+  assert.equal(updated.controlMode, 'MANUAL_OVERRIDE');
+  assert.equal(requests[0].url, 'https://hvac.example.test/api/v1/commands?siteId=site-1&limit=100&openOnly=true');
+  assert.equal(requests[1].method, 'PUT');
+  assert.equal(requests[1].url, 'https://hvac.example.test/api/v1/sites/site-1/control-mode');
+  assert.equal(requests[1].header['Idempotency-Key'], 'mode-test-key-1');
 });

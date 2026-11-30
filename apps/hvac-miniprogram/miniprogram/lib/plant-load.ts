@@ -22,6 +22,8 @@ import type { Site } from './site';
 
 export type { RawAssetRelationshipRecord, RawSiteAssetModel, RawTelemetryPointRecord } from './asset-model-cache';
 
+const MAX_STORAGE_ENTRY_CHARS = 850_000;
+
 const wxAssetModelStorage: AssetModelStorage = {
   get: (key) => {
     try {
@@ -32,6 +34,11 @@ const wxAssetModelStorage: AssetModelStorage = {
   },
   set: (key, value) => {
     try {
+      const encodedSize = JSON.stringify(value)?.length ?? 0;
+      if (encodedSize > MAX_STORAGE_ENTRY_CHARS) {
+        wx.removeStorageSync(key);
+        return;
+      }
       wx.setStorageSync(key, value);
     } catch {
       // Ignore storage quota errors; in-memory cache holds the model for this session.

@@ -367,22 +367,23 @@ export interface RunStatePointCandidate {
   readonly status?: string;
 }
 
-const EQUIPMENT_RUN_STATE_KEYS: ReadonlySet<string> = new Set(
-  Object.values(RUN_STATE_NAMESPACE_BY_CATEGORY).map((namespace) => `${namespace}.run_state`),
-);
-
 export function findRunStatePoint<TPoint extends RunStatePointCandidate>(
   points: readonly TPoint[],
   category: PlantCategory,
+  options?: { readonly allowBareRunState?: boolean },
 ): TPoint | undefined {
   const active = points.filter(
     (point) => point.status !== 'INACTIVE' && point.status !== 'RETIRED' && point.pointType !== 'COMMAND',
   );
   const namespace = RUN_STATE_NAMESPACE_BY_CATEGORY[category];
   if (!namespace) {
-    // Non-equipment carriers (such as PROVISIONAL_READINGS chwp-main for interlocks) only match
-    // explicit equipment-namespaced run_state keys, never bare run_state (such as ET1010 DO state).
-    return active.find((point) => EQUIPMENT_RUN_STATE_KEYS.has(point.sourceKey));
+    // Explicit equipment-namespaced run_state keys (e.g. ahu.run_state, vrf.run_state, valve.run_state)
+    // resolve for any asset/unit; bare run_state stays opt-in for controllable non-module assets so
+    // PROVISIONAL_READINGS / ET1010 DO carriers never leak synthetic run states.
+    return active.find((point) => point.sourceKey.endsWith('.run_state'))
+      ?? (options?.allowBareRunState
+        ? active.find((point) => point.sourceKey === 'run_state' || point.pointCode === 'run_state')
+        : undefined);
   }
   const namespaced = `${namespace}.run_state`;
   return active.find((point) => point.sourceKey === namespaced)

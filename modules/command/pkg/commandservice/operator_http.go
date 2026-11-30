@@ -323,7 +323,22 @@ func (h *OperatorHTTPHandler) handleListCommands(writer http.ResponseWriter, req
 		}
 		limit = parsed
 	}
-	views, err := h.config.Authority.ListOperatorCommands(request.Context(), operator, siteID, limit)
+	openOnly := false
+	if rawOpen := strings.TrimSpace(query.Get("openOnly")); rawOpen != "" {
+		switch rawOpen {
+		case "true":
+			openOnly = true
+		case "false":
+			openOnly = false
+		default:
+			writeControlProblem(writer, request, &ControlError{
+				HTTPStatus: http.StatusBadRequest, Code: "COMMAND_LIST_REQUEST_INVALID",
+				Title: "Command list request invalid", Detail: "openOnly must be true or false.",
+			})
+			return
+		}
+	}
+	views, err := h.config.Authority.ListOperatorCommandsFiltered(request.Context(), operator, siteID, limit, openOnly)
 	if err != nil {
 		writeControlError(writer, request, err)
 		return

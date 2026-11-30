@@ -92,7 +92,10 @@ test('a change can carry its own headers, such as an idempotency key', async () 
   const transport: Transport = async (request) => { seen.push(request); return { statusCode: 200, data: { data: {} } }; };
   const gateway = createGateway({ origin: 'https://hvac.example.test', transport, chunked: noStreams, session: memorySession('session-1'), onSignedOut: () => {} });
   await gateway.post('/api/v1/alarms/alarm-1/ack', { comment: '已通知厂家' }, { 'Idempotency-Key': 'alarm-ack-0001' });
+  await gateway.put('/api/v1/sites/site-1/control-mode', { controlMode: 'MANUAL_OVERRIDE', reason: '调试' }, { 'Idempotency-Key': 'mode-switch-0001' });
   assert.deepEqual([seen[0].header['Idempotency-Key'], seen[0].header['Content-Type'], seen[0].header.Authorization], ['alarm-ack-0001', 'application/json', 'Bearer session-1']);
+  assert.equal(seen[1].method, 'PUT');
+  assert.deepEqual([seen[1].header['Idempotency-Key'], seen[1].header.Authorization], ['mode-switch-0001', 'Bearer session-1']);
 });
 
 test('WeChat one-tap sign-in sends the code from wx.login and explains in plain words why not', async () => {
