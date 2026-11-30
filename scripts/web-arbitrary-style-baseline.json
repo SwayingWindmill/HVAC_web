@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 413,
+  "maxTotal": 410,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 4,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -33,7 +33,7 @@
     "apps/hvac-web/src/features/control/components/ControlBoundary.tsx": 2,
     "apps/hvac-web/src/features/control/components/ControlCockpitStrip.tsx": 7,
     "apps/hvac-web/src/features/control/components/ControlModeChip.tsx": 1,
-    "apps/hvac-web/src/features/control/components/ControlWorkspace.tsx": 12,
+    "apps/hvac-web/src/features/control/components/ControlWorkspace.tsx": 9,
     "apps/hvac-web/src/features/control/components/DeviceFaceplate.tsx": 8,
     "apps/hvac-web/src/features/control/components/PlantSwissTable.tsx": 3,
     "apps/hvac-web/src/features/control/components/PlantTopologyCanvas.tsx": 6,

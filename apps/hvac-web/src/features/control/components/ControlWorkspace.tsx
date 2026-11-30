@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { PageHeader } from '@/blocks/page-header';
 import { DataFreshness } from '@/components/hvac/data-freshness';
+import { EquipmentStateLegend } from '@/components/hvac/equipment-symbol';
 import { PanelLink } from '@/blocks/panel';
 import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
@@ -394,12 +395,7 @@ export function ControlWorkspace() {
                 <ToggleGroupItem value="all" className={SEGMENT_ITEM}>全部 {groupCount}</ToggleGroupItem>
                 <ToggleGroupItem value="abnormal" className={SEGMENT_ITEM}>异常与锁定 {abnormalUnitCount}</ToggleGroupItem>
               </ToggleGroup>
-              <div aria-hidden="true" className="ml-auto hidden items-center gap-3 text-[11px] font-medium text-subtle-foreground @2xl/canvas:flex">
-                <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-[3px] bg-secondary-foreground" />运行</span>
-                <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-[3px] border border-dashed border-input-hover" />停止</span>
-                <span className="text-destructive-text">◆ 故障</span>
-                <span>▨ 锁定</span>
-              </div>
+              <div className="ml-auto hidden @2xl/canvas:block"><EquipmentStateLegend /></div>
             </div>
 
             {viewMode === 'pid' ? (
