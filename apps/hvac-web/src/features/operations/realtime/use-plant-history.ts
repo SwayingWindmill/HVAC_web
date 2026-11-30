@@ -1,4 +1,5 @@
-import { keepPreviousData, useQueries } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { keepPreviousData, useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { deviceRecentHistoryQuery, recentHistoryWindow, type HourlyPoint } from '../systems-devices/device-history';
 import type { PlantView } from './plant-model';
@@ -16,16 +17,14 @@ export interface PlantHistory {
   readonly refetch: () => void;
 }
 
-/**
- * The last `hours` of the plant readings named by source key, read from Device History one
- * device at a time (each reading belongs to the one device whose point carries that key).
- */
-export function usePlantHistory(plant: PlantView, sourceKeys: readonly string[], hours: number): PlantHistory {
-  const { site, principal } = siteRoute.useRouteContext();
-  const allowed = principal.authorization.capabilities.includes('telemetry.history.read');
-  const window = recentHistoryWindow(hours);
+interface HistoryDevice {
+  readonly deviceId: string;
+  /** Point code → the source key the caller asked for. */
+  readonly points: ReadonlyMap<string, string>;
+}
 
-  // Which device reports each key, and the point code its history is stored under.
+/** Which device reports each key, and the point code its history is stored under. */
+function historyDevices(plant: PlantView, sourceKeys: readonly string[]): HistoryDevice[] {
   const byDevice = new Map<string, { readonly deviceId: string; readonly points: Map<string, string> }>();
   for (const sourceKey of sourceKeys) {
     for (const device of plant.devices) {
@@ -37,9 +36,49 @@ export function usePlantHistory(plant: PlantView, sourceKeys: readonly string[],
       break;
     }
   }
-  const devices = [...byDevice.values()];
+  return [...byDevice.values()];
+}
 
-  const results = useQueries({
+/**
+ * The last `hours` of the plant readings named by source key, read from Device History one
+ * device at a time (each reading belongs to the one device whose point carries that key).
+ *
+ * The result keeps its identity while the history queries are unchanged, so a live reading
+ * that rebuilds the plant does not redraw the charts drawn from it.
+ */
+export function usePlantHistory(plant: PlantView, sourceKeys: readonly string[], hours: number): PlantHistory {
+  const { site, principal } = siteRoute.useRouteContext();
+  const allowed = principal.authorization.capabilities.includes('telemetry.history.read');
+  const { fromMs, toMs } = recentHistoryWindow(hours);
+
+  // Live readings rebuild the plant on every push; the devices and points behind the history do
+  // not change with them, so the device list is held by what it names.
+  const found = historyDevices(plant, sourceKeys);
+  const signature = found.map((entry) => `${entry.deviceId}:${[...entry.points.keys()].join(',')}`).join('|');
+  const devices = useMemo(() => found, [signature]); // `signature` names everything `found` holds.
+
+  const combine = useCallback(
+    (results: UseQueryResult<ReadonlyMap<string, readonly HourlyPoint[]>>[]) => {
+      const series = new Map<string, readonly HourlyPoint[]>();
+      results.forEach((result, index) => {
+        for (const [pointCode, sourceKey] of devices[index].points) {
+          const points = result.data?.get(pointCode);
+          if (points) series.set(sourceKey, points);
+        }
+      });
+      return {
+        series,
+        isPending: allowed && results.some((result) => result.isPending),
+        isError: results.some((result) => result.isError),
+        refetch: () => {
+          for (const result of results) void result.refetch();
+        },
+      };
+    },
+    [allowed, devices],
+  );
+
+  const combined = useQueries({
     queries: devices.map((entry) => ({
       ...deviceRecentHistoryQuery({
         siteId: site.id,
@@ -48,29 +87,16 @@ export function usePlantHistory(plant: PlantView, sourceKeys: readonly string[],
         hours,
         timezone: site.timezone,
         csrfToken: principal.session.csrfToken,
-        window,
+        window: { fromMs, toMs },
       }),
       enabled: allowed,
       placeholderData: keepPreviousData,
     })),
+    combine,
   });
 
-  const series = new Map<string, readonly HourlyPoint[]>();
-  results.forEach((result, index) => {
-    for (const [pointCode, sourceKey] of devices[index].points) {
-      const points = result.data?.get(pointCode);
-      if (points) series.set(sourceKey, points);
-    }
-  });
-  return {
-    fromMs: window.fromMs,
-    toMs: window.toMs,
-    series,
-    allowed,
-    isPending: allowed && results.some((result) => result.isPending),
-    isError: results.some((result) => result.isError),
-    refetch: () => {
-      for (const result of results) void result.refetch();
-    },
-  };
+  return useMemo(
+    () => ({ fromMs, toMs, allowed, ...combined }),
+    [allowed, combined, fromMs, toMs],
+  );
 }

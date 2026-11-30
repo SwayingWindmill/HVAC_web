@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, XAxis, YAxis } from 'recharts';
 import { InfoTip } from '@/components/info-tip';
 import { Badge } from '@/components/ui/badge';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { DeltaBadge } from '@/components/ui/delta-badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SEVERITY_LABELS, SEVERITY_ORDER } from '@/features/alarms/alarm-presentation';
@@ -127,7 +127,7 @@ export function EnergyTrend({ rows, unitLabel = '空调用电 · kWh' }: {
       <span className="text-xs text-muted-foreground">{unitLabel}</span>
       <ChartContainer config={electricityConfig} className="aspect-auto h-[200px] w-full">
         <ComposedChart data={[...rows]} margin={{ left: 4, right: 4, top: 8 }}>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
           <YAxis tickLine={false} axisLine={false} width={48} />
           <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
@@ -140,7 +140,7 @@ export function EnergyTrend({ rows, unitLabel = '空调用电 · kWh' }: {
       {hasCop ? (
         <ChartContainer config={copConfig} className="aspect-auto h-[120px] w-full">
           <ComposedChart data={[...rows]} margin={{ left: 4, right: 4, top: 8 }}>
-            <CartesianGrid vertical={false} />
+            <CartesianGrid {...HORIZONTAL_GRID} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
             <YAxis tickLine={false} axisLine={false} width={48} domain={['auto', 'auto']} />
             <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />

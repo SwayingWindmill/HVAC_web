@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, XAxis, YAxis } from 'recharts';
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { PERIOD_COLOR } from '@/features/tariff/period-presentation';
 import type { PeriodCode } from '@/features/tariff/tariff-model';
 import { formatDecimal, formatTime } from '@/lib/operator-format';
@@ -56,13 +56,15 @@ export function LoadCurve({ rows, days, now, monthPeakKW, spans, timeZone, forec
       </div>
       <ChartContainer config={config} className="aspect-auto h-[320px] w-full">
         <ComposedChart data={[...rows]} margin={{ left: 4, right: 12, top: 18 }}>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis
             dataKey="at"
             type="number"
             scale="time"
             domain={[days.today, days.end]}
             ticks={ticks}
+            // The ticks are fixed four hours apart; showing all of them skips measuring each label.
+            interval={0}
             tickFormatter={(at: number) => (at === days.tomorrow ? '明天' : clock(at))}
             tickLine={false}
             axisLine={false}

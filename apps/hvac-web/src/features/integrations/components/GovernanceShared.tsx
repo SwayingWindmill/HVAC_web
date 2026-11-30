@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { Badge } from '@/components/ui/badge';
 import {
+  HORIZONTAL_GRID,
   ChartContainer,
   ChartEmptySlotTooltip,
   ChartTooltip,
@@ -178,7 +179,7 @@ export function DrawerHourlyHistorySection({
                 <rect width={1.5} height={6} fill="var(--muted-foreground)" fillOpacity={0.35} />
               </pattern>
             </defs>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid {...HORIZONTAL_GRID} strokeDasharray="3 3" />
             <XAxis
               dataKey="axisLabel"
               tickLine={false}

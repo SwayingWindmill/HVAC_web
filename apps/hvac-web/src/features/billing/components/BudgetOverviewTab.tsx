@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  HORIZONTAL_GRID,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
@@ -328,7 +329,7 @@ export function BudgetOverviewTab({
                   data={[...summary.dailySeries]}
                   margin={{ left: 8, right: 12, top: 12, bottom: 4 }}
                 >
-                  <CartesianGrid vertical={false} />
+                  <CartesianGrid {...HORIZONTAL_GRID} />
                   <XAxis
                     dataKey="dayLabel"
                     tickLine={false}
