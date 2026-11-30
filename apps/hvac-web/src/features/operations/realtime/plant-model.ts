@@ -1,4 +1,5 @@
 import type { SiteAssetModel } from '@/api/generated/platformGateway.gen';
+import type { RangeLimits } from '@/components/hvac/range-bar-model';
 import type { AssetsDeviceRow, AssetsPointView } from '@/features/assets/model';
 import {
   aggregatePlantUnits,
@@ -62,6 +63,8 @@ export interface PlantReading {
   readonly lowConfidence: boolean;
   readonly measurement: AssetsPointView['measurement'];
   readonly probeOffsets: AssetsPointView['probeOffsets'];
+  /** The point's registered normal range, or null when none is set: nothing is drawn without one. */
+  readonly normal: RangeLimits | null;
   readonly state: AssetsPointView['state'];
   readonly freshness: AssetsPointView['freshness'];
   readonly sampledAt: string | null;
@@ -172,6 +175,7 @@ function readingFor(row: AssetsDeviceRow, sourceKey: string): PlantReading | nul
     lowConfidence: isLowConfidenceOnly(view),
     measurement: view.measurement,
     probeOffsets: view.probeOffsets,
+    normal: point.normalMin == null && point.normalMax == null ? null : { min: point.normalMin ?? null, max: point.normalMax ?? null },
     state: view.state,
     freshness: view.freshness,
     sampledAt: view.sampledAt,

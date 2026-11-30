@@ -14,6 +14,7 @@ function reading(label: string, numeric: number, unit: string | null, current = 
     lowConfidence: false,
     measurement: undefined,
     probeOffsets: undefined,
+    normal: null,
     state: 'PRESENT',
     freshness: current ? 'FRESH' : 'STALE',
     sampledAt: '2026-11-30T06:00:00.000Z',
