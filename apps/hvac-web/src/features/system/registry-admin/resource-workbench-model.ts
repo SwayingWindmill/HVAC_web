@@ -10,6 +10,7 @@ import type {
 import { formatTelemetryUnit } from '@/domain/centralPlantTelemetry';
 import type { ClimateZone } from '@/lib/climate-zone';
 import type { RegistryAdminResourceType } from './model';
+import { normalRangeDraftError } from './normal-range-model';
 import { tagMapToEntries, type TagEntryDraft } from './tags-model';
 
 export type ResourceRowBase = {
@@ -76,6 +77,9 @@ export type EditDraft = {
   staleAfterMs: number;
   counterDecreaseMode: NonNullable<TelemetryPoint['counterDecreaseMode']> | '';
   counterRolloverModulus: number | null;
+  /** Normal range limits as typed; '' leaves that side open. NUMBER points only. */
+  normalMin: string;
+  normalMax: string;
   tagEntries: TagEntryDraft[];
   reason: string;
 };
@@ -324,7 +328,7 @@ export function defaultEditDraft(target: EditTarget): EditDraft {
     code: '', displayName: '', timezone: 'Asia/Shanghai', floorAreaM2: '', climateZone: '', status: 'ACTIVE', parentSpaceId: '', spaceType: 'OTHER',
     assetType: '', deviceType: '', reportingDeviceId: '', sensorId: '', pointCode: '', sourceKey: '', pointType: 'TELEMETRY',
     valueType: 'NUMBER', unit: '', writable: false, sampleIntervalMs: 1000, publishIntervalMs: 5000, staleAfterMs: 15000,
-    counterDecreaseMode: 'RESET_TO_ZERO', counterRolloverModulus: null, tagEntries: [], reason: target.entity ? copy.updateReason : copy.createReason,
+    counterDecreaseMode: 'RESET_TO_ZERO', counterRolloverModulus: null, normalMin: '', normalMax: '', tagEntries: [], reason: target.entity ? copy.updateReason : copy.createReason,
   };
   if (!target.entity) return base;
   switch (target.type) {
@@ -365,6 +369,8 @@ export function defaultEditDraft(target: EditTarget): EditDraft {
         staleAfterMs: value.staleAfterMs,
         counterDecreaseMode: value.counterDecreaseMode ?? 'RESET_TO_ZERO',
         counterRolloverModulus: value.counterRolloverModulus ?? null,
+        normalMin: value.normalMin == null ? '' : String(value.normalMin),
+        normalMax: value.normalMax == null ? '' : String(value.normalMax),
         status: value.status,
       };
     }
@@ -385,7 +391,8 @@ export function isEditDraftValid(editTarget: EditTarget | null, editDraft: EditD
     && editDraft.pointType && editDraft.valueType && editDraft.sampleIntervalMs >= 100
     && editDraft.publishIntervalMs >= editDraft.sampleIntervalMs && editDraft.staleAfterMs >= editDraft.publishIntervalMs
     && (editDraft.pointType !== 'COUNTER' || editDraft.counterDecreaseMode)
-    && (editDraft.counterDecreaseMode !== 'ROLLOVER' || (editDraft.counterRolloverModulus ?? 0) > 0),
+    && (editDraft.counterDecreaseMode !== 'ROLLOVER' || (editDraft.counterRolloverModulus ?? 0) > 0)
+    && normalRangeDraftError(editDraft) === null,
   );
 }
 

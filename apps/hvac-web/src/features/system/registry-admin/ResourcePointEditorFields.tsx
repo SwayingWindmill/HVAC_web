@@ -17,6 +17,7 @@ import {
   valueTypeLabel,
   type EditDraft,
 } from './resource-workbench-model';
+import { normalRangeDraftError } from './normal-range-model';
 
 export interface ResourcePointEditorFieldsProps {
   readonly model: SiteAssetModel;
@@ -29,6 +30,7 @@ export function ResourcePointEditorFields({
   editDraft,
   onUpdateEdit,
 }: ResourcePointEditorFieldsProps) {
+  const rangeError = normalRangeDraftError(editDraft);
   return (
     <>
       <label className="grid gap-1.5 text-sm">
@@ -171,6 +173,39 @@ export function ResourcePointEditorFields({
           onChange={(event) => onUpdateEdit('unit', event.target.value)}
         />
       </label>
+
+      {editDraft.valueType === 'NUMBER' ? (
+        <fieldset className="grid gap-1.5">
+          <legend className="text-sm">正常范围（可选）</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-xs text-muted-foreground">下限</span>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                value={editDraft.normalMin}
+                aria-invalid={rangeError !== null}
+                onChange={(event) => onUpdateEdit('normalMin', event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-xs text-muted-foreground">上限</span>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                value={editDraft.normalMax}
+                aria-invalid={rangeError !== null}
+                onChange={(event) => onUpdateEdit('normalMax', event.target.value)}
+              />
+            </label>
+          </div>
+          <p className={rangeError ? 'text-xs text-destructive-text' : 'text-xs text-muted-foreground'}>
+            {rangeError ?? '单位与上面相同。填了以后，实时运行页会在读数旁画正常范围条；不填就不画。可以只填一边。'}
+          </p>
+        </fieldset>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="grid gap-1.5 text-sm">

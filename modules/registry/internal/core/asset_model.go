@@ -112,6 +112,8 @@ type TelemetryPoint struct {
 	StaleAfterMS           int            `json:"staleAfterMs"`
 	CounterDecreaseMode    *string        `json:"counterDecreaseMode"`
 	CounterRolloverModulus *float64       `json:"counterRolloverModulus"`
+	NormalMin              *float64       `json:"normalMin"`
+	NormalMax              *float64       `json:"normalMax"`
 	SourceMetadata         map[string]any `json:"sourceMetadata"`
 	Status                 string         `json:"status"`
 	Revision               int64          `json:"revision"`

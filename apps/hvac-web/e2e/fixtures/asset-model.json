@@ -2075,6 +2075,8 @@
       "staleAfterMs": 60000,
       "counterDecreaseMode": null,
       "counterRolloverModulus": null,
+      "normalMin": 6,
+      "normalMax": 9,
       "sourceMetadata": {
         "address": "BTU-METER-01:supplyWaterTemperatureC",
         "protocol": "SIMULATED"

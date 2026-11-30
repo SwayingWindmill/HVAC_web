@@ -39,6 +39,14 @@ test('the plant view shows current plant figures from the Snapshot', async ({ pa
   await expect(status).toHaveText('未订阅');
 });
 
+test('only readings with a registered normal range draw a range bar', async ({ page }) => {
+  await page.goto(`/operations/realtime?site=${SITE_ID}`);
+  const bars = page.getByRole('region', { name: '冷站流程' }).locator('[data-slot="range-bar"]');
+  // The fixture registers 6–9 °C on the chilled supply temperature only; no other reading invents a range.
+  await expect(bars).toHaveCount(1);
+  await expect(bars).toHaveAttribute('aria-label', /6.*9/);
+});
+
 test('choosing a trend window keeps it in the URL', async ({ page }) => {
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await page.getByRole('radio', { name: '24 小时' }).click();
