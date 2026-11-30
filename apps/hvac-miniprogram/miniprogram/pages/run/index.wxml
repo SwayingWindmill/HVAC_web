@@ -1,7 +1,8 @@
 <import src="../../templates/hour-chart.wxml" />
 <view class="screen with-tab-bar">
   <view class="segments" aria-role="tablist" aria-label="运行">
-    <view class="segment {{segment === 'realtime' ? 'segment-on' : ''}}" data-segment="realtime" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'realtime'}}">实时运行</view>
+    <view class="segment {{segment === 'realtime' ? 'segment-on' : ''}}" data-segment="realtime" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'realtime'}}">{{showControlSegment ? '实时' : '实时运行'}}</view>
+    <view wx:if="{{showControlSegment}}" class="segment {{segment === 'control' ? 'segment-on' : ''}}" data-segment="control" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'control'}}">控制<text wx:if="{{controlTargetCount}}" class="segment-count">{{controlTargetCount}}</text></view>
     <view class="segment {{segment === 'devices' ? 'segment-on' : ''}}" data-segment="devices" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'devices'}}">设备<text wx:if="{{deviceCount}}" class="segment-count">{{deviceCount}}</text></view>
   </view>
 
@@ -12,125 +13,454 @@
 
   <block wx:else>
     <view wx:if="{{refreshError}}" class="stale-banner" role="status">{{refreshError}}</view>
+
     <block wx:if="{{segment === 'realtime'}}">
-    <view class="meta">
-      <text class="caption">{{siteName}}</text>
-      <text wx:if="{{updatedAt}}" class="caption">数据 <text class="mono">{{updatedAt}}</text></text>
-    </view>
-
-    <view wx:if="{{autoLeaseBanner}}" class="card card-pad lease-banner lease-banner-{{autoLeaseBanner.tone}}" aria-label="自动控制租约状态">
-      <view class="lease-banner-head">
-        <text class="badge badge-{{autoLeaseBanner.tone}}">{{autoLeaseBanner.badge}}</text>
-        <text class="lease-banner-title">{{autoLeaseBanner.headline}}</text>
+      <view class="meta">
+        <text class="caption">{{siteName}}</text>
+        <text wx:if="{{updatedAt}}" class="caption">数据 <text class="mono">{{updatedAt}}</text></text>
       </view>
-      <text class="caption">{{autoLeaseBanner.detail}}</text>
-    </view>
 
-    <view class="card card-pad plant" aria-label="冷站现在">
-      <view wx:if="{{realtime.status}}" class="plant-status">
-        <view class="dot dot-{{realtime.status.tone}}" aria-hidden="true" />
-        <text class="plant-label">{{realtime.status.label}}</text>
-        <text class="caption">{{realtime.status.detail}}</text>
+      <view wx:if="{{autoLeaseBanner}}" class="card card-pad lease-banner lease-banner-{{autoLeaseBanner.tone}}" aria-label="自动控制租约状态">
+        <view class="lease-banner-head">
+          <text class="badge badge-{{autoLeaseBanner.tone}}">{{autoLeaseBanner.badge}}</text>
+          <text class="lease-banner-title">{{autoLeaseBanner.headline}}</text>
+        </view>
+        <text class="caption">{{autoLeaseBanner.detail}}</text>
       </view>
-      <view class="plant-metrics">
-        <view wx:for="{{realtime.metrics}}" wx:key="label" class="plant-metric">
-          <view class="caption titled"><image wx:if="{{item.icon}}" class="caption-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
-          <view class="plant-value {{item.value === '—' || item.late ? 'plant-value-dim' : ''}}">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text><text wx:if="{{item.lowConfidence}}" class="badge badge-warning low-confidence">低可信</text></view>
-          <text wx:if="{{item.note}}" class="caption">{{item.note}}</text>
+
+      <view class="card card-pad plant" aria-label="冷站现在">
+        <view wx:if="{{realtime.status}}" class="plant-status">
+          <view class="dot dot-{{realtime.status.tone}}" aria-hidden="true" />
+          <text class="plant-label">{{realtime.status.label}}</text>
+          <text class="caption">{{realtime.status.detail}}</text>
+        </view>
+        <view class="plant-metrics">
+          <view wx:for="{{realtime.metrics}}" wx:key="label" class="plant-metric">
+            <view class="caption titled"><image wx:if="{{item.icon}}" class="caption-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
+            <view class="plant-value {{item.value === '—' || item.late ? 'plant-value-dim' : ''}}">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text><text wx:if="{{item.lowConfidence}}" class="badge badge-warning low-confidence">低可信</text></view>
+            <text wx:if="{{item.note}}" class="caption">{{item.note}}</text>
+          </view>
+        </view>
+        <text wx:if="{{realtime.copNote || chart.peak}}" class="caption">{{realtime.copNote}}{{chart.peak}}</text>
+      </view>
+
+      <view class="card card-pad chart" aria-label="今天每小时能效">
+        <view class="chart-head">
+          <view class="card-title titled"><image class="title-icon" src="/assets/icon/chart-column.svg" aria-hidden="true" /><text>今天每小时能效</text></view>
+          <text class="caption">越高越省电</text>
+        </view>
+        <text wx:if="{{!chart}}" class="caption">{{chartNote}}</text>
+        <block wx:else>
+          <template is="hour-chart" data="{{...chart}}" />
+          <view class="legend">
+            <view class="legend-item"><view class="swatch swatch-value" />有能效</view>
+            <view class="legend-item"><view class="swatch swatch-idle" />不制冷</view>
+            <view wx:if="{{chart.gaps}}" class="legend-item"><view class="swatch swatch-missing" />{{chart.gaps}}</view>
+          </view>
+        </block>
+      </view>
+
+      <view wx:if="{{realtime.loops.length}}" class="card" aria-label="水系统和环境">
+        <view class="card-pad card-title titled loops-title"><image class="title-icon" src="/assets/icon/droplets.svg" aria-hidden="true" /><text>水系统和环境</text></view>
+        <view wx:for="{{realtime.loops}}" wx:key="name" class="loop">
+          <view class="loop-name titled"><image class="title-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.name}}</text></view>
+          <view class="loop-values">
+            <text class="loop-headline {{item.late ? 'muted' : ''}}">{{item.headline}}</text>
+            <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
+            <text wx:if="{{item.late}}" class="badge badge-warning">读数不是最新的</text>
+          </view>
         </view>
       </view>
-      <text wx:if="{{realtime.copNote || chart.peak}}" class="caption">{{realtime.copNote}}{{chart.peak}}</text>
-    </view>
 
-    <view class="card card-pad chart" aria-label="今天每小时能效">
-      <view class="chart-head">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/chart-column.svg" aria-hidden="true" /><text>今天每小时能效</text></view>
-        <text class="caption">越高越省电</text>
+      <view wx:if="{{realtime.branches.length}}" class="card" aria-label="水力并联支路">
+        <view class="card-pad card-title titled loops-title"><image class="title-icon" src="/assets/icon/repeat.svg" aria-hidden="true" /><text>水力并联支路</text></view>
+        <view wx:for="{{realtime.branches}}" wx:for-item="branch" wx:key="key" class="branch">
+          <view class="branch-head">
+            <view class="branch-title-row">
+              <text class="branch-code">支路 {{branch.branchCode}}</text>
+              <text class="badge badge-neutral">{{branch.loopLabel}}</text>
+            </view>
+            <view class="branch-summary-row">
+              <text wx:if="{{branch.hasAlert}}" class="badge badge-warning">需关注</text>
+              <text class="caption">{{branch.summary}}</text>
+            </view>
+          </view>
+          <view class="branch-devices">
+            <view wx:for="{{branch.devices}}" wx:key="deviceId" class="branch-device" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
+              <view class="branch-device-line">
+                <text class="branch-device-name">{{item.name}}</text>
+                <text class="badge badge-{{item.status.tone}}">{{item.status.label}}</text>
+              </view>
+              <text wx:if="{{item.metrics}}" class="caption">{{item.metrics}}</text>
+            </view>
+          </view>
+        </view>
       </view>
-      <text wx:if="{{!chart}}" class="caption">{{chartNote}}</text>
-      <block wx:else>
-        <template is="hour-chart" data="{{...chart}}" />
-        <view class="legend">
-          <view class="legend-item"><view class="swatch swatch-value" />有能效</view>
-          <view class="legend-item"><view class="swatch swatch-idle" />不制冷</view>
-          <view wx:if="{{chart.gaps}}" class="legend-item"><view class="swatch swatch-missing" />{{chart.gaps}}</view>
+    </block>
+
+    <block wx:elif="{{segment === 'control' && controlView}}">
+      <view class="card ctrl-auth-bar" aria-label="站点控制权限状态">
+        <view class="ctrl-auth-left">
+          <view class="dot dot-{{controlView.authorityBar.dotTone === 'warning' ? 'offline' : controlView.authorityBar.dotTone}}" aria-hidden="true" />
+          <text class="ctrl-auth-label">{{controlView.authorityBar.label}}</text>
+          <text wx:if="{{controlView.authorityBar.leaseHint}}" class="caption ctrl-auth-hint">{{controlView.authorityBar.leaseHint}}</text>
+        </view>
+        <button wx:if="{{controlView.authorityBar.canSwitchMode}}" class="ctrl-mode-link" bindtap="openModeSheet">切模式 ›</button>
+      </view>
+
+      <view wx:if="{{controlView.authorityBar.maintenanceNote}}" class="ctrl-maint-strip" role="status">
+        <text class="ctrl-maint-text">{{controlView.authorityBar.maintenanceNote}}</text>
+      </view>
+
+      <view wx:if="{{commandStatus}}" class="card ctrl-cmd-banner ctrl-cmd-banner-{{commandStatus.tone}}" role="status">
+        <view class="ctrl-cmd-head">
+          <text class="badge badge-{{commandStatus.tone}}">{{commandStatus.label}}</text>
+          <button wx:if="{{!commandStatus.active}}" class="banner-close" bindtap="dismissCommandStatus" aria-label="关闭结果提示">收起</button>
+        </view>
+        <text class="ctrl-cmd-detail">{{commandStatus.detail}}</text>
+        <text wx:if="{{pollingNote}}" class="caption">{{pollingNote}}</text>
+      </view>
+
+      <block wx:if="{{controlView.layoutMode === 'solo'}}">
+        <view wx:for="{{controlView.soloCards}}" wx:key="assetId" class="card ctrl-solo-card">
+          <view class="ctrl-solo-head" data-id="{{item.primaryDeviceId}}" bindtap="openDevice">
+            <view class="ctrl-row-title-line">
+              <view class="dot dot-{{item.dotTone === 'locked' ? 'fault' : item.dotTone}}" aria-hidden="true" />
+              <text class="ctrl-row-name">{{item.name}}</text>
+            </view>
+            <text class="caption ctrl-detail-link">详情 ›</text>
+          </view>
+
+          <text class="ctrl-solo-subtitle">{{item.spaceLabel ? item.spaceLabel + ' · ' + item.subtitle : item.subtitle}}</text>
+          <text wx:if="{{item.hint}}" class="ctrl-interlock-hint">{{item.hint}}</text>
+
+          <view wx:if="{{item.settings.length}}" class="ctrl-solo-settings">
+            <view wx:for="{{item.settings}}" wx:for-item="setting" wx:key="pointId" class="ctrl-solo-setting-row" data-asset-id="{{setting.assetId}}" data-point-id="{{setting.pointId}}" bindtap="openSettingSheet">
+              <text class="caption">{{setting.label}}</text>
+              <text class="ctrl-setting-link">{{setting.currentText}} ›</text>
+            </view>
+          </view>
+
+          <view class="ctrl-solo-actions">
+            <button
+              class="ctrl-solo-btn ctrl-solo-btn-{{item.primaryAction.kind}}"
+              disabled="{{item.primaryAction.disabled || submitting}}"
+              data-asset-id="{{item.assetId}}"
+              data-point-id="{{item.primaryAction.pointId}}"
+              data-disabled="{{item.primaryAction.disabled}}"
+              data-reason="{{item.primaryAction.disabledReason}}"
+              bindtap="tapRowAction"
+            >{{item.primaryAction.label}}</button>
+            <button
+              wx:if="{{item.secondaryAction}}"
+              class="ctrl-solo-btn ctrl-solo-btn-{{item.secondaryAction.kind}}"
+              disabled="{{item.secondaryAction.disabled || submitting}}"
+              data-asset-id="{{item.assetId}}"
+              data-point-id="{{item.secondaryAction.pointId}}"
+              data-disabled="{{item.secondaryAction.disabled}}"
+              data-reason="{{item.secondaryAction.disabledReason}}"
+              bindtap="tapRowAction"
+            >{{item.secondaryAction.label}}</button>
+          </view>
         </view>
       </block>
-    </view>
 
-    <view wx:if="{{realtime.loops.length}}" class="card" aria-label="水系统和环境">
-      <view class="card-pad card-title titled loops-title"><image class="title-icon" src="/assets/icon/droplets.svg" aria-hidden="true" /><text>水系统和环境</text></view>
-      <view wx:for="{{realtime.loops}}" wx:key="name" class="loop">
-        <view class="loop-name titled"><image class="title-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.name}}</text></view>
-        <view class="loop-values">
-          <text class="loop-headline {{item.late ? 'muted' : ''}}">{{item.headline}}</text>
-          <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
-          <text wx:if="{{item.late}}" class="badge badge-warning">读数不是最新的</text>
+      <block wx:else>
+        <view class="ctrl-search-box">
+          <input
+            class="ctrl-search-input"
+            placeholder="搜索设备名、编号、楼层或空间"
+            value="{{controlQuery}}"
+            bindinput="onControlSearch"
+            confirm-type="search"
+            aria-label="搜索可控设备"
+          />
+          <button wx:if="{{controlQuery}}" class="ctrl-search-clear" bindtap="clearControlSearch" aria-label="清除搜索">清空</button>
         </view>
-      </view>
-    </view>
 
-    <view wx:if="{{realtime.branches.length}}" class="card" aria-label="水力并联支路">
-      <view class="card-pad card-title titled loops-title"><image class="title-icon" src="/assets/icon/repeat.svg" aria-hidden="true" /><text>水力并联支路</text></view>
-      <view wx:for="{{realtime.branches}}" wx:for-item="branch" wx:key="key" class="branch">
-        <view class="branch-head">
-          <view class="branch-title-row">
-            <text class="branch-code">支路 {{branch.branchCode}}</text>
-            <text class="badge badge-neutral">{{branch.loopLabel}}</text>
+        <scroll-view class="filters" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="filter-row">
+            <view
+              wx:for="{{controlView.statusFilters}}"
+              wx:key="key"
+              class="filter {{controlView.activeFilter === item.key ? 'filter-on' : ''}}"
+              data-filter="{{item.key}}"
+              bindtap="chooseControlFilter"
+              aria-role="radio"
+              aria-checked="{{controlView.activeFilter === item.key}}"
+            >{{item.label}}<text class="filter-count">{{item.count}}</text></view>
           </view>
-          <view class="branch-summary-row">
-            <text wx:if="{{branch.hasAlert}}" class="badge badge-warning">需关注</text>
-            <text class="caption">{{branch.summary}}</text>
-          </view>
+        </scroll-view>
+
+        <view wx:if="{{controlView.availableGroupBys.length > 1}}" class="ctrl-groupby-row" aria-label="分组方式">
+          <view
+            wx:for="{{controlView.availableGroupBys}}"
+            wx:key="key"
+            class="ctrl-groupby-pill {{controlView.groupBy === item.key ? 'ctrl-groupby-pill-on' : ''}}"
+            data-groupby="{{item.key}}"
+            bindtap="chooseControlGroupBy"
+          >{{item.label}}</view>
         </view>
-        <view class="branch-devices">
-          <view wx:for="{{branch.devices}}" wx:key="deviceId" class="branch-device" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
-            <view class="branch-device-line">
-              <text class="branch-device-name">{{item.name}}</text>
-              <text class="badge badge-{{item.status.tone}}">{{item.status.label}}</text>
+
+        <view wx:if="{{controlView.emptyMessage}}" class="state">{{controlView.emptyMessage}}</view>
+
+        <view wx:for="{{controlView.groups}}" wx:for-item="group" wx:key="groupId" class="card ctrl-group-card">
+          <view class="ctrl-group-head" data-group-id="{{group.groupId}}" bindtap="toggleGroup">
+            <view class="ctrl-group-meta">
+              <view class="ctrl-group-title-line">
+                <view class="dot dot-{{group.dotTone === 'locked' ? 'fault' : group.dotTone}}" aria-hidden="true" />
+                <text class="ctrl-group-title">{{group.title}}</text>
+              </view>
+              <text class="caption">{{group.summary}}</text>
             </view>
-            <text wx:if="{{item.metrics}}" class="caption">{{item.metrics}}</text>
-          </view>
-        </view>
-      </view>
-    </view>
-  </block>
 
-  <block wx:else>
-    <scroll-view class="filters" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="filter-row">
-        <view
-          wx:for="{{devices.filters}}"
-          wx:key="key"
-          class="filter {{filter === item.key ? 'filter-on' : ''}}"
-          data-filter="{{item.key}}"
-          bindtap="chooseFilter"
-          aria-role="radio"
-          aria-checked="{{filter === item.key}}"
-        >{{item.label}}<text class="filter-count">{{item.count}}</text></view>
-      </view>
-    </scroll-view>
-
-    <view wx:if="{{devices.empty}}" class="state">{{devices.empty}}</view>
-    <view wx:for="{{devices.groups}}" wx:for-item="group" wx:key="title" class="group">
-      <view class="group-head">
-        <text class="group-title">{{group.title}}</text>
-        <text class="caption">{{group.caption}}</text>
-      </view>
-      <view class="card">
-        <view wx:for="{{group.devices}}" wx:key="deviceId" class="device" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
-          <view class="device-main">
-            <view class="device-line">
-              <text class="device-name">{{item.name}}</text>
-              <text wx:if="{{item.status}}" class="badge badge-{{item.status.tone}}">{{item.status.label}}</text>
+            <view class="ctrl-group-right">
+              <button
+                wx:if="{{group.unitAction}}"
+                class="ctrl-row-btn ctrl-row-btn-{{group.unitAction.kind}}"
+                disabled="{{group.unitAction.disabled || submitting}}"
+                data-asset-id="{{group.unitAction.assetId}}"
+                data-point-id="{{group.unitAction.pointId}}"
+                data-disabled="{{group.unitAction.disabled}}"
+                data-reason="{{group.unitAction.disabledReason}}"
+                catchtap="tapUnitAction"
+              >{{group.unitAction.label}}</button>
+              <text class="ctrl-group-chevron" aria-hidden="true">{{group.expanded ? '▾' : '▸'}}</text>
             </view>
-            <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
           </view>
-          <view class="device-value">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
-          <text class="chevron-right" aria-hidden="true">›</text>
+
+          <block wx:if="{{group.expanded}}">
+            <view
+              wx:for="{{group.rows}}"
+              wx:for-item="row"
+              wx:key="assetId"
+              class="ctrl-row"
+              data-id="{{row.primaryDeviceId}}"
+              bindtap="openDevice"
+            >
+              <view class="ctrl-row-main">
+                <view class="ctrl-row-title-line">
+                  <view class="dot dot-{{row.dotTone === 'locked' ? 'fault' : row.dotTone}}" aria-hidden="true" />
+                  <text class="ctrl-row-name">{{row.name}}</text>
+                  <text wx:if="{{row.spaceLabel && controlView.groupBy !== 'space'}}" class="ctrl-row-space">{{row.spaceLabel}}</text>
+                </view>
+                <view class="ctrl-row-subline">
+                  <text class="caption ctrl-row-subtext">{{row.subtitle}}</text>
+                  <text
+                    wx:if="{{row.inlineSetting && !row.inlineSetting.disabled}}"
+                    class="ctrl-inline-set"
+                    data-asset-id="{{row.assetId}}"
+                    data-point-id="{{row.inlineSetting.pointId}}"
+                    catchtap="openSettingSheet"
+                  >{{row.inlineSetting.text}} ›</text>
+                </view>
+                <text wx:if="{{row.hint}}" class="ctrl-interlock-hint">{{row.hint}}</text>
+              </view>
+
+              <button
+                class="ctrl-row-btn ctrl-row-btn-{{row.primaryAction.kind}}"
+                disabled="{{row.primaryAction.disabled || submitting}}"
+                data-asset-id="{{row.assetId}}"
+                data-point-id="{{row.primaryAction.pointId}}"
+                data-disabled="{{row.primaryAction.disabled}}"
+                data-reason="{{row.primaryAction.disabledReason}}"
+                catchtap="tapRowAction"
+              >{{row.primaryAction.label}}</button>
+            </view>
+
+            <view wx:if="{{group.remainingCount > 0}}" class="ctrl-more-row" data-group-id="{{group.groupId}}" bindtap="expandMoreInGroup">
+              <text class="ctrl-setting-link">展开其余 {{group.remainingCount}} 台 ›</text>
+            </view>
+          </block>
+        </view>
+      </block>
+    </block>
+
+    <block wx:else>
+      <scroll-view class="filters" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <view
+            wx:for="{{devices.filters}}"
+            wx:key="key"
+            class="filter {{filter === item.key ? 'filter-on' : ''}}"
+            data-filter="{{item.key}}"
+            bindtap="chooseFilter"
+            aria-role="radio"
+            aria-checked="{{filter === item.key}}"
+          >{{item.label}}<text class="filter-count">{{item.count}}</text></view>
+        </view>
+      </scroll-view>
+
+      <view wx:if="{{devices.empty}}" class="state">{{devices.empty}}</view>
+      <view wx:for="{{devices.groups}}" wx:for-item="group" wx:key="title" class="group">
+        <view class="group-head">
+          <text class="group-title">{{group.title}}</text>
+          <text class="caption">{{group.caption}}</text>
+        </view>
+        <view class="card">
+          <view wx:for="{{group.devices}}" wx:key="deviceId" class="device" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
+            <view class="device-main">
+              <view class="device-line">
+                <text class="device-name">{{item.name}}</text>
+                <text wx:if="{{item.status}}" class="badge badge-{{item.status.tone}}">{{item.status.label}}</text>
+              </view>
+              <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
+            </view>
+            <view class="device-value">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
+            <text class="chevron-right" aria-hidden="true">›</text>
+          </view>
         </view>
       </view>
+    </block>
+  </block>
+
+  <view wx:if="{{pendingIntent}}" class="ctrl-sheet-mask" bindtap="cancelConfirmation">
+    <view class="ctrl-sheet" catchtap="noop" aria-modal="true" aria-label="{{pendingIntent.title}}">
+      <view class="ctrl-sheet-head">
+        <text class="ctrl-sheet-title">{{pendingIntent.title}}</text>
+        <text class="caption">{{pendingIntent.deviceName}} · {{pendingIntent.parameterLabel}}</text>
+      </view>
+
+      <view class="ctrl-diff-box">
+        <view class="ctrl-diff-col">
+          <text class="caption">操作前</text>
+          <text class="ctrl-diff-val">{{pendingIntent.beforeValue}}</text>
+        </view>
+        <text class="ctrl-diff-arrow" aria-hidden="true">→</text>
+        <view class="ctrl-diff-col">
+          <text class="caption">目标状态</text>
+          <text class="ctrl-diff-val ctrl-diff-after">{{pendingIntent.afterValue}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{pendingIntent.highRisk}}" class="ctrl-ack-box" bindtap="toggleHighRiskConfirm">
+        <view class="ctrl-check-pill {{confirmChecked ? 'ctrl-check-pill-on' : ''}}">{{confirmChecked ? '✓' : ''}}</view>
+        <text class="ctrl-ack-text">{{pendingIntent.acknowledgementLabel}}</text>
+      </view>
+
+      <view wx:if="{{pendingIntent.requiresTotp}}" class="ctrl-totp-box">
+        <view class="ctrl-totp-head">
+          <text class="ctrl-totp-label">6 位动态口令</text>
+          <text class="caption">查看身份验证器</text>
+        </view>
+        <input
+          class="ctrl-totp-input mono"
+          type="number"
+          maxlength="6"
+          placeholder="请输入 6 位数字"
+          value="{{totpCode}}"
+          disabled="{{submitting}}"
+          bindinput="onTotpInput"
+          aria-label="6 位动态口令"
+        />
+      </view>
+
+      <view wx:if="{{submitError}}" class="ctrl-submit-error">
+        <text class="ctrl-submit-error-text">{{submitError}}</text>
+        <text wx:if="{{showMfaHint}}" class="caption">请先在网页端安全设置完成身份验证器绑定后再试。</text>
+      </view>
+
+      <movable-area wx:if="{{pendingIntent.highRisk && !pendingIntent.requiresTotp}}" class="slide-track {{confirmChecked ? '' : 'slide-track-disabled'}}">
+        <text class="slide-track-label">{{submitting ? '正在下发指令…' : (confirmChecked ? '向右滑动确认下发' : '请先勾选上方安全确认')}}</text>
+        <movable-view
+          class="slide-thumb {{confirmChecked ? 'slide-thumb-ready' : 'slide-thumb-locked'}} {{pendingIntent.capability === 'STOP' || pendingIntent.capability === 'STOP_UNIT_SEQUENCE' ? 'slide-thumb-danger' : ''}}"
+          direction="horizontal"
+          x="{{slideX}}"
+          disabled="{{!confirmChecked || submitting}}"
+          damping="40"
+          friction="2"
+          bindchange="onSlideChange"
+          bindtouchend="onSlideEnd"
+        >››</movable-view>
+      </movable-area>
+
+      <view class="ctrl-sheet-actions">
+        <button class="button-outline sheet-btn {{pendingIntent.highRisk && !pendingIntent.requiresTotp ? 'sheet-btn-full' : ''}}" disabled="{{submitting}}" bindtap="cancelConfirmation">取消</button>
+        <button
+          wx:if="{{!pendingIntent.highRisk || pendingIntent.requiresTotp}}"
+          class="button-primary sheet-btn"
+          loading="{{submitting}}"
+          disabled="{{submitting || (pendingIntent.highRisk && !confirmChecked)}}"
+          bindtap="confirmSubmit"
+        >{{submitting ? '正在下发…' : '确认下发'}}</button>
+      </view>
     </view>
-  </block>
-  </block>
+  </view>
+
+  <view wx:if="{{settingSheet}}" class="ctrl-sheet-mask" bindtap="cancelSettingSheet">
+    <view class="ctrl-sheet" catchtap="noop" aria-modal="true" aria-label="{{settingSheet.label}}">
+      <view class="ctrl-sheet-head">
+        <text class="ctrl-sheet-title">{{settingSheet.assetName}} · {{settingSheet.label}}</text>
+        <text class="caption">当前 {{settingSheet.currentText}} · 允许 {{settingSheet.minimum}} 至 {{settingSheet.maximum}}{{settingSheet.unit ? ' ' + settingSheet.unit : ''}}</text>
+      </view>
+
+      <view class="ctrl-stepper-row">
+        <button class="stepper-btn" disabled="{{submitting}}" data-delta="-1" bindtap="stepSheetSetting" aria-label="减小设定值">-</button>
+        <input
+          class="ctrl-stepper-input mono"
+          type="digit"
+          disabled="{{submitting}}"
+          value="{{settingSheet.inputText}}"
+          bindinput="onSheetSettingInput"
+          aria-label="目标设定值"
+        />
+        <button class="stepper-btn" disabled="{{submitting}}" data-delta="1" bindtap="stepSheetSetting" aria-label="增大设定值">+</button>
+      </view>
+
+      <view wx:if="{{submitError}}" class="ctrl-submit-error">
+        <text class="ctrl-submit-error-text">{{submitError}}</text>
+      </view>
+
+      <view class="ctrl-sheet-actions">
+        <button class="button-outline sheet-btn" disabled="{{submitting}}" bindtap="cancelSettingSheet">取消</button>
+        <button class="button-primary sheet-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitSettingSheet">{{submitting ? '正在下发…' : '确认下发'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{modeSheetOpen}}" class="ctrl-sheet-mask" bindtap="cancelModeSheet">
+    <view class="ctrl-sheet" catchtap="noop" aria-modal="true" aria-label="切换站点控制方式">
+      <view class="ctrl-sheet-head">
+        <text class="ctrl-sheet-title">切换站点控制方式</text>
+        <text class="caption">切到人工接管或安全退出会撤回未下发指令，并将控制权交回现场控制柜。</text>
+      </view>
+
+      <view class="ctrl-mode-options">
+        <view class="ctrl-mode-option {{modeDraft === 'REMOTE_AUTO' ? 'ctrl-mode-option-on' : ''}}" data-mode="REMOTE_AUTO" bindtap="selectModeDraft">
+          <text class="ctrl-mode-option-title">远程自动</text>
+          <text class="caption">允许在平台与小程序查看并远程调节设备</text>
+        </view>
+        <view class="ctrl-mode-option {{modeDraft === 'MANUAL_OVERRIDE' ? 'ctrl-mode-option-on' : ''}}" data-mode="MANUAL_OVERRIDE" bindtap="selectModeDraft">
+          <text class="ctrl-mode-option-title">人工接管</text>
+          <text class="caption">平台停止自动优化与远程下发，现场手动控制</text>
+        </view>
+        <view class="ctrl-mode-option {{modeDraft === 'SAFE_SHUTDOWN_EXIT' ? 'ctrl-mode-option-on' : ''}}" data-mode="SAFE_SHUTDOWN_EXIT" bindtap="selectModeDraft">
+          <text class="ctrl-mode-option-title">安全退出</text>
+          <text class="caption">撤回全部排队控制指令并锁定远程控制通道</text>
+        </view>
+      </view>
+
+      <view class="ctrl-preset-row">
+        <view wx:for="{{reasonPresets}}" wx:key="*this" class="ctrl-preset-chip" data-reason="{{item}}" bindtap="pickReasonPreset">{{item}}</view>
+      </view>
+
+      <input
+        class="ctrl-reason-input"
+        placeholder="请填写切换原因"
+        value="{{modeReason}}"
+        disabled="{{modeSubmitting}}"
+        bindinput="onModeReasonInput"
+        aria-label="切换原因"
+      />
+
+      <view wx:if="{{modeError}}" class="ctrl-submit-error">
+        <text class="ctrl-submit-error-text">{{modeError}}</text>
+      </view>
+
+      <view class="ctrl-sheet-actions">
+        <button class="button-outline sheet-btn" disabled="{{modeSubmitting}}" bindtap="cancelModeSheet">取消</button>
+        <button class="button-primary sheet-btn" loading="{{modeSubmitting}}" disabled="{{modeSubmitting}}" bindtap="submitModeSwitch">{{modeSubmitting ? '切换中…' : '确认切换'}}</button>
+      </view>
+    </view>
+  </view>
 </view>

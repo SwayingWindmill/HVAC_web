@@ -602,34 +602,6 @@ func (a *ControlAuthority) GetOperatorCommand(ctx context.Context, operator Oper
 	return commandView(intent), nil
 }
 
-func (a *ControlAuthority) ListOperatorCommands(ctx context.Context, operator OperatorIdentity, siteID string, limit int) ([]CommandView, error) {
-	if a.iam == nil {
-		return nil, unavailableControlError("IAM authorization is not configured.")
-	}
-	if !commandmodel.IsUUIDv7(siteID) || limit < 1 || limit > MaximumListedCommands {
-		return nil, &ControlError{
-			HTTPStatus: http.StatusBadRequest, Code: "COMMAND_LIST_REQUEST_INVALID",
-			Title: "Command list request invalid", Detail: "siteId must be a Site UUID and limit must be between 1 and 100.",
-		}
-	}
-	decision, err := a.iam.AuthorizeRegistry(ctx, operator, ActionSiteRead)
-	if err != nil {
-		return nil, err
-	}
-	if !decision.Allowed || !containsString(decision.AllowedSiteIDs, siteID) {
-		return nil, notFoundControlError("The requested Site was not found.")
-	}
-	intents, err := a.store.List(ctx, operator.TenantID, siteID, limit)
-	if err != nil {
-		return nil, controlErrorFromStore(err, "Command Service could not list Site Commands.")
-	}
-	views := make([]CommandView, 0, len(intents))
-	for _, intent := range intents {
-		views = append(views, commandView(intent))
-	}
-	return views, nil
-}
-
 func (a *ControlAuthority) ApproveOperatorCommand(ctx context.Context, operator OperatorIdentity, commandID string) (CommandView, error) {
 	if a.iam == nil {
 		return CommandView{}, unavailableControlError("IAM authorization is not configured.")

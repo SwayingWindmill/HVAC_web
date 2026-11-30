@@ -191,8 +191,8 @@ func TestChillerStageDownFourChillerPartialLoad(t *testing.T) {
 	if rec.Kind != RecommendationKindChillerStageDown {
 		t.Fatalf("Kind = %q, want %s", rec.Kind, RecommendationKindChillerStageDown)
 	}
-	if rec.ConfirmationMode != ConfirmationModeManual || !rec.RequiresSupervisorReview || !rec.RequiresTOTP {
-		t.Fatalf("confirmation safety metadata missing: %+v", rec)
+	if rec.ConfirmationMode != ConfirmationModeManual || !rec.RequiresSupervisorReview || rec.RequiresTOTP {
+		t.Fatalf("confirmation safety metadata mismatch: %+v", rec)
 	}
 	if rec.SuggestedCapability != SuggestedCapabilityStopUnitSequence {
 		t.Fatalf("SuggestedCapability = %q, want %s", rec.SuggestedCapability, SuggestedCapabilityStopUnitSequence)
@@ -1610,8 +1610,8 @@ func TestStagingOperatingScheduleOffHoursEmitsStopDraftsAndChecksAux(t *testing.
 	}
 
 	a := offByCode["chiller-a"]
-	if a.ConfirmationMode != ConfirmationModeManual || !a.RequiresSupervisorReview || !a.RequiresTOTP {
-		t.Fatalf("off-hours draft must require manual confirmation + TOTP: %+v", a)
+	if a.ConfirmationMode != ConfirmationModeManual || !a.RequiresSupervisorReview || a.RequiresTOTP {
+		t.Fatalf("off-hours draft must require manual confirmation without TOTP: %+v", a)
 	}
 	if a.SuggestedCapability != SuggestedCapabilityStopUnitSequence || a.SuggestedCommandPointID != "pt-chiller-a-stop-seq" {
 		t.Fatalf("unexpected chiller-a capability/point: %+v", a)

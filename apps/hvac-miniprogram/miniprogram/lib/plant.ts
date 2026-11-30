@@ -41,12 +41,23 @@ export {
 };
 
 export interface AssetModel {
+  readonly spaces?: readonly {
+    readonly id: string;
+    readonly parentSpaceId?: string | null;
+    readonly code?: string;
+    readonly displayName: string;
+    readonly spaceType?: string;
+    readonly status?: string;
+  }[];
   readonly assets: readonly {
     readonly id: string;
+    readonly code?: string;
     readonly displayName: string;
     readonly assetType: string;
     readonly waterLoop?: WaterLoopKind | string | null;
     readonly branchCode?: string | null;
+    readonly ratedPower?: number | null;
+    readonly tags?: readonly string[] | null;
   }[];
   readonly devices: readonly { readonly id: string; readonly displayName: string; readonly deviceType: string }[];
   readonly telemetryPoints: readonly TelemetryPoint[];
@@ -253,6 +264,12 @@ function buildHydraulicAssetIndex(model: AssetModel, now: Date): Map<string, Hyd
   );
 }
 
+const BARE_RUN_STATE_BLOCKED_DEVICES: ReadonlySet<string> = new Set([
+  'PROVISIONAL_READINGS',
+  'CONTROL_MODULE',
+  'TEMPERATURE_MODULE',
+]);
+
 function toDevice(
   model: AssetModel,
   device: AssetModel['devices'][number],
@@ -275,7 +292,11 @@ function toDevice(
     deviceType: device.deviceType,
   });
 
-  const runValue = presentValue(snapshot, available, findRunStatePoint(points, category));
+  const allowBareRunState =
+    asset !== null
+    && category !== 'METER'
+    && !BARE_RUN_STATE_BLOCKED_DEVICES.has(device.deviceType);
+  const runValue = presentValue(snapshot, available, findRunStatePoint(points, category, { allowBareRunState }));
   const faultValue = presentValue(snapshot, available, findFaultCodePoint(points));
   const presence = available && snapshot && snapshot.presence.applicability === 'APPLICABLE' ? snapshot.presence.currentState : null;
   const meta = asset ? (hydraulicByAsset?.get(asset.id) ?? {
@@ -371,9 +392,16 @@ export function toStandaloneUnit(device: PlantDevice): PlantUnit {
 }
 
 export function buildPlant(model: AssetModel, snapshots: SnapshotsResponse, now: Date): Plant {
-  const snapshotByDevice = new Map(snapshots.items
-    .filter((item) => item.status === 'OK' && item.snapshot)
-    .map((item) => [item.deviceId, item.snapshot]));
+  const snapshotChunksByDevice = new Map<string, Snapshot[]>();
+  for (const item of snapshots.items) {
+    if (item.status !== 'OK' || !item.snapshot) continue;
+    const list = snapshotChunksByDevice.get(item.deviceId) ?? [];
+    list.push(item.snapshot);
+    snapshotChunksByDevice.set(item.deviceId, list);
+  }
+  const snapshotByDevice = new Map<string, Snapshot | undefined>(
+    [...snapshotChunksByDevice.entries()].map(([deviceId, chunks]) => [deviceId, mergeDeviceSnapshots(chunks)]),
+  );
   const hydraulicByAsset = buildHydraulicAssetIndex(model, now);
   // A gateway is how the plant reaches the platform, not plant equipment.
   const all = model.devices.filter((device) => device.deviceType !== 'GATEWAY')
@@ -459,21 +487,39 @@ export function deviceSnapshotKeyBatches(model: AssetModel, deviceId: string): s
 
 /** Every device's observed points, packed into as few POST /api/v1/telemetry/observation-snapshots:batchGet requests as the limits allow. */
 export function snapshotBatches(model: AssetModel): SnapshotRequest[][] {
-  const batches: SnapshotRequest[][] = [];
-  let batch: SnapshotRequest[] = [];
-  let keyCount = 0;
+  interface OpenBatch {
+    requests: SnapshotRequest[];
+    seenDeviceIds: Set<string>;
+    keyCount: number;
+  }
+  const openBatches: OpenBatch[] = [];
   for (const device of model.devices) {
     const keys = deviceObservedKeys(model, device.id);
-    if (batch.length > 0 && (batch.length >= MAX_BATCH_DEVICES || keyCount + keys.length > MAX_BATCH_KEYS)) {
-      batches.push(batch);
-      batch = [];
-      keyCount = 0;
+    const slices: string[][] = keys.length === 0 ? [[]] : [];
+    for (let offset = 0; offset < keys.length; offset += MAX_SINGLE_SNAPSHOT_KEYS) {
+      slices.push(keys.slice(offset, offset + MAX_SINGLE_SNAPSHOT_KEYS));
     }
-    batch.push({ requestId: `${batches.length}-${batch.length}`, deviceId: device.id, keys });
-    keyCount += keys.length;
+    for (const chunk of slices) {
+      let targetIndex = openBatches.findIndex((candidate) => (
+        !candidate.seenDeviceIds.has(device.id)
+        && candidate.requests.length < MAX_BATCH_DEVICES
+        && candidate.keyCount + chunk.length <= MAX_BATCH_KEYS
+      ));
+      if (targetIndex < 0) {
+        openBatches.push({ requests: [], seenDeviceIds: new Set<string>(), keyCount: 0 });
+        targetIndex = openBatches.length - 1;
+      }
+      const target = openBatches[targetIndex];
+      target.requests.push({
+        requestId: `${targetIndex}-${target.requests.length}`,
+        deviceId: device.id,
+        keys: chunk,
+      });
+      target.seenDeviceIds.add(device.id);
+      target.keyCount += chunk.length;
+    }
   }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
+  return openBatches.map((batch) => batch.requests);
 }
 
 type ReadClient = Pick<Gateway, 'get'>;

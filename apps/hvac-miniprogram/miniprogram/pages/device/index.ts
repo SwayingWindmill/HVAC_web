@@ -8,8 +8,8 @@ import {
   createCommandSubmitMutex,
   dispatchControlCommand,
   evaluateControlGuards,
+  fetchOpenSiteCommands,
   fetchSiteAutoControlLease,
-  fetchSiteCommands,
   fetchSiteControlState,
   mapCommandSubmitError,
   normalizeTotpCode,
@@ -58,6 +58,23 @@ let currentTargets: DeviceControlTarget[] = [];
 let draftValues: Record<string, number> = {};
 let inputDraftText: Record<string, string> = {};
 let activePolling: { readonly cancel: () => void } | null = null;
+let slideTrackMaxX = 220;
+let latestSlideX = 0;
+
+function filterVisibleDeviceActions(
+  actions: readonly ActionButtonView[],
+  runState: PlantUnit['runState'],
+): readonly ActionButtonView[] {
+  if (actions.length <= 1) return actions;
+  const relevant = actions.filter((action) => {
+    if (!action.disabled) return true;
+    if (runState === 'RUNNING') return action.capability === 'STOP' || action.capability === 'STOP_UNIT_SEQUENCE';
+    if (runState === 'STOPPED') return action.capability === 'START' || action.capability === 'START_UNIT_SEQUENCE';
+    if (runState === 'FAULT') return action.capability === 'RESET_FAULT' || action.capability === 'STOP';
+    return action.capability === 'START' || action.capability === 'STOP';
+  });
+  return relevant.length > 0 ? relevant : [actions[0]];
+}
 
 const ELECTRICITY_UNREADABLE = '今天的用电暂时读不到。';
 
@@ -108,6 +125,7 @@ Page({
     pollingNote: '',
     pendingIntent: null as PendingControlIntent | null,
     confirmChecked: false,
+    slideX: 0,
     totpCode: '',
     submitError: '',
     showMfaHint: false,
@@ -170,7 +188,7 @@ Page({
         Promise.allSettled([loadSiteAssetModel(site, rereadEquipment)]),
         Promise.allSettled([gateway.get<PrincipalCapabilitiesResponse>('/api/v1/principal')]),
         Promise.allSettled([fetchSiteControlState(gateway, site.id)]),
-        Promise.allSettled([fetchSiteCommands(gateway, site.id, 50)]),
+        Promise.allSettled([fetchOpenSiteCommands(gateway, site.id, 100)]),
         Promise.allSettled([fetchSiteAutoControlLease(gateway, site.id)]),
       ]);
       if (generation !== pageGeneration) return;
@@ -236,7 +254,7 @@ Page({
           assetId: target.assetId,
           assetName: target.assetName,
           guard: evaluated.guard,
-          actions: evaluated.actions,
+          actions: filterVisibleDeviceActions(evaluated.actions, device.runState),
           settings: evaluated.settings,
         };
       });
@@ -367,12 +385,54 @@ Page({
       assetName: target.assetName,
       device: currentDeviceRef,
     });
+    latestSlideX = 0;
     this.setData({
       pendingIntent: intent,
       confirmChecked: !intent.highRisk,
+      slideX: 0,
       totpCode: '',
       submitError: '',
       showMfaHint: false,
+    }, () => this.measureSlideTrack());
+  },
+
+  measureSlideTrack() {
+    wx.createSelectorQuery().in(this).select('.slide-track').boundingClientRect((rect) => {
+      if (rect && typeof rect.width === 'number' && rect.width > 80) {
+        slideTrackMaxX = Math.max(120, Math.round(rect.width - 56));
+      }
+    }).exec();
+  },
+
+  onSlideChange(event: WechatMiniprogram.CustomEvent<{ x: number; source: string }>) {
+    latestSlideX = Number(event.detail?.x ?? 0);
+  },
+
+  onSlideEnd() {
+    const intent = this.data.pendingIntent;
+    if (!intent || !this.data.confirmChecked || this.data.submitting) {
+      this.resetSlideThumb();
+      return;
+    }
+    const threshold = Math.max(96, Math.round(slideTrackMaxX * 0.78));
+    if (latestSlideX >= threshold) {
+      try {
+        wx.vibrateShort({ type: 'medium' });
+      } catch {
+        // Ignore haptics errors on devices or simulators without vibration support.
+      }
+      this.setData({ slideX: slideTrackMaxX });
+      void this.confirmSubmit();
+      return;
+    }
+    this.resetSlideThumb();
+  },
+
+  resetSlideThumb() {
+    const resetFrom = latestSlideX;
+    latestSlideX = 0;
+    this.setData({ slideX: resetFrom }, () => {
+      this.setData({ slideX: 0 });
     });
   },
 
@@ -425,7 +485,8 @@ Page({
 
   toggleHighRiskConfirm() {
     if (this.data.submitting) return;
-    this.setData({ confirmChecked: !this.data.confirmChecked, submitError: '' });
+    latestSlideX = 0;
+    this.setData({ confirmChecked: !this.data.confirmChecked, slideX: 0, submitError: '' });
   },
 
   onTotpInput(event: WechatMiniprogram.Input) {
@@ -435,9 +496,11 @@ Page({
 
   cancelConfirmation() {
     if (this.data.submitting) return;
+    latestSlideX = 0;
     this.setData({
       pendingIntent: null,
       confirmChecked: false,
+      slideX: 0,
       totpCode: '',
       submitError: '',
       showMfaHint: false,
@@ -457,6 +520,7 @@ Page({
 
     if (intent.highRisk && !this.data.confirmChecked) {
       this.setData({ submitError: '请先勾选核对确认，再提交这项关键控制操作。' });
+      this.resetSlideThumb();
       return;
     }
     const code = normalizeTotpCode(this.data.totpCode);
@@ -473,10 +537,12 @@ Page({
         const command = await dispatchControlCommand(gateway, intent, code || undefined);
         if (generation !== pageGeneration) return;
         const presented = presentCommandStatus(command);
+        latestSlideX = 0;
         this.setData({
           submitting: false,
           pendingIntent: null,
           confirmChecked: false,
+          slideX: 0,
           totpCode: '',
           submitError: '',
           showMfaHint: false,
@@ -529,6 +595,7 @@ Page({
         const nextIntent = mapped.kind === 'step-up' && !intent.requiresTotp
           ? { ...intent, requiresTotp: true }
           : intent;
+        this.resetSlideThumb();
         this.setData({
           submitting: false,
           pendingIntent: nextIntent,

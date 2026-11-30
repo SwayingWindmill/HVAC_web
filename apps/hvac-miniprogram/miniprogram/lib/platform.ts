@@ -40,7 +40,28 @@ const session: SessionStore = {
   },
 };
 
-const transport: Transport = (request) => new Promise((resolve, reject) => {
+// Keep concurrent wx.request count well under WeChat's 10-request ceiling on 100-device sites.
+const MAX_CONCURRENT_REQUESTS = 6;
+let activeRequests = 0;
+const pendingQueue: (() => void)[] = [];
+
+const scheduleRequest = <T>(work: () => Promise<T>): Promise<T> => new Promise<T>((resolve, reject) => {
+  const start = () => {
+    activeRequests += 1;
+    work().then(resolve, reject).finally(() => {
+      activeRequests -= 1;
+      const next = pendingQueue.shift();
+      if (next) next();
+    });
+  };
+  if (activeRequests < MAX_CONCURRENT_REQUESTS) {
+    start();
+  } else {
+    pendingQueue.push(start);
+  }
+});
+
+const transport: Transport = (request) => scheduleRequest(() => new Promise((resolve, reject) => {
   wx.request({
     url: request.url,
     method: request.method,
@@ -54,7 +75,7 @@ const transport: Transport = (request) => new Promise((resolve, reject) => {
     }),
     fail: reject,
   });
-});
+}));
 
 // An assistant answer streams for as long as its Run lasts; the Gateway lifts its own write timeout for it.
 const STREAM_TIMEOUT_MS = 600_000;

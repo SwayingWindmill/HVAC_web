@@ -4654,7 +4654,10 @@ export class Gateway {
           body: { type: 'about:blank', title: 'Forbidden', status: 403, detail: 'Command access is forbidden.', code: 'FORBIDDEN' },
         };
       }
-      return { body: { data: this.commands } };
+      const openOnly = query.get('openOnly') === 'true';
+      const OPEN_STATUSES = new Set(['SUBMITTED', 'VALIDATING', 'AWAITING_APPROVAL', 'APPROVED', 'QUEUED', 'DISPATCHING', 'OUTCOME_UNKNOWN']);
+      const list = openOnly ? this.commands.filter((cmd) => OPEN_STATUSES.has(String(cmd.status))) : this.commands;
+      return { body: { data: list } };
     }
     if (method === 'POST' && path === '/api/v1/commands') {
       if (this.controlState.controlMode !== 'REMOTE_AUTO') return { status: 409, body: { status: 409, code: 'COMMAND_CONTROL_LOCKED', detail: 'Site control is not remote auto.' } };
@@ -4668,21 +4671,16 @@ export class Gateway {
       if (point && this.priorityLockedDeviceIds.has(point.reportingDeviceId)) {
         return { status: 409, body: { status: 409, code: 'DEVICE_PRIORITY_LOCKED', detail: 'Device is locked at a higher priority.' } };
       }
-      if (HIGH_RISK.includes(point?.sourceMetadata?.capability)) {
-        if (this.stepUpFailureReason) {
-          return {
+      if (HIGH_RISK.includes(point?.sourceMetadata?.capability) && this.stepUpFailureReason) {
+        return {
+          status: 428,
+          body: {
             status: 428,
-            body: {
-              status: 428,
-              code: 'STEP_UP_REQUIRED',
-              detail: 'High-risk commands failed step-up verification.',
-              reason: this.stepUpFailureReason,
-            },
-          };
-        }
-        if (!/^\d{6}$/.test(body?.verificationCode ?? '')) {
-          return { status: 428, body: { status: 428, code: 'STEP_UP_REQUIRED', detail: 'High-risk commands require a 6-digit verificationCode from your authenticator app.' } };
-        }
+            code: 'STEP_UP_REQUIRED',
+            detail: 'High-risk commands failed step-up verification.',
+            reason: this.stepUpFailureReason,
+          },
+        };
       }
       return { status: 202, body: this.submitCommand(body!, now) };
     }

@@ -284,7 +284,7 @@ test('a stop recommendation for an idle tower is confirmed as a high-risk comman
   gateway.staging = {
     tenantId: principal.context.tenantId, siteId: SITE_ID, evaluatedAt: new Date().toISOString(), confirmationMode: 'MANUAL_CONFIRM', siteControlMode: 'REMOTE_AUTO',
     recommendations: [{
-      id: '01a19000-0000-7000-8000-000000000001', kind: 'IDLE_AUXILIARY_STOP', confirmationMode: 'MANUAL_CONFIRM', requiresSupervisorReview: true, requiresTotp: true,
+      id: '01a19000-0000-7000-8000-000000000001', kind: 'IDLE_AUXILIARY_STOP', confirmationMode: 'MANUAL_CONFIRM', requiresSupervisorReview: true, requiresTotp: false,
       suggestedCapability: 'STOP', suggestedCommandPointId: stopPoint.id, targetAssetId: tower.id, targetAssetCode: 'ct-01', targetAssetName: 'CT-01', targetAssetType: 'COOLING_TOWER',
       predictedPowerSavingKW: 6.5, estimatedHourlySavingKWh: 6.5, estimatedShiftSavingKWh: 52, shiftHours: 8, continuousIdleSeconds: 3120, continuousIdleMinutes: 52,
       rationale: 'IDLE_AUXILIARY_STOP', preconditions: ['MANUAL_CONFIRM'],
@@ -309,14 +309,14 @@ test('a stop recommendation for an idle tower is confirmed as a high-risk comman
   await staging.getByRole('button', { name: '确认停机…' }).click();
   const confirm = page.getByRole('alertdialog', { name: '停 CT-01？' });
   await expect(confirm).toContainText('6.5 kW · 本班约 52 kWh');
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('246810');
+  await expect(confirm.getByRole('textbox', { name: '动态口令' })).toHaveCount(0);
   await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
   await confirm.getByRole('button', { name: '提交停机' }).click();
 
   await expect(staging).toContainText('已提交 · 待审批');
   await expect(staging.getByRole('link', { name: '在运行控制查看 ›' })).toBeVisible();
   expect(gateway.writes.find((write) => write.path === '/api/v1/commands')?.body).toEqual({
-    assetId: tower.id, commandPointId: stopPoint.id, parameters: {}, verificationCode: '246810',
+    assetId: tower.id, commandPointId: stopPoint.id, parameters: {},
   });
 });
 
@@ -360,7 +360,7 @@ test('#861 explains NOT_CALIBRATED and PENDING readiness reasons in supply optim
       kind: 'IDLE_AUXILIARY_STOP',
       confirmationMode: 'MANUAL_CONFIRM',
       requiresSupervisorReview: true,
-      requiresTotp: true,
+      requiresTotp: false,
       suggestedCapability: 'STOP',
       suggestedCommandPointId: stopPoint.id,
       targetAssetId: tower.id,

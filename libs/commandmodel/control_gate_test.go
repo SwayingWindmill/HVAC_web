@@ -184,7 +184,7 @@ func TestEvaluateControlGatePreconditionsInterlocksAndStepUpOrdering(t *testing.
 		}
 	})
 
-	t.Run("high delta setpoint demands step-up after passing hard checks", func(t *testing.T) {
+	t.Run("high delta setpoint and routine start/stop skip step-up unless RequireStepUp or RiskCritical", func(t *testing.T) {
 		decision, rejection := EvaluateControlGate(GateInput{
 			Phase: GatePhaseSubmit, Capability: CapabilitySetTemperatureSetpoint,
 			ParameterKey: ParameterSetpointC,
@@ -192,8 +192,17 @@ func TestEvaluateControlGatePreconditionsInterlocksAndStepUpOrdering(t *testing.
 			SiteMode:     SiteControlModeRemoteAuto,
 			TargetState:  safeNumObs(now, 22.0), // delta 2.5 -> RiskHigh
 		})
-		if rejection != nil || !decision.StepUpRequired || decision.Risk != RiskHigh {
-			t.Fatalf("got decision=%+v rejection=%+v, want StepUpRequired RiskHigh", decision, rejection)
+		if rejection != nil || decision.StepUpRequired || decision.Risk != RiskHigh {
+			t.Fatalf("got decision=%+v rejection=%+v, want StepUpRequired=false RiskHigh", decision, rejection)
+		}
+
+		reqStepUp, reqRej := EvaluateControlGate(GateInput{
+			Phase: GatePhaseSubmit, Capability: CapabilityStart,
+			SiteMode: SiteControlModeRemoteAuto, TargetState: safeStateObs(now, "STOPPED"),
+			RequireStepUp: true,
+		})
+		if reqRej != nil || !reqStepUp.StepUpRequired || reqStepUp.Risk != RiskHigh {
+			t.Fatalf("RequireStepUp=true got decision=%+v rejection=%+v, want StepUpRequired=true", reqStepUp, reqRej)
 		}
 	})
 

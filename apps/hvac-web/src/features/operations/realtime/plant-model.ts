@@ -186,8 +186,18 @@ function connectionOf(row: AssetsDeviceRow): ConnectionState {
   return 'UNKNOWN';
 }
 
+const BARE_RUN_STATE_BLOCKED_DEVICES: ReadonlySet<string> = new Set([
+  'PROVISIONAL_READINGS',
+  'CONTROL_MODULE',
+  'TEMPERATURE_MODULE',
+]);
+
 function runStateOf(row: AssetsDeviceRow, category: PlantCategory): RunState {
-  const point = findRunStatePoint(row.telemetryPoints, category);
+  const allowBareRunState =
+    row.binding.state === 'bound'
+    && category !== 'METER'
+    && !BARE_RUN_STATE_BLOCKED_DEVICES.has(row.device.deviceType);
+  const point = findRunStatePoint(row.telemetryPoints, category, { allowBareRunState });
   const value = point ? snapshotValue(row, point.pointCode) : undefined;
   return parseRunState(value);
 }

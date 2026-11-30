@@ -989,7 +989,7 @@ func evaluateChillerStageDown(snapshot StagingSnapshot, policy StagingPolicy) (*
 		len(running), curPower, loadKW, copBeforeRounded, unitDisplayName(target), remCap, headroom*100, effectiveReserveFraction*100, copAfterRounded, savingKW, hourlyKWh, shiftKWh, policy.ShiftHours,
 	)
 	preconditions := []string{
-		fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核并完成 TOTP 双因子验证后方可下发 %s 停机顺控。", ConfirmationModeManual, SuggestedCapabilityStopUnitSequence),
+		fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核确认后方可下发 %s 停机顺控。", ConfirmationModeManual, SuggestedCapabilityStopUnitSequence),
 		fmt.Sprintf("确认冷站冷负荷（当前 %.1f kW）稳定低于停机后剩余机组安全容量 %.1f kW（储备裕度 %.1f%%）。", loadKW, remCap, headroom*100),
 		fmt.Sprintf("下发前复核 %s 及其配套水泵、冷却塔与电动蝶阀联锁逻辑均处于自动或可顺控状态。", unitDisplayName(target)),
 	}
@@ -1002,7 +1002,7 @@ func evaluateChillerStageDown(snapshot StagingSnapshot, policy StagingPolicy) (*
 		Kind:                     RecommendationKindChillerStageDown,
 		ConfirmationMode:         ConfirmationModeManual,
 		RequiresSupervisorReview: true,
-		RequiresTOTP:             true,
+		RequiresTOTP:             false,
 		SuggestedCapability:      SuggestedCapabilityStopUnitSequence,
 		SuggestedCommandPointID:  lookupCommandPointID(snapshot.CommandPointIDs, target.AssetID, target.AssetCode, SuggestedCapabilityStopUnitSequence),
 		TargetAssetID:            target.AssetID,
@@ -1222,7 +1222,7 @@ func evaluateIdleAuxiliaries(snapshot StagingSnapshot, policy StagingPolicy) ([]
 		)
 		preconditions := []string{
 			interlockStatement,
-			fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核并完成 TOTP 双因子验证后方可下发 %s 指令。", ConfirmationModeManual, SuggestedCapabilityStop),
+			fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核确认后方可下发 %s 指令。", ConfirmationModeManual, SuggestedCapabilityStop),
 			"停机前确认现场无防冻循环、管路排空或总管零点漂移自检作业。",
 		}
 
@@ -1235,7 +1235,7 @@ func evaluateIdleAuxiliaries(snapshot StagingSnapshot, policy StagingPolicy) ([]
 			Kind:                     RecommendationKindIdleAuxiliaryStop,
 			ConfirmationMode:         ConfirmationModeManual,
 			RequiresSupervisorReview: true,
-			RequiresTOTP:             true,
+			RequiresTOTP:             false,
 			SuggestedCapability:      SuggestedCapabilityStop,
 			SuggestedCommandPointID:  lookupCommandPointID(snapshot.CommandPointIDs, targetID, aux.AssetCode, SuggestedCapabilityStop),
 			TargetAssetID:            targetID,
@@ -2809,7 +2809,7 @@ func evaluateOffHoursStop(snapshot StagingSnapshot, policy StagingPolicy, schedE
 			scheduleNotice, unitDisplayName(unit), runState, suggestedCap, savingKWRounded, hourlyKWh, shiftKWh, policy.ShiftHours,
 		)
 		preconditions := []string{
-			fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核并完成 TOTP 双因子验证后方可下发 %s 停机指令。", ConfirmationModeManual, suggestedCap),
+			fmt.Sprintf("人工确认模式（%s）：必须经值班主管复核确认后方可下发 %s 停机指令。", ConfirmationModeManual, suggestedCap),
 			"停机前确认现场无临时加班供冷、防冻保护或设备调试需求。",
 			fmt.Sprintf("确认 %s 配套水泵、冷却塔与电动蝶阀联锁逻辑均处于正常受控状态。", unitDisplayName(unit)),
 		}
@@ -2819,7 +2819,7 @@ func evaluateOffHoursStop(snapshot StagingSnapshot, policy StagingPolicy, schedE
 			Kind:                     RecommendationKindOffHoursStop,
 			ConfirmationMode:         ConfirmationModeManual,
 			RequiresSupervisorReview: true,
-			RequiresTOTP:             true,
+			RequiresTOTP:             false,
 			SuggestedCapability:      suggestedCap,
 			SuggestedCommandPointID:  suggestedPointID,
 			TargetAssetID:            targetID,

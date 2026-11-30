@@ -86,28 +86,6 @@ func (m *MemoryAuthorityStore) Get(_ context.Context, tenantID, commandID string
 	return intent, nil
 }
 
-func (m *MemoryAuthorityStore) List(_ context.Context, tenantID, siteID string, limit int) ([]commandmodel.CommandIntent, error) {
-	m.mu.Lock()
-	listErr := m.ListErr
-	ids := append([]string(nil), m.order...)
-	m.mu.Unlock()
-	if listErr != nil {
-		return nil, listErr
-	}
-	if limit <= 0 {
-		limit = 50
-	}
-	out := make([]commandmodel.CommandIntent, 0, limit)
-	for i := len(ids) - 1; i >= 0 && len(out) < limit; i-- {
-		intent, err := m.svc.Get(ids[i])
-		if err != nil || intent.TenantID != tenantID || intent.SiteID != siteID {
-			continue
-		}
-		out = append(out, intent)
-	}
-	return out, nil
-}
-
 func (m *MemoryAuthorityStore) SetControlFailureNotifier(notifier ControlFailureNotifier) {
 	m.svc.SetControlFailureNotifier(notifier)
 }

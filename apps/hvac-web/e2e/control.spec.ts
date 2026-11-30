@@ -39,7 +39,7 @@ test('an operator sets the chilled water setpoint from the device faceplate with
   expect(submitted?.csrfToken).toBeTruthy();
 });
 
-test('stopping a pump asks for the one-time code and a site check, and approving it asks to verify identity again', async ({ page, gateway }) => {
+test('stopping a pump asks for a site check without TOTP, and approving it asks to verify identity again', async ({ page, gateway }) => {
   await page.goto(`/operations/control?site=${SITE_ID}`);
 
   await selectDevice(page, 'CHWP-01');
@@ -48,9 +48,7 @@ test('stopping a pump asks for the one-time code and a site check, and approving
   const confirm = page.getByRole('alertdialog', { name: '停止 CHWP-01？' });
   const submit = confirm.getByRole('button', { name: '提交停止' });
   await expect(submit).toBeDisabled();
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('12a3456');
-  await expect(confirm.getByRole('textbox', { name: '动态口令' })).toHaveValue('123456');
-  await expect(submit).toBeDisabled();
+  await expect(confirm.getByRole('textbox', { name: '动态口令' })).toHaveCount(0);
   await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
   await submit.click();
 
@@ -60,7 +58,8 @@ test('stopping a pump asks for the one-time code and a site check, and approving
   await expect(channel).toContainText('高风险 · 需一人审批 0/1');
   await expect(page.getByRole('group', { name: 'CHWP-01' })).toContainText('待审批');
   const submitted = gateway.writes.find((write) => write.path === '/api/v1/commands');
-  expect(submitted?.body).toMatchObject({ parameters: {}, verificationCode: '123456' });
+  expect(submitted?.body).toMatchObject({ parameters: {} });
+  expect(submitted?.body).not.toHaveProperty('verificationCode');
 
   // The session has no fresh two-step sign-in: confirming the approval dialog hits STEP_UP_REQUIRED and offers to verify.
   await channel.getByRole('button', { name: '批准' }).click();
@@ -91,7 +90,6 @@ test('switching to manual control withdraws the pending command, pauses every de
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
   await faceplate.getByRole('button', { name: '停止' }).click();
   const confirm = page.getByRole('alertdialog');
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('654321');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
   await expect(page.getByRole('region', { name: '阻塞与执行通道' })).toContainText('待审批');
@@ -139,7 +137,6 @@ test('locking a device withdraws its pending command and blocks its faceplate co
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
   await faceplate.getByRole('button', { name: '停止' }).click();
   const confirm = page.getByRole('alertdialog');
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('111222');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
   await expect(pumpCard).toContainText('待审批');
@@ -184,7 +181,6 @@ test('a safe shutdown of the whole site asks for a reason, the code and a site c
   await selectDevice(page, 'CT-01');
   await page.getByRole('complementary', { name: '设备精密操控台' }).getByRole('button', { name: '停止' }).click();
   const confirm = page.getByRole('alertdialog');
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('654321');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
   await expect(page.getByRole('region', { name: '阻塞与执行通道' })).toContainText('待审批');
@@ -247,7 +243,6 @@ test('a unit whose one-click sequence is on its way can be aborted and stopped i
   const unit = page.getByRole('region', { name: 'CHILLER-01' });
   await unit.getByRole('button', { name: '一键停机' }).click();
   const confirm = page.getByRole('alertdialog');
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('778899');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交一键停机' }).click();
   await expect(unit).toContainText('一键启停 · 待审批');
@@ -396,23 +391,18 @@ test('TOTP step-up failure reasons show actionable guidance and MFA enroll link'
     gateway.stepUpFailureReason = reason;
     await faceplate.getByRole('button', { name: '停止' }).click();
     const confirm = page.getByRole('alertdialog');
-    await confirm.getByRole('textbox', { name: '动态口令' }).fill('111222');
     await confirm.getByRole('checkbox').check();
     await confirm.getByRole('button', { name: '提交停止' }).click();
     return confirm;
   };
 
-  await faceplate.getByRole('button', { name: '停止' }).click();
-  const imeConfirm = page.getByRole('alertdialog');
-  const codeInput = imeConfirm.getByRole('textbox', { name: '动态口令' });
-  await codeInput.fill('111222');
-  await imeConfirm.getByRole('checkbox').check();
-  await codeInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229 });
-  expect(gateway.writes.filter((write) => write.path === '/api/v1/commands')).toEqual([]);
-  await imeConfirm.getByRole('button', { name: '取消' }).click();
-
   const invalidConfirm = await submitWithReason('CODE_INVALID');
   await expect(invalidConfirm.getByRole('alert')).toBeVisible();
+  const codeInput = invalidConfirm.getByRole('textbox', { name: '动态口令' });
+  await codeInput.fill('111222');
+  const writesBeforeIme = gateway.writes.filter((write) => write.path === '/api/v1/commands').length;
+  await codeInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229 });
+  expect(gateway.writes.filter((write) => write.path === '/api/v1/commands').length).toBe(writesBeforeIme);
   await invalidConfirm.getByRole('button', { name: '取消' }).click();
 
   const replayedConfirm = await submitWithReason('CODE_REPLAYED');
@@ -582,7 +572,6 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await selectDevice(page, 'CHWP-01');
   await page.getByRole('complementary', { name: '设备精密操控台' }).getByRole('button', { name: '停止' }).click();
   const confirm = page.getByRole('alertdialog', { name: '停止 CHWP-01？' });
-  await confirm.getByRole('textbox', { name: '动态口令' }).fill('123456');
   await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
 

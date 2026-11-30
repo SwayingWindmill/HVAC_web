@@ -336,7 +336,7 @@ func evaluateSubmitGate(in GateInput, profile CapabilityProfile, precond Precond
 			return GateDecision{}, rejectInvalidParameters(GatePhaseSubmit)
 		}
 	}
-	stepUpRequired := (risk == RiskHigh || risk == RiskCritical || in.RequireStepUp) && !in.StepUpVerified
+	stepUpRequired := (risk == RiskCritical || in.RequireStepUp) && !in.StepUpVerified
 	return GateDecision{
 		Risk:             risk,
 		PreconditionMode: precond,
