@@ -292,7 +292,7 @@ export function SiteHolidaysPanel({
           className="sm:max-w-md"
         >
           <DialogHeader>
-            <DialogTitle>确认删除节假日</DialogTitle>
+            <DialogTitle>删除这个节假日？</DialogTitle>
             <DialogDescription>
               {deletingHoliday
                 ? `删除 ${deletingHoliday.holidayDate}（${SITE_CALENDAR_DAY_TYPE_LABEL[deletingHoliday.dayType]}）的覆盖配置后，该日将恢复按常规星期类型匹配分时电价，并触发后台重算。`

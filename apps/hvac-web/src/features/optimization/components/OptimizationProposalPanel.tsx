@@ -182,14 +182,14 @@ export function OptimizationProposalPanel({
           <span className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">冷冻水供水温度</span>
             {change ? (
-              <span className="flex items-center gap-3 text-[34px] leading-10 font-semibold tracking-[-0.03em] tabular-nums">
+              <span className="flex items-center gap-3 text-2xl leading-[29px] font-semibold tracking-[-0.03em] tabular-nums">
                 <span className="text-muted-foreground">{formatDecimal(baseline.supplyTempC, 1)}</span>
-                <ArrowRight className="size-6 text-subtle-foreground" aria-label="→" />
+                <ArrowRight className="size-5 text-subtle-foreground" aria-label="→" />
                 <span className="text-primary">{formatDecimal(candidate.supplyTempC, 1)}</span>
                 <span className="text-sm font-medium tracking-normal text-subtle-foreground">°C</span>
               </span>
             ) : (
-              <span className="text-[34px] leading-10 font-semibold tracking-[-0.03em] tabular-nums">
+              <span className="text-2xl leading-[29px] font-semibold tracking-[-0.03em] tabular-nums">
                 保持 {formatDecimal(baseline.supplyTempC, 1)}<span className="ml-1 text-sm font-medium tracking-normal text-subtle-foreground">°C</span>
               </span>
             )}

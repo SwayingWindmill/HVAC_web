@@ -52,7 +52,7 @@ test('leaving system management with an unsaved registry import asks before drop
   // Switching the page's tab unmounts the form, so it is guarded like leaving the page.
   await page.getByRole('tab', { name: '系统概览', exact: true }).click();
   const confirmation = page.getByRole('alertdialog');
-  await expect(confirmation).toContainText('离开会丢弃未保存内容');
+  await expect(confirmation).toContainText('离开并丢弃未保存的内容？');
   await expect(confirmation).toContainText('站点与设备登记管理');
   await confirmation.getByRole('button', { name: '继续编辑', exact: true }).click();
   await expect(page).toHaveURL(/tab=registry/);

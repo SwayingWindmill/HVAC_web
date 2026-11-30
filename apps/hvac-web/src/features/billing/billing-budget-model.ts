@@ -70,7 +70,7 @@ export const ACCOUNTING_RECALC_GRANULARITY_SHORT_LABEL: Readonly<
 
 export const METER_SCOPE_LABEL: Readonly<Record<UtilityBillMeterScope, string>> = {
   CHILLER_PLANT: '冷站专变',
-  WHOLE_BUILDING: '整栋总表',
+  WHOLE_BUILDING: '整栋总电表',
 };
 
 export const BASIC_CHARGE_MODE_LABEL: Readonly<Record<UtilityBillBasicChargeMode, string>> = {

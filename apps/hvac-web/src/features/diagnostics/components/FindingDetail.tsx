@@ -74,7 +74,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-muted/40 px-4 py-3 text-sm">
           <div className="flex flex-col gap-1">
             <span className="font-medium text-foreground">
-              {clock(finding.evaluationFrom, site.timezone)} – {clock(finding.evaluationTo, site.timezone)} 期间计量偏差比 {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}（阈值 {formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}）
+              {clock(finding.evaluationFrom, site.timezone)} – {clock(finding.evaluationTo, site.timezone)} 期间计量偏差比 {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，超出阈值
             </span>
             <span className="text-xs text-muted-foreground">请对照用能分析中的整栋表计与设备读数变化，排查互感器变比、通信丢包或未纳管负荷。</span>
           </div>
@@ -103,7 +103,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
             { key: 'minimum', label: '最低温差 (K)', type: 'line', color: 'var(--chart-2)', dashed: true },
           ]}
           referenceLines={[
-            { y: finding.thresholdValue, label: `阈值 ${formatDecimal(finding.thresholdValue, 1)}`, color: 'var(--destructive)' },
+            { y: finding.thresholdValue, label: '阈值', color: 'var(--destructive)' },
             ...(rule ? [{ y: rule.designValue, label: `设计 ${rule.designValue}` }] : []),
             ...(marked ? [{ x: clock(marked.periodStart, site.timezone), label: '诊断', color: 'var(--foreground)' }] : []),
           ]}
@@ -189,7 +189,7 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
             <InfoTip>诊断结论是根据运行数据推断的，处理前请到现场核实</InfoTip>
           </h2>
           <p className="text-sm leading-[22px] text-secondary-foreground">
-            最近 {windowMinutes} 分钟{metricName} {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，{deviationLabel} {formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}
+            最近 {windowMinutes} 分钟{metricName} {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，{deviationLabel}
             {rule ? `（设计 ${rule.designValue} ${rule.unit}）` : ''}。
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">

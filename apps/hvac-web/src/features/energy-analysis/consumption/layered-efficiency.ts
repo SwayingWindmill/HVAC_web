@@ -34,10 +34,10 @@ export interface MeterBalance {
 }
 
 export const METER_BALANCE_LABEL: Readonly<Record<MeterBalanceStatus, string>> = {
-  NO_MAIN_METER: '暂无冷站主计量',
-  BALANCED: '主配电平衡',
+  NO_MAIN_METER: '暂无空调总电表读数',
+  BALANCED: '总电表与设备电表合计一致',
   UNMETERED_GAP: '存在未计量差额',
-  SUBMETER_EXCEEDS_MAIN: '设备合计高于主计量',
+  SUBMETER_EXCEEDS_MAIN: '设备电表合计高于总电表',
 };
 
 function meteredCategoryEnergy(

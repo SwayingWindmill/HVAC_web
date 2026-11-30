@@ -4,6 +4,7 @@ import { Activity, LineChart, Plus, Radio, Trash2 } from 'lucide-react';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import type { Device, GatewayWaveformRule, TelemetryPoint, WaveformTriggerType } from '@/api/generated/platformGateway.gen';
 import { Panel } from '@/blocks/panel';
+import { resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
 import { ConfirmDiscardDialog } from '@/components/confirm-discard-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +15,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   WAVEFORM_SOURCE_LABELS,
   WAVEFORM_STATUS_LABELS,
@@ -26,6 +26,12 @@ import {
 } from '@/features/connectivity/gateway-remote-diagnostics-api';
 import { WaveformCaptureChartDialog } from './WaveformCaptureChartDialog';
 
+/** A point's operator name; a code the plant vocabulary cannot name is never shown raw. */
+function pointLabel(point: { readonly pointCode: string; readonly displayName?: string | null }): string {
+  const label = resolveTelemetryPointLabel(point);
+  return label === point.pointCode ? '未命名点位' : label;
+}
+
 function formatClock(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('zh-CN', {
     timeZone,
@@ -36,28 +42,6 @@ function formatClock(iso: string, timeZone: string): string {
     second: '2-digit',
     hour12: false,
   }).format(new Date(iso));
-}
-
-export function DiagnosticsViewToggle({
-  view,
-  onChange,
-}: {
-  readonly view: 'findings' | 'waveforms';
-  readonly onChange: (next: 'findings' | 'waveforms') => void;
-}) {
-  return (
-    <ToggleGroup
-      type="single"
-      value={view}
-      onValueChange={(v) => {
-        if (v === 'findings' || v === 'waveforms') onChange(v);
-      }}
-      aria-label="诊断工作区视图切换"
-    >
-      <ToggleGroupItem value="findings">诊断结论</ToggleGroupItem>
-      <ToggleGroupItem value="waveforms">高频波形抓拍</ToggleGroupItem>
-    </ToggleGroup>
-  );
 }
 
 export function WaveformCapturePanel({
@@ -96,6 +80,11 @@ export function WaveformCapturePanel({
     }
     return map;
   }, [devices, telemetryPoints]);
+  const deviceNameByCode = useMemo(() => new Map(devices.map((d) => [d.code, d.displayName || '未命名设备'])), [devices]);
+  const pointName = (code: string, point: string): string => {
+    const registered = pointsByDeviceCode.get(code)?.find((pt) => pt.pointCode === point);
+    return pointLabel({ pointCode: point, displayName: registered?.displayName });
+  };
   const queryClient = useQueryClient();
   const [selectedGatewayId, setSelectedGatewayId] = useState(() => gateways[0]?.id ?? '');
   const activeGatewayId = gateways.some((g) => g.id === selectedGatewayId)
@@ -292,6 +281,9 @@ export function WaveformCapturePanel({
               <p className="text-xs text-muted-foreground">
                 常规数据仍低频降采样上云；越限、跳机或突变时自动抽取故障前后 1Hz 环形缓存波形回流。
               </p>
+              {!canWrite ? (
+                <p className="text-xs text-muted-foreground">当前账号没有网关诊断操作权限，只能查看规则和波形，不能抓拍、新增、停用或删除规则。</p>
+              ) : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -337,8 +329,8 @@ export function WaveformCapturePanel({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold">{rule.ruleName}</span>
                       <Badge variant="outline">{WAVEFORM_TRIGGER_LABELS[rule.triggerType]}</Badge>
-                      <span className="font-mono text-muted-foreground">
-                        {rule.deviceCode}.{rule.pointCode}
+                      <span className="text-muted-foreground">
+                        {`${deviceNameByCode.get(rule.deviceCode) ?? '未登记设备'} · ${pointName(rule.deviceCode, rule.pointCode)}`}
                       </span>
                     </div>
                     <div className="text-muted-foreground tabular-nums">
@@ -478,7 +470,7 @@ export function WaveformCapturePanel({
                   <SelectContent>
                     {(pointsByDeviceCode.get(deviceCode) ?? []).map((pt) => (
                       <SelectItem key={pt.id} value={pt.pointCode}>
-                        {pt.displayName ? `${pt.displayName} (${pt.pointCode})` : pt.pointCode}
+                        {pointLabel(pt)}
                       </SelectItem>
                     ))}
                   </SelectContent>

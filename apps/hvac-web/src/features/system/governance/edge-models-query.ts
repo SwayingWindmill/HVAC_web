@@ -11,6 +11,7 @@ import {
   type RollbackEdgeModelRequest,
 } from '@/api/generated/platformGateway.gen';
 import { platformGatewayClient as client } from '@/api/platform-client';
+import { resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
 
 export const edgeModelKeys = {
   all: ['edge-models'] as const,
@@ -78,7 +79,7 @@ export async function recordEdgeModelEvaluation(
 }
 
 export function formatDomainLabel(domain: EdgeModelDomain): string {
-  return domain === 'EDGE_FDD' ? '端侧故障诊断' : '端侧节能寻优';
+  return domain === 'EDGE_FDD' ? '端侧故障诊断' : '端侧节能优化';
 }
 
 export function formatApprovalStatusLabel(status: string): string {
@@ -146,9 +147,19 @@ function fmtNum(val: number | null | undefined, unit = ''): string {
   return `${val}${unit}`;
 }
 
-function fmtList(values: readonly number[] | readonly string[] | undefined): string {
+function fmtList(values: readonly number[] | undefined): string {
   if (!values || values.length === 0) return '未设定';
   return values.join(', ');
+}
+
+/** Target points by name; codes the plant vocabulary does not name are counted, never shown raw. */
+function describeTargetPoints(codes: readonly string[] | undefined): string {
+  if (!codes || codes.length === 0) return '未设定';
+  const names = codes
+    .map((pointCode) => resolveTelemetryPointLabel({ pointCode }))
+    .filter((label, index) => label !== codes[index]);
+  const unnamed = codes.length - names.length;
+  return [...names, ...(unnamed > 0 ? [`${unnamed} 个未命名点位`] : [])].join('、');
 }
 
 export function buildHyperparamDiff(
@@ -169,13 +180,14 @@ export function buildHyperparamDiff(
     { key: 'pidKp', label: 'PID 比例系数 (Kp)', b: fmtNum(b.pidKp), t: fmtNum(t.pidKp) },
     { key: 'fddDeltaT', label: '诊断最小温差阈值 (K)', b: fmtNum(b.fddDeltaTMinK, ' K'), t: fmtNum(t.fddDeltaTMinK, ' K') },
     { key: 'copCoeffs', label: 'COP 性能曲线系数', b: fmtList(b.copCoefficients), t: fmtList(t.copCoefficients) },
-    { key: 'points', label: '目标调控点位', b: fmtList(b.targetPointCodes), t: fmtList(t.targetPointCodes) },
+    { key: 'points', label: '目标调控点位', b: describeTargetPoints(b.targetPointCodes), t: describeTargetPoints(t.targetPointCodes) },
   ];
+  const samePoints = (b.targetPointCodes ?? []).join('\n') === (t.targetPointCodes ?? []).join('\n');
   return defs.map((item) => ({
     key: item.key,
     label: item.label,
     baseValue: item.b,
     targetValue: item.t,
-    changed: item.b !== item.t,
+    changed: item.key === 'points' ? !samePoints : item.b !== item.t,
   }));
 }

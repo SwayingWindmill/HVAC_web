@@ -317,14 +317,7 @@ export function RegistryTemplateWorkbench({ site, model, capabilities, csrfToken
         header: '应用对象',
         cell: ({ row }) => {
           const label = targetLabelById.get(row.original.targetId);
-          return (
-            <div>
-              <strong className="block text-sm">{label ?? row.original.targetId.slice(0, 8)}</strong>
-              {!label ? (
-                <span className="font-mono text-xs text-muted-foreground">{row.original.targetId}</span>
-              ) : null}
-            </div>
-          );
+          return <strong className="block text-sm">{label ?? '已不在登记列表中的对象'}</strong>;
         },
       },
       {

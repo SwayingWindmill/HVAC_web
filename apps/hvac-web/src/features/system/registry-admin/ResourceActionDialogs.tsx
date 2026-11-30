@@ -135,7 +135,7 @@ export function ResourceRetireDialog({
           onInteractOutside={(event) => { if (working) event.preventDefault(); }}
         >
           <DialogHeader>
-            <DialogTitle>{retireTarget ? RESOURCE_COPY[retireTarget.type].retireTitle : ''}</DialogTitle>
+            <DialogTitle>{retireTarget ? `${RESOURCE_COPY[retireTarget.type].retireTitle}？` : ''}</DialogTitle>
             <DialogDescription>执行前会先检查活动关联；存在活动关联时不会变更原有登记。</DialogDescription>
           </DialogHeader>
           <Alert>

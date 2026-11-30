@@ -90,7 +90,7 @@ export function ReportSheet({ label, kicker, title, period, status, archived, fo
       <header className="flex items-start justify-between gap-6 px-10 pt-9 pb-7">
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">{kicker}</span>
-          <h2 className="text-[26px] leading-8 font-bold tracking-[-0.03em]">{title}</h2>
+          <h2 className="text-2xl leading-[29px] font-semibold tracking-[-0.03em]">{title}</h2>
           <p className="text-sm text-muted-foreground tabular-nums">{period}</p>
         </div>
         <span className="flex max-w-[360px] flex-col items-end gap-1.5 text-right">
@@ -328,8 +328,8 @@ export function OperationsGrid({ alarms, orders, findings, findingsUnavailable, 
 const REPORT_BALANCE_BADGE: Readonly<Record<string, { label: string; variant: 'success' | 'warning' | 'destructive' | 'outline'; className: string }>> = {
   BALANCED: { label: '● 平衡', variant: 'success', className: 'text-success-text' },
   UNMETERED_GAP: { label: '■ 未计量差额偏大', variant: 'warning', className: 'text-warning-text' },
-  SUBMETER_EXCEEDS_MAIN: { label: '▲ 设备合计高于主计量', variant: 'destructive', className: 'text-destructive-text' },
-  NO_MAIN_METER: { label: '○ 暂无冷站主计量', variant: 'outline', className: 'text-muted-foreground' },
+  SUBMETER_EXCEEDS_MAIN: { label: '▲ 设备电表合计高于总电表', variant: 'destructive', className: 'text-destructive-text' },
+  NO_MAIN_METER: { label: '○ 暂无空调总电表读数', variant: 'outline', className: 'text-muted-foreground' },
   SYNTHESIZED: { label: '○ 合成总计量', variant: 'outline', className: 'text-muted-foreground' },
 };
 
@@ -380,7 +380,7 @@ export function EfficiencyAndAnchorsSection({
   if (isFiniteNum(layeredEfficiency?.chilledPumpWTF)) {
     figures.push({
       key: 'chilledPumpWTF',
-      label: '冷冻泵 WTF',
+      label: '冷冻泵输送系数',
       value: formatDecimal(layeredEfficiency.chilledPumpWTF, 1),
       note: '供冷量 ÷ 冷冻水泵用电',
     });
@@ -388,7 +388,7 @@ export function EfficiencyAndAnchorsSection({
   if (isFiniteNum(layeredEfficiency?.coolingPumpWTF)) {
     figures.push({
       key: 'coolingPumpWTF',
-      label: '冷却泵 WTF',
+      label: '冷却泵输送系数',
       value: formatDecimal(layeredEfficiency.coolingPumpWTF, 1),
       note: '供冷量 ÷ 冷却水泵用电',
     });
@@ -473,7 +473,7 @@ export function EfficiencyAndAnchorsSection({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Badge variant={balanceMeta.variant}>{balanceMeta.label}</Badge>
             <span>
-              主配电平衡差额{' '}
+              总电表与设备电表差额{' '}
               <strong className={cn('font-medium', balanceMeta.className)}>
                 {isFiniteNum(meterBalance.diffKWh) ? formatSignedDiff(meterBalance.diffKWh) : '—'}
                 {isFiniteNum(meterBalance.imbalanceRatio) ? `（${formatSignedRatio(meterBalance.imbalanceRatio)}）` : ''}
@@ -483,12 +483,12 @@ export function EfficiencyAndAnchorsSection({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {isFiniteNum(meterBalance.siteKWh) ? (
               <span>
-                冷站主计量 <strong className="font-medium text-foreground">{formatReportEnergy(meterBalance.siteKWh)}</strong>
+                空调总用电 <strong className="font-medium text-foreground">{formatReportEnergy(meterBalance.siteKWh)}</strong>
               </span>
             ) : null}
             {isFiniteNum(meterBalance.submeterSumKWh) ? (
               <span>
-                设备计量合计 <strong className="font-medium text-foreground">{formatReportEnergy(meterBalance.submeterSumKWh)}</strong>
+                设备电表合计 <strong className="font-medium text-foreground">{formatReportEnergy(meterBalance.submeterSumKWh)}</strong>
               </span>
             ) : null}
           </div>

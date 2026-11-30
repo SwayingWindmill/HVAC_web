@@ -10,7 +10,7 @@ test('a finding states its measurement against the threshold and opens its cause
   const item = findings.getByRole('button', { name: /冷冻水低温差/ });
   await expect(item).toHaveCount(1);
   await expect(item).toContainText('BTU-METER-01');
-  await expect(item).toContainText('3.4 / 3.5 K');
+  await expect(item).toContainText('3.4 K');
   await expect(item).toContainText('轻微偏离');
 
   await item.click();
