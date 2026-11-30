@@ -59,7 +59,8 @@ async function send<T>(path: string, request: GatewayRequest<T> = {}): Promise<T
   if (result.kind === 'routeMissing') throw new CommandRequestError(result.status, undefined, ROUTE_MISSING_MESSAGE);
   const code = result.kind === 'unavailable' ? undefined : result.problem.code;
   const reason = result.kind === 'unavailable' ? undefined : result.problem.reason;
-  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '指令服务暂时不可用，请稍后再试' : '指令没有被接受，请刷新后再试'), reason);
+  const title = result.kind === 'unavailable' ? undefined : result.problem.title;
+  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '指令服务暂时不可用，请稍后再试' : '指令没有被接受，请刷新后再试', title), reason);
 }
 
 const idempotencyKey = () => `command-${crypto.randomUUID()}`;

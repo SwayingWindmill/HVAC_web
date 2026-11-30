@@ -187,7 +187,7 @@ export function evaluateDeviceGates(input: EvaluateDeviceGatesInput): DeviceGate
     : safetyLocked
       ? '安全联锁锁定中，不能人工操作'
       : priorityLock
-        ? `${DEVICE_PRIORITY_TIER_LABEL[priorityLock.lockedPriority]}锁（${formatLockRemaining(priorityLock.lockedUntil, nowMs)}）`
+        ? `优先级锁：${DEVICE_PRIORITY_TIER_LABEL[priorityLock.lockedPriority]}及以上（${formatLockRemaining(priorityLock.lockedUntil, nowMs)}）`
         : '未挂牌锁定';
   const gate2: ControlGateCheck = {
     index: 2,

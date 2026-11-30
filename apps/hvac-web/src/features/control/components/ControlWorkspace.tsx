@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { GitBranch, TableProperties, Terminal, TriangleAlert } from 'lucide-react';
+import { History, Power, RefreshCw, Terminal, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { FocusHeading } from '@/app/FocusHeading';
@@ -9,6 +9,7 @@ import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { deviceStatus, formatClock, LiveIndicator } from '@/features/operations/realtime/device-presentation';
 import { buildHydraulicSchematic } from '@/features/operations/realtime/hydraulic-schematic-model';
 import { useRealtimePlant } from '@/features/operations/realtime/use-realtime-plant';
 import { siteAutoControlLeaseQuery } from '@/features/optimization/auto-control-api';
@@ -29,7 +30,7 @@ import { commandSummary, needsPerson, STATUS_PRESENTATION } from '../command-pre
 import { isSingleLoopCombined } from '../control-gates';
 import { commandLabels, controlTargets, hasEmergencyRelease, plantUnits, type ControlTarget, type PlantUnit } from '../control-model';
 import { activeLocks, activePriorityLocks, controlAlarmDeadLettersQuery, siteControlStateQuery, type SiteControlMode } from '../control-state';
-import { ActiveCommandChannel } from './ActiveCommandChannel';
+import { ActiveCommandChannel, type FaultedDevice } from './ActiveCommandChannel';
 import { CommandActionConfirmDialog, type PendingCommandAction } from './CommandActionConfirmDialog';
 import { commandFailure, ConfirmCommand, type PendingCommand } from './CommandConfirmation';
 import { CommandHistoryDrawer, CommandSheet, StepUpDialog, type CommandActions, type ControlLogFilter } from './CommandLog';
@@ -40,6 +41,9 @@ import { PlantSwissTable } from './PlantSwissTable';
 import { PlantTopologyCanvas, unitHasAbnormality, type CanvasSharedProps } from './PlantTopologyCanvas';
 import { PriorityLockDialog } from './PriorityLockDialog';
 import { SiteShutdownDialog, type ShutdownSubject } from './SiteShutdown';
+
+const SEGMENTED = 'rounded-lg border border-border bg-muted p-0.5';
+const SEGMENT_ITEM = 'h-[30px] rounded-md px-3 text-[13px] font-medium text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs';
 
 const siteRoute = getRouteApi('/_app/_site');
 const pageRoute = getRouteApi('/_app/_site/operations/control');
@@ -249,6 +253,17 @@ export function ControlWorkspace() {
     onInspect: inspect,
   };
 
+  const faults: FaultedDevice[] = targets.flatMap((target) => {
+    const device = devices.get(target.deviceId);
+    if (device?.runState !== 'FAULT') return [];
+    return [{
+      assetId: target.assetId,
+      assetName: target.assetName,
+      statusLabel: deviceStatus(device).label,
+      unitName: unitNameByAssetId.get(target.assetId) ?? site.displayName,
+    }];
+  });
+
   const combinedSingle = isSingleLoopCombined(grouped.units, grouped.others);
   const abnormalUnitCount = grouped.units.filter((unit) =>
     unitHasAbnormality(unit, combinedSingle ? grouped.others : [], sharedCanvasProps),
@@ -257,16 +272,48 @@ export function ControlWorkspace() {
   const drawerOpen = historyOpen || search.status !== undefined;
 
   return (
-    <Main fluid className="min-h-0 flex-1 gap-0 bg-card px-0 pt-0 pb-0">
-      <FocusHeading className="sr-only">运行控制</FocusHeading>
+    <Main fluid className="min-h-0 flex-1 gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <FocusHeading className="text-[26px] leading-8 font-bold tracking-[-0.03em] text-foreground">运行控制</FocusHeading>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <LiveIndicator mode={liveMode} />
+            {plant.latestSampleAt ? <span>数据 <span className="font-mono">{formatClock(plant.latestSampleAt, site.timezone)}</span></span> : null}
+          </span>
+          <Button type="button" variant="outline" size="icon" aria-label="刷新" title="刷新" onClick={refreshAll}>
+            <RefreshCw />
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setHistoryOpen(true)}>
+            <History data-icon="inline-start" />
+            指令记录 <span className="font-mono text-subtle-foreground">{list.length}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-destructive/45 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+            disabled={!canManage}
+            title={canManage ? '安全停机或紧急全断站点' : '你没有停机的权限'}
+            onClick={() =>
+              setShutdown({
+                kind: 'site',
+                emergencyAvailable: model ? hasEmergencyRelease(model) : false,
+                withdrawCount: list.filter((command) => WITHDRAWABLE.has(command.status)).length,
+              })
+            }
+          >
+            <Power data-icon="inline-start" />
+            停机…
+          </Button>
+        </div>
+      </div>
 
       {controlState.isPending ? (
-        <Skeleton className="h-[88px] w-full rounded-none border-b border-border" />
+        <Skeleton className="h-[120px] w-full rounded-[10px]" />
       ) : controlState.isError ? (
-        <section aria-label="控制方式" className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-3">
+        <section aria-label="控制方式" className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3">
           <span className="text-sm font-semibold">控制方式暂时读不到</span>
           <span className="text-xs text-muted-foreground">{controlState.error.message}</span>
-          <Button variant="outline" size="sm" className="ml-auto" onClick={() => void controlState.refetch()}>重试</Button>
+          <Button variant="outline" className="ml-auto" onClick={() => void controlState.refetch()}>重试</Button>
         </section>
       ) : (
         <ControlCockpitStrip
@@ -275,8 +322,6 @@ export function ControlWorkspace() {
           devices={devices}
           plant={plant}
           hydraulic={hydraulic}
-          liveMode={liveMode}
-          commandCount={list.length}
           lockCount={locks.size}
           pendingCount={list.filter(needsPerson).length}
           myId={myId}
@@ -284,146 +329,14 @@ export function ControlWorkspace() {
           canManage={canManage}
           autoControlLease={autoControlLease.data}
           onPickMode={setModeTarget}
-          onShutdown={() =>
-            setShutdown({
-              kind: 'site',
-              emergencyAvailable: model ? hasEmergencyRelease(model) : false,
-              withdrawCount: list.filter((command) => WITHDRAWABLE.has(command.status)).length,
-            })
-          }
-          onOpenHistory={() => setHistoryOpen(true)}
-          onRefresh={refreshAll}
         />
-      )}
-
-      <ActiveCommandChannel
-        commands={list}
-        labels={labels}
-        assetIdByDeviceId={interlockFacts.assetIdByDeviceId}
-        timeZone={site.timezone}
-        actions={actions}
-        onSelectAsset={setManualSelectedAssetId}
-        onInspect={inspect}
-      />
-
-      {registry.isPending ? (
-        <div className="grid grid-cols-1 gap-4 p-6 @2xl/main:grid-cols-2 @5xl/main:grid-cols-4">
-          <Skeleton className="h-56" />
-          <Skeleton className="h-56" />
-          <Skeleton className="h-56" />
-          <Skeleton className="h-56" />
-        </div>
-      ) : registry.isError ? (
-        <div className="flex flex-col items-start gap-2 px-6 py-8">
-          <p className="text-sm text-destructive-text">设备清单暂时读不到</p>
-          <Button variant="outline" size="sm" onClick={() => void registry.refetch()}>重试</Button>
-        </div>
-      ) : targets.length === 0 || !selectedTarget ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-14 text-center">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Terminal className="size-[18px]" aria-hidden="true" />
-          </span>
-          <p className="text-sm font-semibold">没有可控制的设备</p>
-          <p className="text-xs text-muted-foreground">设备登记了控制点并关联到资产后，会出现在这里</p>
-        </div>
-      ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border @5xl/main:grid-cols-[minmax(0,1fr)_400px] @5xl/main:divide-x @5xl/main:divide-y-0">
-          <div className="@container/canvas flex min-w-0 flex-col">
-            <div className="flex h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4">
-              <div className="flex items-center gap-2">
-                <ToggleGroup
-                  type="single"
-                  value={viewMode}
-                  aria-label="画布视图"
-                  onValueChange={(value) => { if (value === 'pid' || value === 'swiss') setViewMode(value); }}
-                  className="rounded-md border border-border bg-muted/60 p-0.5"
-                >
-                  <ToggleGroupItem
-                    value="pid"
-                    className="h-6 gap-1 rounded-sm px-2 text-xs font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                  >
-                    <GitBranch className="size-3" aria-hidden="true" />
-                    冷链水路拓扑
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="swiss"
-                    className="h-6 gap-1 rounded-sm px-2 text-xs font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                  >
-                    <TableProperties className="size-3" aria-hidden="true" />
-                    精密横轨表
-                  </ToggleGroupItem>
-                </ToggleGroup>
-
-                <ToggleGroup
-                  type="single"
-                  value={filterMode}
-                  aria-label="机组筛选"
-                  onValueChange={(value) => { if (value === 'all' || value === 'abnormal') setFilterMode(value); }}
-                  className="hidden rounded-md border border-border bg-muted/60 p-0.5 sm:inline-flex"
-                >
-                  <ToggleGroupItem
-                    value="all"
-                    className="h-6 rounded-sm px-2 text-xs font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                  >
-                    全部 ({groupCount})
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="abnormal"
-                    className="h-6 rounded-sm px-2 text-xs font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                  >
-                    异常与锁定 ({abnormalUnitCount})
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </div>
-
-              <div className="hidden items-center gap-3 text-[11px] text-muted-foreground @2xl/canvas:flex">
-                <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 bg-chart-2" aria-hidden="true" />冷却水路</span>
-                <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 bg-primary" aria-hidden="true" />冷冻水路</span>
-                <span className="inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-success" aria-hidden="true" />运行</span>
-              </div>
-            </div>
-
-            {viewMode === 'pid' ? (
-              <PlantTopologyCanvas shared={sharedCanvasProps} />
-            ) : (
-              <PlantSwissTable shared={sharedCanvasProps} />
-            )}
-          </div>
-
-          <DeviceFaceplate
-            target={selectedTarget}
-            unitName={unitNameByAssetId.get(selectedTarget.assetId) ?? site.displayName}
-            device={devices.get(selectedTarget.deviceId)}
-            mode={mode}
-            maintenance={controlState.data?.activeMaintenanceWindow ?? null}
-            locks={locks}
-            priorityLocks={priorityLocks}
-            commands={list}
-            allTargets={targets}
-            runStateByDeviceCode={interlockFacts.runStateByDeviceCode}
-            nameByDeviceCode={interlockFacts.nameByDeviceCode}
-            deviceIdByCode={interlockFacts.deviceIdByCode}
-            labels={labels}
-            actions={actions}
-            myId={myId}
-            timeZone={site.timezone}
-            nowMs={now}
-            canManage={canManage}
-            onSelectAsset={setManualSelectedAssetId}
-            onCommand={setPending}
-            onLock={setLockTarget}
-            onPriorityLock={setPriorityLockTarget}
-            onInspect={inspect}
-            onOpenHistory={() => setHistoryOpen(true)}
-          />
-        </div>
       )}
 
       {canManage && deadLetters.data && deadLetters.data.length > 0 ? (
         <div
           role="status"
           aria-label="控制告警死信提示"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-warning/35 bg-warning-soft/45 px-4 py-1.5 text-xs text-foreground"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-warning/35 bg-warning-soft/45 px-4 py-2 text-xs text-foreground"
         >
           <span className="flex items-center gap-2">
             <TriangleAlert className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
@@ -436,6 +349,105 @@ export function ControlWorkspace() {
           </PanelLink>
         </div>
       ) : null}
+
+      {registry.isPending ? (
+        <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_352px]">
+          <Skeleton className="h-[480px] rounded-[10px]" />
+          <Skeleton className="h-[480px] rounded-[10px]" />
+        </div>
+      ) : registry.isError ? (
+        <div className="flex flex-col items-start gap-2 rounded-[10px] border border-border bg-card px-6 py-8">
+          <p className="text-sm text-destructive-text">设备清单暂时读不到</p>
+          <Button variant="outline" onClick={() => void registry.refetch()}>重试</Button>
+        </div>
+      ) : targets.length === 0 || !selectedTarget ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-6 py-14 text-center">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <Terminal className="size-[18px]" aria-hidden="true" />
+          </span>
+          <p className="text-sm font-semibold">没有可控制的设备</p>
+          <p className="text-xs text-muted-foreground">设备登记了控制点并关联到资产后，会出现在这里</p>
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_352px]">
+          <section aria-label="冷站水路" className="@container/canvas flex min-w-0 flex-col rounded-[10px] border border-border bg-card shadow-xs">
+            <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider px-4 py-2">
+              <h2 className="text-sm font-semibold">冷站水路</h2>
+              <ToggleGroup
+                type="single"
+                value={viewMode}
+                aria-label="画布视图"
+                onValueChange={(value) => { if (value === 'pid' || value === 'swiss') setViewMode(value); }}
+                className={SEGMENTED}
+              >
+                <ToggleGroupItem value="pid" className={SEGMENT_ITEM}>示意图</ToggleGroupItem>
+                <ToggleGroupItem value="swiss" className={SEGMENT_ITEM}>列表</ToggleGroupItem>
+              </ToggleGroup>
+              <ToggleGroup
+                type="single"
+                value={filterMode}
+                aria-label="机组筛选"
+                onValueChange={(value) => { if (value === 'all' || value === 'abnormal') setFilterMode(value); }}
+                className={SEGMENTED}
+              >
+                <ToggleGroupItem value="all" className={SEGMENT_ITEM}>全部 {groupCount}</ToggleGroupItem>
+                <ToggleGroupItem value="abnormal" className={SEGMENT_ITEM}>异常与锁定 {abnormalUnitCount}</ToggleGroupItem>
+              </ToggleGroup>
+              <div aria-hidden="true" className="ml-auto hidden items-center gap-3 text-[11px] font-medium text-subtle-foreground @2xl/canvas:flex">
+                <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-[3px] bg-secondary-foreground" />运行</span>
+                <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-[3px] border border-dashed border-input-hover" />停止</span>
+                <span className="text-destructive-text">◆ 故障</span>
+                <span>▨ 锁定</span>
+              </div>
+            </div>
+
+            {viewMode === 'pid' ? (
+              <PlantTopologyCanvas shared={sharedCanvasProps} />
+            ) : (
+              <PlantSwissTable shared={sharedCanvasProps} />
+            )}
+          </section>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <ActiveCommandChannel
+              commands={list}
+              faults={faults}
+              labels={labels}
+              assetIdByDeviceId={interlockFacts.assetIdByDeviceId}
+              timeZone={site.timezone}
+              actions={actions}
+              onSelectAsset={setManualSelectedAssetId}
+              onInspect={inspect}
+            />
+            <DeviceFaceplate
+              target={selectedTarget}
+              unitName={unitNameByAssetId.get(selectedTarget.assetId) ?? site.displayName}
+              device={devices.get(selectedTarget.deviceId)}
+              mode={mode}
+              maintenance={controlState.data?.activeMaintenanceWindow ?? null}
+              locks={locks}
+              priorityLocks={priorityLocks}
+              commands={list}
+              allTargets={targets}
+              runStateByDeviceCode={interlockFacts.runStateByDeviceCode}
+              nameByDeviceCode={interlockFacts.nameByDeviceCode}
+              deviceIdByCode={interlockFacts.deviceIdByCode}
+              labels={labels}
+              actions={actions}
+              myId={myId}
+              timeZone={site.timezone}
+              nowMs={now}
+              canManage={canManage}
+              onSelectAsset={setManualSelectedAssetId}
+              onCommand={setPending}
+              onLock={setLockTarget}
+              onPriorityLock={setPriorityLockTarget}
+              onInspect={inspect}
+              onOpenHistory={() => setHistoryOpen(true)}
+            />
+          </div>
+        </div>
+      )}
 
       <ConfirmCommand pending={pending} siteId={site.id} csrfToken={csrfToken} onClose={() => setPending(null)} />
       {controlState.data ? (

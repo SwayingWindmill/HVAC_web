@@ -58,7 +58,7 @@ export const LOCK_PRESENTATION: Readonly<Record<Exclude<AssetControlLockMode, 'U
 
 export const REASON_LIMIT = 1000;
 
-/** Plain actor name on control mode and asset lock records without the legacy generic fallback. */
+/** Who set a control mode or asset lock: their name, 我, 其他人员 for an unnamed person, 系统 when no person did. */
 export function controlActorLabel(
   actor: { readonly updatedBy?: string | null; readonly updatedByName?: string | null },
   myId?: string,
@@ -66,5 +66,5 @@ export function controlActorLabel(
   const name = actor.updatedByName?.trim();
   if (name) return name;
   if (myId && actor.updatedBy === myId) return '我';
-  return '系统';
+  return actor.updatedBy ? '其他人员' : '系统';
 }

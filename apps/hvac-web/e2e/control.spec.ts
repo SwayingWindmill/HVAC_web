@@ -30,7 +30,7 @@ test('an operator sets the chilled water setpoint from the device faceplate with
   await expect(confirm.getByRole('textbox', { name: '动态口令' })).toHaveCount(0);
   await confirm.getByRole('button', { name: '确认下发' }).click();
 
-  await page.getByRole('button', { name: /^历史/ }).click();
+  await page.getByRole('button', { name: /^指令记录/ }).click();
   const log = page.getByRole('list', { name: '指令记录' });
   await expect(log.getByRole('listitem').first()).toContainText('CHILLER-01 · 冷冻水出水设定温度 → 7.5 °C');
   await expect(log.getByRole('listitem').first()).toContainText('已执行');
@@ -52,7 +52,7 @@ test('stopping a pump asks for a site check without TOTP, and approving it asks 
   await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
   await submit.click();
 
-  const channel = page.getByRole('region', { name: '阻塞与执行通道' });
+  const channel = page.getByRole('region', { name: '需要处理' });
   await expect(channel).toContainText('停止冷冻水泵');
   await expect(channel).toContainText('待审批');
   await expect(channel).toContainText('高风险 · 需一人审批 0/1');
@@ -73,7 +73,7 @@ test('stopping a pump asks for a site check without TOTP, and approving it asks 
   await page.getByRole('alertdialog', { name: '确认批准下发该控制指令？' }).getByRole('button', { name: '确认批准' }).click();
   await expect(channel).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^历史/ }).click();
+  await page.getByRole('button', { name: /^指令记录/ }).click();
   const stop = page.getByRole('list', { name: '指令记录' }).getByRole('listitem').filter({ hasText: '停止冷冻水泵' });
   await expect(stop).toContainText('已执行');
   await stop.getByRole('button', { name: /停止冷冻水泵/ }).click();
@@ -92,7 +92,7 @@ test('switching to manual control withdraws the pending command, pauses every de
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
-  await expect(page.getByRole('region', { name: '阻塞与执行通道' })).toContainText('待审批');
+  await expect(page.getByRole('region', { name: '需要处理' })).toContainText('待审批');
 
   const bar = page.getByRole('region', { name: '控制方式' });
   await expect(bar).toContainText('远程自动控制');
@@ -115,7 +115,7 @@ test('switching to manual control withdraws the pending command, pauses every de
   await expect(faceplate.getByRole('button', { name: '停止' })).toBeDisabled();
   await expect(faceplate).toContainText('人工接管中，平台不下发指令');
 
-  await page.getByRole('button', { name: /^历史/ }).click();
+  await page.getByRole('button', { name: /^指令记录/ }).click();
   await expect(page.getByRole('list', { name: '指令记录' }).getByRole('listitem').first()).toContainText('已撤回');
   await page.keyboard.press('Escape');
 
@@ -183,9 +183,9 @@ test('a safe shutdown of the whole site asks for a reason, the code and a site c
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('checkbox').check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
-  await expect(page.getByRole('region', { name: '阻塞与执行通道' })).toContainText('待审批');
+  await expect(page.getByRole('region', { name: '需要处理' })).toContainText('待审批');
 
-  await page.getByRole('region', { name: '控制方式' }).getByRole('button', { name: '停机…' }).click();
+  await page.getByRole('button', { name: '停机…' }).click();
   const dialog = page.getByRole('dialog', { name: '安全停机整个站点？' });
   // The recorded plant has no emergency release point, so only the ordered shutdown is offered.
   await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
@@ -212,7 +212,7 @@ test('the emergency cut-off is offered only where the site registers one and nee
   model.counts.points += 1;
   await page.goto(`/operations/control?site=${SITE_ID}`);
 
-  await page.getByRole('region', { name: '控制方式' }).getByRole('button', { name: '停机…' }).click();
+  await page.getByRole('button', { name: '停机…' }).click();
   await page.getByRole('dialog').getByText('紧急全断', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '紧急全断整个站点？' });
   await dialog.getByRole('textbox', { name: '原因' }).fill('冷却塔起火');
@@ -470,7 +470,7 @@ test('command log and drawer show Chinese priority tier and translate DEVICE_PRI
   await setpointInput.press('Enter');
   await page.getByRole('alertdialog').getByRole('button', { name: '确认下发' }).click();
 
-  await page.getByRole('button', { name: /^历史/ }).click();
+  await page.getByRole('button', { name: /^指令记录/ }).click();
   const logItem = page.getByRole('list', { name: '指令记录' }).getByRole('listitem').first();
   await expect(logItem).toContainText('人工干预');
   await expect(logItem).not.toContainText(/MANUAL_OVERRIDE/);
@@ -496,14 +496,14 @@ test('operators can acquire and release device priority locks and replay control
 
   const chillerCard = page.getByRole('group', { name: 'CHILLER-01' });
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
-  await faceplate.getByRole('button', { name: '设置隔离' }).click();
-  const lockDialog = page.getByRole('dialog', { name: /CHILLER-01 优先级仲裁锁/ });
+  await faceplate.getByRole('button', { name: '设置优先级锁…' }).click();
+  const lockDialog = page.getByRole('dialog', { name: /给 CHILLER-01 设置优先级锁？/ });
   await lockDialog.getByText('安全联锁', { exact: true }).click();
   await lockDialog.getByRole('button', { name: '30 分钟' }).click();
   await lockDialog.getByRole('textbox', { name: '锁定原因' }).fill('冷凝器压差高，高优先级保护锁机');
   await lockDialog.getByRole('button', { name: '确认锁定' }).click();
 
-  await expect(page.getByText('已为 CHILLER-01 设置安全联锁锁定')).toBeVisible();
+  await expect(page.getByText('已为 CHILLER-01 设置优先级锁：安全联锁及以上')).toBeVisible();
   await expect(chillerCard).toContainText('安全联锁 · 剩余');
   await expect(chillerCard).not.toContainText(/SAFETY_INTERLOCK/);
 
@@ -514,8 +514,8 @@ test('operators can acquire and release device priority locks and replay control
     reason: '冷凝器压差高，高优先级保护锁机',
   });
 
-  await faceplate.getByRole('button', { name: '管理/解除' }).click();
-  const editDialog = page.getByRole('dialog', { name: /CHILLER-01 优先级仲裁锁/ });
+  await faceplate.getByRole('button', { name: '管理优先级锁…' }).click();
+  const editDialog = page.getByRole('dialog', { name: /给 CHILLER-01 设置优先级锁？/ });
   await expect(editDialog).toContainText('冷凝器压差高，高优先级保护锁机');
   await editDialog.getByRole('textbox', { name: '更新或解除原因' }).fill('压差恢复正常');
   await editDialog.getByRole('button', { name: '解除锁定' }).click();
@@ -560,12 +560,12 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await expect(chwpRow).toContainText(/132\s*m³\/h/);
 
   // Switch between P&ID topology and Swiss tabular views without losing faceplate state.
-  await page.getByRole('radio', { name: '精密横轨表' }).click();
+  await page.getByRole('radio', { name: '列表' }).click();
   await expect(page.getByText('水路设备（点击在右侧细控）')).toBeVisible();
-  await page.getByRole('radio', { name: '冷链水路拓扑' }).click();
+  await page.getByRole('radio', { name: '示意图' }).click();
   await expect(page.getByLabel('冷却水总管')).toBeVisible();
 
-  const shutdownBtnBox = await page.getByRole('region', { name: '控制方式' }).getByRole('button', { name: '停机…' }).boundingBox();
+  const shutdownBtnBox = await page.getByRole('button', { name: '停机…' }).boundingBox();
   expect(shutdownBtnBox).not.toBeNull();
   expect(shutdownBtnBox!.width).toBeLessThan(200);
 
@@ -575,7 +575,7 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
 
-  await expect(page.getByRole('region', { name: '阻塞与执行通道' })).toContainText('待审批');
+  await expect(page.getByRole('region', { name: '需要处理' })).toContainText('待审批');
   await expect(controlLink.locator('..')).toContainText('1');
 
   await page.getByRole('button', { name: 'AI 助手' }).click();

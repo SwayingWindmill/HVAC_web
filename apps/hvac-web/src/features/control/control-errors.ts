@@ -40,10 +40,15 @@ export const CONTROL_ERROR_MESSAGE: Readonly<Record<ControlErrorCode, string>> =
   COMMAND_IDEMPOTENCY_CONFLICT: '同一条指令重复提交了，请刷新指令记录看看是否已经提交。',
 };
 
+/** The gateway refuses non-stop commands inside an operating-schedule maintenance window under COMMAND_CONTROL_LOCKED; only its title tells the two apart. */
+const MAINTENANCE_WINDOW_TITLE = 'Site maintenance window active';
+const MAINTENANCE_WINDOW_MESSAGE = '现在是检修窗口，只能停机和复位，其他指令要等检修结束后再下发。';
+
 const isControlErrorCode = (code: string): code is ControlErrorCode => Object.prototype.hasOwnProperty.call(CONTROL_ERROR_MESSAGE, code);
 
 /** The sentence for a refusal: the known code's, or a generic one; never the Gateway's own text. */
-export function controlErrorMessage(code: string | undefined, fallback: string): string {
+export function controlErrorMessage(code: string | undefined, fallback: string, title?: string): string {
+  if (code === 'COMMAND_CONTROL_LOCKED' && title === MAINTENANCE_WINDOW_TITLE) return MAINTENANCE_WINDOW_MESSAGE;
   return code !== undefined && isControlErrorCode(code) ? CONTROL_ERROR_MESSAGE[code] : fallback;
 }
 
