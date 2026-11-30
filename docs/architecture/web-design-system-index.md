@@ -188,7 +188,7 @@
 | `@/components/ui/button` | `Button` | variant: default \| outline \| secondary \| ghost \| destructive \| link；size: default \| xs \| sm \| lg \| icon \| icon-xs \| icon-sm \| icon-lg；禁用 variant="secondary"（DESIGN.md §4.1）；控制页最小 size="sm" |
 | `@/components/ui/calendar` | `Calendar`, `CalendarDayButton` | — |
 | `@/components/ui/card` | `Card`, `CardAction`, `CardContent`, `CardDescription`, `CardFooter`, `CardHeader`, `CardTitle` | — |
-| `@/components/ui/chart` | `ChartContainer`, `ChartEmptySlotTooltip`, `ChartLegend`, `ChartLegendContent`, `ChartStyle`, `ChartTooltip`, `ChartTooltipContent` | Recharts 封装；单图单单位、不做双 Y 轴 |
+| `@/components/ui/chart` | `ChartContainer`, `ChartEmptySlotTooltip`, `ChartLegend`, `ChartLegendContent`, `ChartStyle`, `ChartTooltip`, `ChartTooltipContent`, `HORIZONTAL_GRID` | Recharts 封装；单图单单位、不做双 Y 轴 |
 | `@/components/ui/checkbox` | `Checkbox` | — |
 | `@/components/ui/collapsible` | `Collapsible`, `CollapsibleContent`, `CollapsibleTrigger` | — |
 | `@/components/ui/command` | `Command`, `CommandDialog`, `CommandEmpty`, `CommandGroup`, `CommandInput`, `CommandItem`, `CommandList`, `CommandSeparator`, `CommandShortcut` | — |

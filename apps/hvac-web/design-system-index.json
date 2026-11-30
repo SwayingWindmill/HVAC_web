@@ -1860,7 +1860,8 @@
         "ChartLegendContent",
         "ChartStyle",
         "ChartTooltip",
-        "ChartTooltipContent"
+        "ChartTooltipContent",
+        "HORIZONTAL_GRID"
       ],
       "variants": {},
       "note": "Recharts 封装；单图单单位、不做双 Y 轴"
