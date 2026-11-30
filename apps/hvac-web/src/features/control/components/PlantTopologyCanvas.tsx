@@ -1,5 +1,6 @@
 import { Play, Square } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { EquipmentTile } from '@/components/hvac/equipment-symbol';
 import { Button } from '@/components/ui/button';
 import { deviceStatus, LowConfidenceBadge, ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { HydraulicSchematicModel } from '@/features/operations/realtime/hydraulic-schematic-model';
@@ -15,7 +16,7 @@ import {
   isSingleLoopCombined,
   orderHydraulicChain,
 } from '../control-gates';
-import { deviceInlineReadings, unitActivePower, type ControlTarget, type PlantUnit } from '../control-model';
+import { controlEquipmentKind, controlEquipmentStatus, deviceInlineReadings, unitActivePower, type ControlTarget, type PlantUnit } from '../control-model';
 import {
   DEVICE_PRIORITY_TIER_LABEL,
   formatLockRemaining,
@@ -27,7 +28,6 @@ import {
   type SiteControlMode,
 } from '../control-state';
 import type { PendingCommand } from './CommandConfirmation';
-import { DeviceSymbol, deviceSymbolState } from './DeviceSymbol';
 
 export interface CanvasSharedProps {
   readonly units: readonly PlantUnit[];
@@ -142,11 +142,11 @@ function TopologyDeviceNode({
   const selected = shared.selectedAssetId === target.assetId;
   const readings = deviceInlineReadings(target, device, target.assetType === 'CHILLER' ? 4 : 2);
   const locked = Boolean(lock && lock.lockMode !== 'UNLOCKED');
-  const symbolState = deviceSymbolState(device, locked);
-  const stateText = locked && lock && lock.lockMode !== 'UNLOCKED'
-    ? `▨ ${LOCK_PRESENTATION[lock.lockMode].label}`
-    : symbolState === 'fault'
-      ? `◆ ${status?.label ?? '故障'}`
+  const equipment = controlEquipmentStatus(device, locked, Boolean(evalRes.openCommand));
+  const stateText = equipment.state === 'fault'
+    ? `◆ ${status?.label ?? '故障'}`
+    : lock && lock.lockMode !== 'UNLOCKED'
+      ? `▨ ${LOCK_PRESENTATION[lock.lockMode].label}`
       : status?.label ?? '暂无数据';
 
   const note = evalRes.openCommand
@@ -168,10 +168,10 @@ function TopologyDeviceNode({
           selected && 'border-primary-line bg-primary-soft hover:bg-primary-soft',
         )}
       >
-        <DeviceSymbol assetType={target.assetType} state={symbolState} pending={Boolean(evalRes.openCommand)} />
+        <EquipmentTile kind={controlEquipmentKind(target.assetType)} status={equipment} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] leading-5 font-semibold text-foreground">{target.assetName}</span>
-          <span className={cn('text-xs leading-[18px]', symbolState === 'fault' ? 'font-semibold text-destructive-text' : 'text-muted-foreground')}>
+          <span className={cn('text-xs leading-[18px]', equipment.state === 'fault' ? 'font-semibold text-destructive-text' : 'text-muted-foreground')}>
             {stateText}
           </span>
           {readings.length > 0 ? (

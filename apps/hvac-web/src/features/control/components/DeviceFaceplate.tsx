@@ -1,5 +1,6 @@
 import { Check, Lock, LockOpen, Minus, Play, Plus, RotateCcw, Send, ShieldAlert, Square, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
+import { EquipmentTile } from '@/components/hvac/equipment-symbol';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -10,7 +11,7 @@ import { cn } from '@/lib/utils';
 import type { Command } from '../command-api';
 import { ACTION_VERB, commandSummary, STATUS_PRESENTATION } from '../command-presentation';
 import { buildActionConfirmation, evaluateDeviceGates, formatRange, type ControlGateCheck } from '../control-gates';
-import { deviceInlineReadings, type ControlAction, type ControlSetting, type ControlTarget } from '../control-model';
+import { controlEquipmentKind, controlEquipmentStatus, deviceInlineReadings, type ControlAction, type ControlSetting, type ControlTarget } from '../control-model';
 import {
   controlActorLabel,
   DEVICE_PRIORITY_TIER_LABEL,
@@ -23,7 +24,6 @@ import {
 } from '../control-state';
 import type { PendingCommand } from './CommandConfirmation';
 import type { CommandActions } from './CommandLog';
-import { DeviceSymbol, deviceSymbolState } from './DeviceSymbol';
 
 const ACTION_BUTTON_LABEL: Readonly<Record<ControlAction['capability'], string>> = {
   START: '启动',
@@ -297,7 +297,6 @@ export function DeviceFaceplate({
   const firstReading = inlineReadings[0]?.reading ?? null;
   const activeLock = lock && lock.lockMode !== 'UNLOCKED' ? lock : undefined;
   const activeLockLabel = lock && lock.lockMode !== 'UNLOCKED' ? LOCK_PRESENTATION[lock.lockMode].label : null;
-  const symbolState = deviceSymbolState(device, Boolean(activeLock));
   const blockingGate = evalRes.blockingGateIndex >= 0 ? evalRes.gates[evalRes.blockingGateIndex] : undefined;
   const summary: { readonly tone: 'muted' | 'warn' | 'fail'; readonly mark: string; readonly text: string } = !action
     ? { tone: 'muted', mark: '—', text: '这台设备没有可远程启停的控制点' }
@@ -316,7 +315,7 @@ export function DeviceFaceplate({
   return (
     <aside aria-label="设备精密操控台" className="flex min-w-0 flex-col rounded-[10px] border border-border bg-card shadow-xs">
       <div className="flex items-center gap-2.5 border-b border-divider px-4 pt-3.5 pb-2.5">
-        <DeviceSymbol assetType={target.assetType} state={symbolState} pending={Boolean(openCommand)} />
+        <EquipmentTile kind={controlEquipmentKind(target.assetType)} status={controlEquipmentStatus(device, Boolean(activeLock), Boolean(openCommand))} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-sm leading-5 font-semibold">{target.assetName}</h2>
           <p className="truncate text-xs leading-[18px] text-muted-foreground">
