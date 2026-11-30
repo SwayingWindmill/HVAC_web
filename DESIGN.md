@@ -5,7 +5,7 @@
 ## 1. 原则
 
 - **令牌名沿用 shadcn/ui 变量**。`--background`、`--primary`、`--muted-foreground` 等名字不变，已安装的组件不用改代码。新增变量都标为“扩展”，在 `@theme inline` 里登记后，就能使用 Tailwind 类名（例如 `bg-primary-soft`、`text-metric-lg`、`max-w-sheet`）。
-- **设计索引查签名，规则看本文件**：`npm run design:index:generate` 从 `global.css`、共享区块、暖通业务组件和带变体的 UI 原语生成 `docs/architecture/web-design-system-index.md`（及 JSON 版），改界面前先查表对齐令牌类名和 Props。共享区块和暖通业务组件采用密封视觉接口（不透传 `className`），定制按 5.7 的四级阶梯走。
+- **设计索引查签名，规则看本文件**：`npm run design:index:generate` 从 `global.css`、共享区块、暖通业务组件和带变体的 UI 原语生成 `docs/architecture/web-design-system-index.md`，改界面前先查表对齐令牌类名和 Props。共享区块和暖通业务组件采用密封视觉接口（不透传 `className`），定制按 5.7 的四级阶梯走。
 - **组件只做组合和定制，不重写**。所有组件都来自项目已安装的 shadcn/ui（radix-nova 风格）和现有封装；外部注册表只新增 3 个组件（见 4.3）。
 - **只有一个强调色**：靛蓝。它只用于四类地方：可点击元素、选中与焦点状态、主数据序列、导航当前项。
 - **语义色只表达状态**，并且同时用形状编码：◆ 紧急、▲ 重要、● 次要、■ 预警、○ 提示。

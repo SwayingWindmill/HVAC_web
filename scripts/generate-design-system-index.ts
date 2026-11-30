@@ -7,7 +7,6 @@ import { SEALED_DESIGN_COMPONENTS } from './lib/design-system-style-contracts.ts
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRoot = resolve(dirname(scriptPath), '..');
 
-const JSON_INDEX_REL = 'apps/hvac-web/design-system-index.json';
 const MD_INDEX_REL = 'docs/architecture/web-design-system-index.md';
 
 const SEALED_NAME_SET = new Set(SEALED_DESIGN_COMPONENTS.map((spec) => spec.name));
@@ -724,21 +723,12 @@ export function validateDesignSystemIndexFreshness(root: string, errors: string[
   const globalCssPath = resolve(root, 'apps/hvac-web/src/global.css');
   if (!existsSync(globalCssPath)) return;
 
-  const index = buildDesignSystemIndex(root);
-  const expectedJson = `${JSON.stringify(index, null, 2)}\n`;
-  const expectedMd = renderDesignSystemIndexMarkdown(index);
-
-  for (const [relPath, expected] of [
-    [JSON_INDEX_REL, expectedJson],
-    [MD_INDEX_REL, expectedMd],
-  ] as const) {
-    const absPath = resolve(root, relPath);
-    const actual = readUtf8IfExists(absPath);
-    if (actual === null) {
-      errors.push(`${relPath} is missing; run \`npm run design:index:generate\` to create it`);
-    } else if (actual !== expected) {
-      errors.push(`${relPath} is stale; run \`npm run design:index:generate\` to sync it with CSS tokens and component sources`);
-    }
+  const expected = renderDesignSystemIndexMarkdown(buildDesignSystemIndex(root));
+  const actual = readUtf8IfExists(resolve(root, MD_INDEX_REL));
+  if (actual === null) {
+    errors.push(`${MD_INDEX_REL} is missing; run \`npm run design:index:generate\` to create it`);
+  } else if (actual !== expected) {
+    errors.push(`${MD_INDEX_REL} is stale; run \`npm run design:index:generate\` to sync it with CSS tokens and component sources`);
   }
 }
 
@@ -760,10 +750,7 @@ function main(): void {
   }
 
   const index = buildDesignSystemIndex(root);
-  const jsonContent = `${JSON.stringify(index, null, 2)}\n`;
-  const mdContent = renderDesignSystemIndexMarkdown(index);
-  writeFileSync(resolve(root, JSON_INDEX_REL), jsonContent, 'utf8');
-  writeFileSync(resolve(root, MD_INDEX_REL), mdContent, 'utf8');
+  writeFileSync(resolve(root, MD_INDEX_REL), renderDesignSystemIndexMarkdown(index), 'utf8');
   console.log(
     `Generated design system index: ${index.tokens.typography.length} typography tokens, ${index.tokens.colors.length} color tokens, ${index.sharedComponents.length} shared components, ${index.uiPrimitives.length} UI primitives.`,
   );

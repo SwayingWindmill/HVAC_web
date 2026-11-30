@@ -13,9 +13,6 @@ test('design system index is deterministic and captures tokens, sealed blocks an
   const second = buildDesignSystemIndex(repoRoot);
   assert.deepEqual(first, second);
 
-  const firstJson = JSON.stringify(first, null, 2);
-  const secondJson = JSON.stringify(second, null, 2);
-  assert.equal(firstJson, secondJson);
 
   const typographyClasses = new Set(first.tokens.typography.map((entry) => entry.className));
   for (const required of ['text-micro', 'text-xs', 'text-sm', 'text-title', 'text-metric-md', 'text-metric-lg', 'text-display']) {
@@ -61,9 +58,7 @@ test('design system index is deterministic and captures tokens, sealed blocks an
   const byteLength = Buffer.byteLength(md, 'utf8');
   assert.ok(byteLength < 24 * 1024, `markdown index should stay well under the 28 KB single-read budget, got ${byteLength} bytes`);
 
-  const diskJson = readFileSync(resolve(repoRoot, 'apps/hvac-web/design-system-index.json'), 'utf8').replaceAll('\r\n', '\n');
   const diskMd = readFileSync(resolve(repoRoot, 'docs/architecture/web-design-system-index.md'), 'utf8').replaceAll('\r\n', '\n');
-  assert.equal(diskJson, `${firstJson}\n`);
   assert.equal(diskMd, md);
 });
 

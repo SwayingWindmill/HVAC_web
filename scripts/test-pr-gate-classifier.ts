@@ -94,7 +94,6 @@ test('package-lock changes compile and unit test without database fan-out', () =
 test('HVAC Web changes select the web unit profile cleanly', () => {
   for (const file of [
     'apps/hvac-web/src/app/router.ts',
-    'apps/hvac-web/design-system-index.json',
     'scripts/check-design-system.ts',
     'scripts/generate-design-system-index.ts',
     'scripts/lib/design-system-style-contracts.ts',

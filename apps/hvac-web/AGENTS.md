@@ -23,7 +23,7 @@ npm run verify:live -- --slug=<标识> --route=<路径>                   # 1440
 
 ## 生成物与跨端联动
 
-- **禁手改生成物**：`src/routeTree.gen.ts`（Vite 插件维护）、`apps/hvac-web/design-system-index.json`、`docs/architecture/web-design-system-index.md`（由 `npm run design:index:generate` 生成）与 `src/api/generated/*.gen.ts`（由根目录 `contracts:generate` / `telemetry:contracts:generate` / `operations-agent:contracts:generate` 生成）。
+- **禁手改生成物**：`src/routeTree.gen.ts`（Vite 插件维护）、`docs/architecture/web-design-system-index.md`（由 `npm run design:index:generate` 生成）与 `src/api/generated/*.gen.ts`（由根目录 `contracts:generate` / `telemetry:contracts:generate` / `operations-agent:contracts:generate` 生成）。
 - **UI 组件新增**：统一执行 `npm run ui:shadcn -- add <组件>`；`src/styles/shadcn-tailwind.css` 须与 `SHADCN_CLI_VERSION` 一致。
 - **共享域联动小程序**：修改 `src/domain/plantTopology.ts`、`src/domain/centralPlantTelemetry.ts`、`src/features/assistant/thread-model.ts`、`src/features/assistant/tool-labels.ts` 或 `src/lib/answer-markdown.ts` 后，必跑 `npm -w @hvac/miniprogram run sync`。
 - **测试桩与验收地图**：改动接口请求/响应时同步更新 `e2e/fixtures/` 与 `e2e/gateway.ts`；新增 `e2e/*.spec.ts` 须在 `.agents/skills/verify/features/` 登记并更新索引；UI 改动须在 1440px 宽度下实看验收。
