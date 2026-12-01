@@ -32,8 +32,8 @@ export const EQUIPMENT_STATE_LABELS: Readonly<Record<EquipmentState, string>> = 
 
 export const EQUIPMENT_COMMANDING_LABEL = '下发中';
 
-/** solid: lit tile, brighter than the canvas in dark mode, darkest in light mode; muted / none recede. */
-export type EquipmentSurface = 'solid' | 'muted' | 'soft' | 'hatch' | 'none';
+/** raised: a card-white tile lifted off the canvas with a full-strength glyph; muted / none sink back. */
+export type EquipmentSurface = 'raised' | 'muted' | 'soft' | 'hatch' | 'none';
 
 export interface EquipmentTileStyle {
   readonly surface: EquipmentSurface;
@@ -44,7 +44,7 @@ export interface EquipmentTileStyle {
 }
 
 const STYLES: Readonly<Record<EquipmentState, EquipmentTileStyle>> = {
-  running: { surface: 'solid', border: 'none', badge: 'none', tone: 'neutral' },
+  running: { surface: 'raised', border: 'solid', badge: 'none', tone: 'neutral' },
   stopped: { surface: 'muted', border: 'dashed', badge: 'none', tone: 'neutral' },
   fault: { surface: 'soft', border: 'solid', badge: 'fault', tone: 'fault' },
   locked: { surface: 'hatch', border: 'solid', badge: 'lock', tone: 'neutral' },

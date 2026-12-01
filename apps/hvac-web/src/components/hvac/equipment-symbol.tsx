@@ -32,10 +32,10 @@ const GLYPHS: Readonly<Record<EquipmentKind, string>> = {
   pipe: 'M1 9h22M1 15h22M8 12h8M13.5 9.8 16 12l-2.5 2.2',
 };
 
-// Running is a lit tile: secondary-foreground (zinc-700 in light) with a near-white glyph; in dark mode the same
-// tokens give a light tile with a dark glyph, so a running unit is always the brightest thing against the canvas.
+// Running is a raised tile: the card surface with a solid edge, a faint shadow and the glyph at full strength. Stopped
+// sinks into a grey, dashed tile with a faded glyph. A row of running units stays quiet; what is off or broken shows.
 const SURFACE: Readonly<Record<EquipmentSurface, { readonly className: string; readonly style?: CSSProperties }>> = {
-  solid: { className: 'bg-secondary-foreground text-secondary shadow-[inset_0_1px_0_color-mix(in_oklab,var(--secondary)_22%,transparent)]' },
+  raised: { className: 'bg-card text-foreground shadow-xs' },
   muted: { className: 'bg-muted text-muted-foreground' },
   soft: { className: 'bg-destructive-soft text-destructive-text' },
   hatch: { className: 'text-muted-foreground', style: { background: 'repeating-linear-gradient(135deg, var(--divider) 0 3px, var(--card) 3px 6px)' } },
