@@ -549,3 +549,9 @@ export function retryEnergyQuery(failureCount: number, error: Error): boolean {
 export function energyRetryDelay(attempt: number): number {
   return Math.min(1000 * 2 ** attempt, 4000);
 }
+
+/** Missing meters as one short phrase: the first two by name, the rest counted, so a long list never floods a line. */
+export function missingMetersText(meters: readonly string[]): string {
+  if (meters.length <= 2) return meters.join('、');
+  return `${meters.slice(0, 2).join('、')} 等 ${meters.length} 个电表`;
+}

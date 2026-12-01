@@ -194,7 +194,7 @@ function MachineCell({ name, note, color }: { readonly name: string; readonly no
   return (
     <span className="flex items-center gap-2.5">
       <span className="size-2 shrink-0 rounded-[2px]" style={{ background: color }} aria-hidden="true" />
-      <span className="font-medium">{name}</span>
+      <span className="max-w-64 truncate font-medium" title={name}>{name}</span>
       <span className="text-xs text-muted-foreground">{note}</span>
     </span>
   );
@@ -306,7 +306,7 @@ export function CategoryTrend({ result, granularity, timeZone }: { readonly resu
   if (!breakdown || breakdown.rows.length === 0) return <p className="px-5 py-10 text-center text-sm text-muted-foreground">所选时段暂无设备电表读数</p>;
   const categories = EQUIPMENT_ORDER.filter((category) => breakdown.items.some((item) => item.category === category));
   return (
-    <div role="region" aria-label="分项趋势" className="grid grid-cols-4 gap-3 p-4">
+    <div role="region" aria-label="分项趋势" className="grid grid-cols-1 gap-3 p-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-4">
       {categories.map((category) => (
         <CategoryBars key={category} category={category} rows={breakdown.rows} labelOf={(key) => bucketName(key, granularity, timeZone)} granularityCopy={TREND_GRANULARITY_COPY[granularity]} />
       ))}

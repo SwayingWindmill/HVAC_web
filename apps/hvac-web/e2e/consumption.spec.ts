@@ -17,13 +17,15 @@ test('energy consumption compares the period with the same span before it, per S
   await energy.getByRole('tab', { name: /综合能效/ }).click();
   await expect(page).toHaveURL(/metric=cop/);
   await expect(energy).toContainText('COP波动范围 3.42 – 3.50 COP');
-  await expect(page.getByTestId('energy-freshness')).toHaveText(' · 数据截至 10/10 15:06');
+  await expect(page.getByTestId('energy-freshness')).toHaveText('数据 15:06');
+  // Every hour was read, so there is no status row; the page stays quiet.
+  await expect(page.getByTestId('consumption-incomplete-notice')).toHaveCount(0);
 
   // The owner prices each hour: 10:00 and 13:00 in peak periods, 11:00 and 12:00 in a flat one,
   // and 100 kWh of 13:00 that no Tariff period covers stays unpriced rather than free.
   const estimate = energy.getByRole('tab', { name: /估算电费/ });
   await expect(estimate).toContainText('¥745');
-  await expect(estimate).toContainText('均价 0.910 元/kWh · 用电 919 kWh');
+  await expect(estimate).toContainText('均价 0.910 元/kWh');
   const details = page.getByRole('region', { name: '能耗明细' });
   // Switching a tab further down the page keeps the reader's place instead of jumping to the top.
   await details.scrollIntoViewIfNeeded();
@@ -74,15 +76,17 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
   await expect(flow).toContainText('空调总用电 3,649 kWh · 设备电表合计 3,601 kWh');
   await expect(flow.getByRole('region', { name: '能流' })).toContainText('未单独计量');
 
-  const layered = page.getByRole('region', { name: '系统能效分层与计量校核' });
-  await expect(layered).toBeVisible();
+  // Beside the flow: each layer's efficiency, and whether the sub-meters add up to the total meter.
+  const layered = page.getByRole('region', { name: '分层能效' });
   await expect(layered).toContainText('冷机 COP');
   await expect(layered).toContainText('冷冻泵输送系数');
   await expect(layered).toContainText('冷却泵输送系数');
   await expect(layered).toContainText('冷却塔电耗占比');
-  await expect(layered).toContainText('● 平衡');
-  await expect(layered).toContainText('空调总用电 3,649 kWh');
-  await expect(layered).toContainText('设备电表合计 3,601 kWh');
+  const balance = page.getByRole('region', { name: '计量校核' });
+  await expect(balance).toContainText('● 平衡');
+  await expect(balance).toContainText('空调总电表3,649 kWh');
+  await expect(balance).toContainText('设备电表合计3,601 kWh');
+  await expect(balance).toContainText('+48 kWh（+1.3%）');
 
   const machines = flow.getByRole('table', { name: '设备用电' }).getByRole('row');
   await expect(machines.nth(1)).toContainText('CHILLER-01冷水机组1,852');
@@ -112,9 +116,8 @@ test('a machine without a sub-meter is shown unmetered and its energy stays unal
   await expect(machines.filter({ hasText: 'CT-01' })).toContainText('没有电表，用电计入未单独计量');
   await expect(machines.last()).toContainText('总电表减各设备电表224');
 
-  const layered = page.getByRole('region', { name: '系统能效分层与计量校核' });
-  await expect(layered).toContainText('■ 未计量差额偏大');
-  await expect(layered).toContainText('冷却塔电耗占比—');
+  await expect(page.getByRole('region', { name: '计量校核' })).toContainText('■ 未计量差额偏大');
+  await expect(page.getByRole('region', { name: '分层能效' })).toContainText('冷却塔电耗占比未单独计量—');
 });
 
 test('without a Tariff on its grid import, the Site energy is not priced', async ({ page, gateway }) => {
