@@ -393,7 +393,7 @@ FORMAT TabSeparated`,
 		return COPAggregate{}, err
 	}
 	if eligible <= 0 || electricKWh <= 0 {
-		return COPAggregate{}, errors.New("COP window has no active cooling/power buckets above standby deadband")
+		return COPAggregate{}, ErrNoActiveCOPBuckets
 	}
 	cop := coolingKWh / electricKWh
 	if math.IsNaN(cop) || math.IsInf(cop, 0) {

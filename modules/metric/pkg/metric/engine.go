@@ -173,7 +173,7 @@ func (e *Engine) Execute(ctx context.Context, request RunRequest) (Result, error
 		}
 	}
 	if binding.QualityPolicy == "STRICT" && quality != "GOOD" {
-		return Result{}, errors.New("metric strict quality policy rejected inputs")
+		return Result{}, ErrStrictQualityRejected
 	}
 	now := e.now().UTC()
 	schedulerJobID := strings.TrimSpace(request.SchedulerJobID)
@@ -201,7 +201,7 @@ func (e *Engine) Execute(ctx context.Context, request RunRequest) (Result, error
 		}
 		quality, completeness = summarize(result.Inputs, binding.QualityPolicy)
 		if binding.QualityPolicy == "STRICT" && quality != "GOOD" {
-			return Result{}, errors.New("metric strict quality policy rejected persisted run inputs")
+			return Result{}, fmt.Errorf("%w: persisted run inputs", ErrStrictQualityRejected)
 		}
 	}
 	result.Value, result.Quality, result.Completeness = value, quality, completeness
