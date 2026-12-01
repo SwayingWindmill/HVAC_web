@@ -1,7 +1,8 @@
 // State logic for the equipment symbol set (DESIGN.md §4.3.3 item 1, §5.4), matching the control-page mockup's
-// "设备符号 × 状态" legend. Every state is told apart three ways: the tile's surface against the canvas, a shape cue
-// (border style, hatch, corner badge) and a Chinese word. Colour carries meaning only for fault; a command in
-// progress is an overlay (primary ring + clock badge) on top of the underlying state, never a state of its own.
+// "设备符号 × 状态" legend. Every state is told apart three ways: its colour, a shape cue (border style, corner badge)
+// and a Chinese word. Running is green, fault red, locked amber; stopped and unknown stay grey, so a standby unit never
+// reads as a problem (red means fault everywhere on the platform, never "stopped"). A command in progress is an
+// overlay (primary ring + clock badge) on top of the underlying state, never a state of its own.
 
 export type EquipmentKind = 'chiller' | 'chilled-water-pump' | 'condenser-pump' | 'cooling-tower' | 'valve' | 'pipe';
 
@@ -32,22 +33,22 @@ export const EQUIPMENT_STATE_LABELS: Readonly<Record<EquipmentState, string>> = 
 
 export const EQUIPMENT_COMMANDING_LABEL = '下发中';
 
-/** raised: a card-white tile lifted off the canvas with a full-strength glyph; muted / none sink back. */
-export type EquipmentSurface = 'raised' | 'muted' | 'soft' | 'hatch' | 'none';
+/** Tile fill: green for running, red for fault, amber for locked; muted / none stay grey. */
+export type EquipmentSurface = 'running' | 'muted' | 'fault' | 'locked' | 'none';
 
 export interface EquipmentTileStyle {
   readonly surface: EquipmentSurface;
   readonly border: 'none' | 'solid' | 'dashed' | 'dotted';
   readonly badge: 'none' | 'fault' | 'lock';
-  /** Only fault is coloured as a problem. */
-  readonly tone: 'neutral' | 'fault';
+  /** The colour family of the border, badge and state word. */
+  readonly tone: 'neutral' | 'running' | 'fault' | 'locked';
 }
 
 const STYLES: Readonly<Record<EquipmentState, EquipmentTileStyle>> = {
-  running: { surface: 'raised', border: 'solid', badge: 'none', tone: 'neutral' },
+  running: { surface: 'running', border: 'solid', badge: 'none', tone: 'running' },
   stopped: { surface: 'muted', border: 'dashed', badge: 'none', tone: 'neutral' },
-  fault: { surface: 'soft', border: 'solid', badge: 'fault', tone: 'fault' },
-  locked: { surface: 'hatch', border: 'solid', badge: 'lock', tone: 'neutral' },
+  fault: { surface: 'fault', border: 'solid', badge: 'fault', tone: 'fault' },
+  locked: { surface: 'locked', border: 'solid', badge: 'lock', tone: 'locked' },
   unknown: { surface: 'none', border: 'dotted', badge: 'none', tone: 'neutral' },
 };
 
