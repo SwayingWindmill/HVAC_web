@@ -771,9 +771,7 @@ func executeMetricJob(ctx context.Context, runtime *runtime, job metric.Schedule
 		logger.Warn("metric_job_complete_failed", "job_id", job.JobID, "error_code", "METRIC_JOB_COMPLETE_FAILED")
 		return
 	}
-	recordMetricWorkerResult(telemetry, "succeeded")
-	_ = telemetry.Metrics.AddCounter("job_succeeded_total", "Succeeded durable Jobs.", map[string]string{"job_type": job.JobType}, 1)
-	logger.Info("metric_job_succeeded", "job_id", job.JobID, "job_type", job.JobType, "attempt_no", job.AttemptNo, "trace_id", job.TraceID)
+	recordMetricJobCompleted(telemetry, logger, job, output)
 }
 
 func executeMetricBusiness(ctx context.Context, runtime *runtime, job metric.SchedulerJob, defaultFinalizationDelay time.Duration) (map[string]any, string, bool, error) {
@@ -877,16 +875,7 @@ func executeMetricBusiness(ctx context.Context, runtime *runtime, job metric.Sch
 		TenantID: job.TenantID, SiteID: job.SiteID, BindingID: payload.BindingID, SchedulerJobID: job.JobID,
 		PeriodStart: period.Start, PeriodEnd: period.End, Reason: reason,
 	})
-	if err != nil {
-		return nil, "METRIC_EXECUTION_FAILED", true, err
-	}
-	return map[string]any{
-		"bindingId":   payload.BindingID,
-		"runId":       result.RunID,
-		"resultId":    result.ResultID,
-		"periodStart": period.Start,
-		"periodEnd":   period.End,
-	}, "", false, nil
+	return classifyMetricExecutionResult(payload.BindingID, period, result, err)
 }
 
 func runtimeMetrics(telemetry *observability.Runtime) *observability.Registry {

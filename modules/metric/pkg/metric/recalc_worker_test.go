@@ -3,6 +3,7 @@ package metric
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -299,6 +300,30 @@ func TestRecalcWorkerSkipsSilentNoObservationPeriodsWithoutFailingSpan(t *testin
 	}
 	if stats.ExecutedRuns != 1 || stats.Succeeded != 1 || stats.Failed != 0 || len(store.completed) != 1 || len(store.failed) != 0 {
 		t.Fatalf("unexpected stats/store for silent hour: stats=%+v completed=%v failed=%v", stats, store.completed, store.failed)
+	}
+
+	// STRICT quality rejection (e.g. mixed LOW_CONFIDENCE cooling intervals) is also skipped cleanly.
+	strictStore := &fakeDirtyWindowStore{
+		due:      store.due,
+		bindings: store.bindings,
+	}
+	strictExec := &fakeSilentHourExecutor{
+		noDataErr: fmt.Errorf("%w: persisted run inputs", ErrStrictQualityRejected),
+	}
+	strictWorker, err := NewRecalcWorker(RecalcWorkerConfig{
+		Store:    strictStore,
+		Executor: strictExec,
+		Now:      func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	strictStats, err := strictWorker.ProcessOnce(context.Background())
+	if err != nil {
+		t.Fatalf("ProcessOnce() unexpected error for strict quality hour: %v", err)
+	}
+	if strictStats.ExecutedRuns != 1 || strictStats.Succeeded != 1 || strictStats.Failed != 0 || len(strictStore.completed) != 1 || len(strictStore.failed) != 0 {
+		t.Fatalf("unexpected stats/store for strict quality hour: stats=%+v completed=%v failed=%v", strictStats, strictStore.completed, strictStore.failed)
 	}
 }
 
