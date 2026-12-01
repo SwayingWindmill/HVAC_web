@@ -1173,6 +1173,7 @@ func (processor *Processor) processEvent(ctx context.Context, gateway Gateway, t
 				HasEventTime:  true,
 				ServerTime:    processor.nowUTC().UnixMilli(),
 				HasServerTime: true,
+				IsLWT:         isLWTEventType(event.EventType) && !isConnect,
 				Online:        isConnect,
 			})
 		}
@@ -1259,19 +1260,6 @@ func (processor *Processor) processStatus(ctx context.Context, gateway Gateway, 
 		}
 	}
 	return ProcessingResult{MessageID: status.MessageID, MessageType: MessageTypeStatus, TraceID: statusTraceID}, nil
-}
-
-func isGatewayDisconnectEvent(rawEventType, rawSourceType string) bool {
-	eventType := strings.ToUpper(strings.TrimSpace(rawEventType))
-	sourceType := strings.ToUpper(strings.TrimSpace(rawSourceType))
-	switch eventType {
-	case "GATEWAY_DISCONNECTED", "LWT", "LAST_WILL":
-		return true
-	case "EXPLICIT_DISCONNECT", "DISCONNECTED", "DISCONNECT", "SESSION_DISCONNECTED", "OFFLINE":
-		return sourceType == "GATEWAY"
-	default:
-		return false
-	}
 }
 
 func isGatewayConnectEvent(rawEventType, rawSourceType string) bool {

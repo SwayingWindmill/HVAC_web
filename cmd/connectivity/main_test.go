@@ -437,6 +437,15 @@ func TestSharedSessionConfigAndOutOfOrderLWTKeepsGatewayOnline(t *testing.T) {
 	if !presence.IsOnline(gwID) || presence.Count() != 1 {
 		t.Fatal("delayed old-session LWT must not flip reconnected gateway offline")
 	}
+
+	// Active session's own pre-baked LWT (lower sequence than GATEWAY_CONNECTED) MUST flip presence offline.
+	activeLWTPayload := `{"schemaVersion":"2.0","messageId":"0194f000-4000-7000-8000-000000000003","gatewayId":"` + gwID + `","timestamp":1730000002000,"sequence":0,"payload":{"eventType":"LWT","sourceType":"GATEWAY","sourceId":"` + gwID + `","eventTime":1730000002000,"severity":"WARNING","data":{"sessionId":"0194f000-5000-7000-8000-000000000002","reason":"broker_connection_lost"}}}`
+	if _, err := processor.Process(context.Background(), "hvac/v1/"+gwID+"/up/event", []byte(activeLWTPayload)); err != nil {
+		t.Fatalf("active session LWT event failed: %v", err)
+	}
+	if presence.IsOnline(gwID) || presence.Count() != 0 {
+		t.Fatal("active session pre-baked LWT must mark gateway offline and decrement online count to 0")
+	}
 }
 
 func TestOpenConcentratorAndSharedSessionLifecycle(t *testing.T) {
