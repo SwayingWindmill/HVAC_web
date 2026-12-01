@@ -2,12 +2,9 @@ import { memo, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { HeatmapChartCard } from "@/components/heatmap-chart-card";
 import { MetricTabsChartCard, type MetricTab } from "@/components/metric-tabs-chart-card";
-import { PageHeader } from "@/blocks/page-header";
 import { Panel, PanelHeader, PanelLink } from "@/blocks/panel";
-import { Main } from "@/components/layout/Main";
-import { MainWithAside } from "@/components/hvac/page-skeleton";
+import { PageSkeleton, type BigNumber } from "@/components/hvac/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSiteEquipment } from "@/features/assets/use-device-names";
@@ -17,22 +14,22 @@ import { siteFindingsQuery } from "@/features/diagnostics/query";
 import { activeAlarmsQuery } from "@/features/alarms/alarm-api";
 import { sortAlarmsForOperators } from "@/features/alarms/alarm-presentation";
 import { completeOnly, relativeChange, summaryCostBuckets } from "@/features/energy-analysis/consumption/model";
-import { useHourlyHeatmap, useTodayAgainstYesterday } from "@/features/energy-analysis/consumption/query";
+import { useTodayAgainstYesterday } from "@/features/energy-analysis/consumption/query";
 import { formatClock, LiveIndicator } from "@/features/operations/realtime/device-presentation";
+import { coolingUncertaintyText, copUncertaintyText, equipmentStatus, type PlantReading } from "@/features/operations/realtime/plant-model";
 import { costsByLabel, sumCosts } from "@/features/tariff/tariff-model";
 import { useRealtimePlant } from "@/features/operations/realtime/use-realtime-plant";
 import { sortWorkOrdersForOperators } from "@/features/work-orders/work-order-presentation";
 import { openWorkOrdersQuery } from "@/features/work-orders/work-order-queries";
 import { formatDecimal, getDateTimeFormatter } from "@/lib/operator-format";
-import { AttentionPanel } from "./AttentionPanel";
+import { AttentionPanel, attentionLoadState, buildAttentionItems, type AttentionSources } from "./AttentionPanel";
+import { overviewStatus } from "./overview-model";
 import { PlantNowPanel } from "./PlantNowPanel";
 import { SavingsPanel } from "./SavingsPanel";
 
 const siteRoute = getRouteApi("/_app/_site");
 const pageRoute = getRouteApi("/_app/_site/overview");
 const known = (value: number | null, digits: number) => (value === null ? null : formatDecimal(value, digits));
-const HEATMAP_DAYS = 7;
-const HOURS = Array.from({ length: 24 }, (_, hour) => `${hour}时`);
 
 type OverviewMetric = "electricityKWh" | "coolingKWh" | "cop" | "cost";
 
@@ -51,6 +48,15 @@ function todayLabel(timeZone: string): string {
 function offsetLabel(timeZone: string): string {
   const part = getDateTimeFormatter("en-US", { timeZone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((piece) => piece.type === "timeZoneName");
   return (part?.value ?? "GMT").replace("GMT", "UTC").replace(/^UTC$/, "UTC+0");
+}
+
+/** A live reading's figure, or null when it is missing or too old to stand for "now". */
+function liveFigure(reading: PlantReading | null): string | null {
+  return reading?.state === "PRESENT" && (reading.current || reading.lowConfidence) ? reading.display : null;
+}
+
+function missingFigure(reading: PlantReading | null): string {
+  return reading?.state === "PRESENT" ? "读数过期" : "没有读数";
 }
 
 const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMetricChange }: { readonly metric: OverviewMetric; readonly onMetricChange: (metric: OverviewMetric) => void }) {
@@ -77,8 +83,8 @@ const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMe
     return (
       <Panel role="region" aria-label="今日用能">
         <PanelHeader title="今日用能" action={<PanelLink to="/energy-analysis/consumption" search={{ site: site.id }}>能耗分析</PanelLink>} />
-        {comparison.isPending ? <Skeleton className="m-4 h-[300px]" /> : (
-          <div className="flex h-[300px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        {comparison.isPending ? <Skeleton className="m-4 h-[260px]" /> : (
+          <div className="flex h-[260px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
             今日能耗暂时读不到
             <Button variant="outline" size="sm" onClick={() => void comparison.refetch()}><RefreshCw data-icon="inline-start" aria-hidden="true" />重试</Button>
           </div>
@@ -157,99 +163,44 @@ const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMe
       showLegend
       dots
       yDomain="zero"
-      chartClassName="h-[220px]"
+      chartClassName="h-[200px]"
       empty="今日还没有计量数据"
       metrics={metrics}
     />
   );
 });
 
-const formatHeatmapKWh = (value: number) => formatDecimal(value, 1);
-
-const HourlyElectricity = memo(function HourlyElectricity() {
-  const heatmap = useHourlyHeatmap(HEATMAP_DAYS);
-  const rows = useMemo(
-    () => (heatmap.data ?? []).map((day) => ({ label: day.label, values: day.values })),
-    [heatmap.data],
-  );
-  if (heatmap.isPending || heatmap.isError) {
-    return (
-      <Panel role="region" aria-label="近 7 天逐时用电">
-        <PanelHeader title={`近 ${HEATMAP_DAYS} 天空调用电`} />
-        {heatmap.isPending ? <Skeleton className="m-4 h-[240px]" /> : (
-          <div className="flex h-[240px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-            逐时用电暂时读不到
-            <Button variant="outline" size="sm" onClick={() => void heatmap.refetch()}><RefreshCw data-icon="inline-start" aria-hidden="true" />重试</Button>
-          </div>
-        )}
-      </Panel>
-    );
-  }
-  return (
-    <HeatmapChartCard
-      role="region"
-      aria-label="近 7 天逐时用电"
-      title={`近 ${HEATMAP_DAYS} 天空调用电`}
-      deltaLabel="每格一小时 · 空白为无数据"
-      rows={rows}
-      columns={HOURS}
-      columnLabelEvery={3}
-      color="var(--chart-1)"
-      unit="kWh"
-      valueFormatter={formatHeatmapKWh}
-    />
-  );
-});
-
-const OverviewLiveMeta = memo(function OverviewLiveMeta() {
-  const { mode } = useRealtimePlant();
-  return <LiveIndicator mode={mode} />;
-});
-
-const OverviewLiveActions = memo(function OverviewLiveActions({
-  timeZone,
-  onRefreshQueries,
-}: {
+function OverviewLiveActions({ latestSampleAt, timeZone, onRefresh }: {
+  readonly latestSampleAt: string | null;
   readonly timeZone: string;
-  readonly onRefreshQueries: () => void;
+  readonly onRefresh: () => void;
 }) {
-  const { plant, refresh } = useRealtimePlant();
   return (
     <>
-      {plant.latestSampleAt ? (
-        <span className="text-xs text-muted-foreground">数据时间 <span className="font-mono">{formatClock(plant.latestSampleAt, timeZone)}</span></span>
+      {latestSampleAt ? (
+        <span className="text-xs text-muted-foreground">数据时间 <span className="font-mono">{formatClock(latestSampleAt, timeZone)}</span></span>
       ) : null}
-      <Button
-        variant="outline"
-        onClick={() => {
-          refresh();
-          onRefreshQueries();
-        }}
-      >
+      <Button variant="outline" onClick={onRefresh}>
         <RefreshCw aria-hidden="true" data-icon="inline-start" />
         刷新
       </Button>
     </>
   );
-});
+}
 
-const OverviewPlantNowSection = memo(function OverviewPlantNowSection({
-  siteId,
-  timeZone,
-}: {
-  readonly siteId: string;
-  readonly timeZone: string;
-}) {
-  const { plant, registry } = useRealtimePlant();
-  return <PlantNowPanel plant={plant} registryState={registry.status} siteId={siteId} timeZone={timeZone} />;
-});
-
+/**
+ * The overview answers one question (DESIGN.md §5.3, 态势总览): is this Site all right now, and what waits on
+ * the operator? The status row and the list of things to handle carry the answer; four numbers say how the plant
+ * and today's energy stand; the plant and savings sit beside the list, today's energy chart under it.
+ */
 export function OverviewWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
   const search = pageRoute.useSearch();
   const navigate = useNavigate({ from: "/overview" });
   const queryClient = useQueryClient();
   const equipment = useSiteEquipment(site.id);
+  const { plant, registry, mode, refresh } = useRealtimePlant();
+  const comparison = useTodayAgainstYesterday();
   const capabilities = principal.authorization.capabilities;
   const canListAlarms = capabilities.includes("alarm.list");
   const canListWorkOrders = capabilities.includes("work-order.list");
@@ -265,76 +216,97 @@ export function OverviewWorkspace() {
   }, [findings.data]);
   const deviceName = useCallback((deviceId: string) => equipment.nameByDevice.get(deviceId) ?? "—", [equipment.nameByDevice]);
   const assetName = useCallback((assetId: string) => equipment.nameByAsset.get(assetId) ?? "—", [equipment.nameByAsset]);
+
+  const sources: AttentionSources = useMemo(() => ({
+    alarms: { data: canListAlarms ? activeAlarms : undefined, isPending: canListAlarms && alarms.isPending, isError: canListAlarms && alarms.isError, allowed: canListAlarms, onRetry: () => void alarms.refetch() },
+    findings: { data: recentFindings, isPending: findings.isPending, isError: findings.isError, onRetry: () => void findings.refetch() },
+    workOrders: { data: canListWorkOrders ? openOrders : undefined, isPending: canListWorkOrders && workOrders.isPending, isError: canListWorkOrders && workOrders.isError, allowed: canListWorkOrders, onRetry: () => void workOrders.refetch() },
+  }), [activeAlarms, alarms, canListAlarms, canListWorkOrders, findings, openOrders, recentFindings, workOrders]);
+  const items = useMemo(
+    () => buildAttentionItems(sources, { principalId: principal.principalId, deviceName, assetName }),
+    [assetName, deviceName, principal.principalId, sources],
+  );
+  const status = overviewStatus(items, attentionLoadState(sources));
+
   const handleMetricChange = useCallback(
     (metric: OverviewMetric) => void navigate({ search: (previous) => ({ ...previous, metric }), replace: true }),
     [navigate],
   );
-  const handleRefreshQueries = useCallback(() => {
+  const handleRefresh = useCallback(() => {
+    refresh();
     void queryClient.invalidateQueries({ queryKey: ["energy-series", site.id] });
     void queryClient.invalidateQueries({ queryKey: dataGapsKeys.site(site.id) });
     if (canListAlarms) void alarms.refetch();
     if (canListWorkOrders) void workOrders.refetch();
     void findings.refetch();
-  }, [alarms, canListAlarms, canListWorkOrders, findings, queryClient, site.id, workOrders]);
-  const retryAlarms = useCallback(() => { void alarms.refetch(); }, [alarms]);
-  const retryFindings = useCallback(() => { void findings.refetch(); }, [findings]);
-  const retryWorkOrders = useCallback(() => { void workOrders.refetch(); }, [workOrders]);
+  }, [alarms, canListAlarms, canListWorkOrders, findings, queryClient, refresh, site.id, workOrders]);
+
+  // The strip answers "how is the plant now"; today's totals belong to the energy card under the list.
+  const plantStatus = equipmentStatus(plant);
+  const today = comparison.data?.today ?? null;
+  const idle = plantStatus.running === 0 && registry.status === "success";
+  const metrics: BigNumber[] = [
+    {
+      key: "cop",
+      label: "冷站 COP · 此刻",
+      value: plant.plantCop === null ? null : formatDecimal(plant.plantCop, 2),
+      missingReason: idle ? "冷站没有在运行" : "功率或制冷量读数不全",
+      compare: copUncertaintyText(plant) ?? (today?.cop != null ? `今日综合 ${formatDecimal(today.cop, 2)}` : undefined),
+    },
+    {
+      key: "power",
+      label: "冷站功率 · 此刻",
+      value: liveFigure(plant.totalPower),
+      unit: plant.totalPower?.unit ?? "kW",
+      missingReason: missingFigure(plant.totalPower),
+      ...(today?.electricityKWh != null ? { compare: `今日用电 ${formatDecimal(today.electricityKWh, 1)} kWh` } : {}),
+    },
+    {
+      key: "cooling",
+      label: "瞬时制冷量 · 此刻",
+      value: liveFigure(plant.coolingCapacity),
+      unit: plant.coolingCapacity?.unit ?? "kW",
+      missingReason: missingFigure(plant.coolingCapacity),
+      compare: coolingUncertaintyText(plant.coolingCapacity) ?? (today?.coolingKWh != null ? `今日供冷 ${formatDecimal(today.coolingKWh, 1)} kWh` : undefined),
+    },
+    {
+      key: "equipment",
+      label: "主要设备运行",
+      value: registry.status === "success" && plantStatus.total > 0 ? `${plantStatus.running} / ${plantStatus.total}` : null,
+      missingReason: registry.status === "error" ? "设备清单暂不可用" : "读取中",
+      ...(plantStatus.faults > 0 ? { severity: "major" as const } : plantStatus.offline > 0 ? { severity: "minor" as const } : {}),
+      compare: [
+        plantStatus.faults > 0 ? `${plantStatus.faults} 台故障` : null,
+        plantStatus.offline > 0 ? `${plantStatus.offline} 台离线` : null,
+        `${plant.onlineCount} / ${plant.devices.length} 在线`,
+      ].filter(Boolean).join(" · "),
+    },
+  ];
 
   return (
-    <Main>
-      <PageHeader
-        title="总览"
-        description={`${site.displayName} · ${todayLabel(site.timezone)} · 站点时间 ${offsetLabel(site.timezone)}`}
-        meta={<OverviewLiveMeta />}
-        actions={<OverviewLiveActions timeZone={site.timezone} onRefreshQueries={handleRefreshQueries} />}
-      />
-      <DataGapBanner siteId={site.id} timeZone={site.timezone} context="overview" />
-
-      <MainWithAside
-        asideFrom="5xl"
-        main={(
+    <PageSkeleton
+      header={{
+        title: "总览",
+        description: `${site.displayName} · ${todayLabel(site.timezone)} · 站点时间 ${offsetLabel(site.timezone)}`,
+        meta: <LiveIndicator mode={mode} />,
+        actions: <OverviewLiveActions latestSampleAt={plant.latestSampleAt} timeZone={site.timezone} onRefresh={handleRefresh} />,
+      }}
+      {...(status ? { status: { tone: status.tone, text: status.text } } : {})}
+      metrics={metrics}
+      asideFrom="5xl"
+      main={(
         <>
-          <TodayAgainstYesterday
-            metric={search.metric ?? "electricityKWh"}
-            onMetricChange={handleMetricChange}
-          />
-          <OverviewPlantNowSection siteId={site.id} timeZone={site.timezone} />
-          <HourlyElectricity />
+          <DataGapBanner siteId={site.id} timeZone={site.timezone} context="overview" />
+          <AttentionPanel siteId={site.id} timeZone={site.timezone} items={items} sources={sources} />
+          <TodayAgainstYesterday metric={search.metric ?? "electricityKWh"} onMetricChange={handleMetricChange} />
         </>
-        )}
-        aside={(
+      )}
+      aside={(
         <>
-          <AttentionPanel
-            siteId={site.id}
-            timeZone={site.timezone}
-            principalId={principal.principalId}
-            alarms={{
-              data: canListAlarms ? activeAlarms : undefined,
-              isPending: canListAlarms && alarms.isPending,
-              isError: canListAlarms && alarms.isError,
-              allowed: canListAlarms,
-              onRetry: retryAlarms,
-            }}
-            findings={{
-              data: recentFindings,
-              isPending: findings.isPending,
-              isError: findings.isError,
-              onRetry: retryFindings,
-            }}
-            workOrders={{
-              data: canListWorkOrders ? openOrders : undefined,
-              isPending: canListWorkOrders && workOrders.isPending,
-              isError: canListWorkOrders && workOrders.isError,
-              allowed: canListWorkOrders,
-              onRetry: retryWorkOrders,
-            }}
-            deviceName={deviceName}
-            assetName={assetName}
-          />
+          <PlantNowPanel plant={plant} registryState={registry.status} siteId={site.id} timeZone={site.timezone} />
           <SavingsPanel siteId={site.id} timeZone={site.timezone} />
         </>
-        )}
-      />
-    </Main>
+      )}
+    />
   );
 }
