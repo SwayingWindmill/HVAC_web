@@ -225,7 +225,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
             <Link2 className="size-3.5" />
           </Button>
         </div>
-        <h2 className="text-xl leading-7 font-semibold tracking-[-0.015em]">{alarm.title}</h2>
+        <h2 className="line-clamp-2 text-xl leading-7 font-semibold tracking-[-0.015em]" title={alarm.title}>{alarm.title}</h2>
         <p className="text-sm leading-[22px] text-secondary-foreground">{alarm.summary}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {!alarm.acknowledgement ? (
@@ -379,7 +379,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
 
       <div className="flex flex-col gap-3 border-b border-divider px-6 py-4">
         <h3 className="text-sm font-semibold">概况</h3>
-        <dl className="grid grid-cols-4 gap-x-5 gap-y-3.5">
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5 @xl/main:grid-cols-4">
           <Fact label="设备">
             {alarm.deviceId ? (
               <Link to="/operations/systems-devices" search={{ site: site.id, inspect: alarm.deviceId }} className="text-primary hover:underline">
@@ -420,7 +420,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-8 px-6 py-4">
+      <div className="grid grid-cols-1 gap-8 px-6 py-4 @xl/main:grid-cols-2">
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold">处理记录</h3>
           <Timeline>

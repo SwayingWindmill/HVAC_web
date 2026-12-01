@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 405,
+  "maxTotal": 397,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 4,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -14,7 +14,7 @@
     "apps/hvac-web/src/features/alarms/components/AlarmRuleRevisionsSheet.tsx": 4,
     "apps/hvac-web/src/features/alarms/components/AlarmRuleSimulateSheet.tsx": 1,
     "apps/hvac-web/src/features/alarms/components/AlarmRulesTable.tsx": 3,
-    "apps/hvac-web/src/features/alarms/components/AlarmsWorkspace.tsx": 9,
+    "apps/hvac-web/src/features/alarms/components/AlarmsWorkspace.tsx": 1,
     "apps/hvac-web/src/features/assistant/components/AssistantPanel.tsx": 1,
     "apps/hvac-web/src/features/assistant/components/AssistantThread.tsx": 3,
     "apps/hvac-web/src/features/benchmark/components/BenchmarkWorkspace.tsx": 7,

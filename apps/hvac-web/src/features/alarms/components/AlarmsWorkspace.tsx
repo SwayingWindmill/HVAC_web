@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { CircleCheck, RefreshCw, Search, X } from 'lucide-react';
-import { PageHeader } from '@/blocks/page-header';
 import { Panel, PanelLink } from '@/blocks/panel';
-import { Main } from '@/components/layout/Main';
+import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
 import { SeverityMark } from '@/components/severity-mark';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,12 +36,11 @@ import {
   type AlarmListFilter,
   type AlarmSeverity,
 } from '../alarm-api';
-import { alarmDailyCounts, alarmsByDevice, alarmsInWindow, meanTimeToClear } from '../alarm-history';
+import { alarmDailyCounts, alarmPageStatus, alarmsByDevice, alarmsInWindow, meanTimeToClear, oldestUnacknowledged, type DailyAlarmCounts } from '../alarm-history';
 import { siteAlarmRulesBundleQuery } from '../alarm-rules';
 import {
   formatDuration,
   formatSpan,
-  SEVERITY_COLORS,
   SEVERITY_LABELS,
   SEVERITY_LEVEL,
   SEVERITY_ORDER,
@@ -80,91 +78,91 @@ function groupAlarms(alarms: readonly Alarm[]): { readonly label: string; readon
   return groups.filter((group) => group.alarms.length > 0);
 }
 
-function SummaryCell({ label, value, caption, children, className }: {
-  readonly label: string;
-  readonly value?: React.ReactNode;
-  readonly caption?: React.ReactNode;
-  readonly children?: React.ReactNode;
-  readonly className?: string;
-}) {
+/** Fourteen slim bars, one per Site-local day, today lit: the trend beside the count, not a chart of its own. */
+function DailyBars({ daily }: { readonly daily: readonly DailyAlarmCounts[] }) {
+  const totals = daily.map((row) => SEVERITY_ORDER.reduce((sum, severity) => sum + row[severity], 0));
+  const peak = Math.max(1, ...totals);
   return (
-    <div className={cn('flex min-w-0 flex-col justify-center gap-1 px-5 py-3 @3xl/main:border-r @3xl/main:border-divider @3xl/main:last:border-r-0', className)}>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {value !== undefined ? <span className="text-lg leading-6 font-semibold tracking-[-0.02em] tabular-nums">{value}</span> : null}
-      {children}
-      {caption ? <span className="truncate text-xs text-muted-foreground">{caption}</span> : null}
-    </div>
+    <span className="inline-flex h-3.5 w-16 items-end gap-px" role="img" aria-label={`每天新触发：${daily.map((row, index) => `${row.label} ${totals[index]} 条`).join('，')}`}>
+      {daily.map((row, index) => (
+        <span
+          key={row.day}
+          className={cn('min-h-px flex-1 rounded-xs', totals[index] === 0 ? 'bg-chart-grid' : index === daily.length - 1 ? 'bg-chart-1' : 'bg-chart-5')}
+          style={{ height: `${(totals[index]! / peak) * 100}%` }}
+        />
+      ))}
+    </span>
   );
 }
 
-/** Recent history at a glance: how fast alarms clear, how many arrive each day and where they come from. */
-function AlarmSummary({ alarms, isError, onRetry, days, timeZone, now, deviceNames, onDevice }: {
-  readonly alarms: readonly Alarm[] | undefined;
-  readonly isError: boolean;
-  readonly onRetry: () => void;
+// A link under a big number: one line, cut with an ellipsis so a long alarm title or device name never spills into the next number.
+const COMPARE_LINK = 'block truncate rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft';
+
+/**
+ * The page's four numbers (DESIGN.md §5.1): how many alarms came in lately and how fast they clear, which one has
+ * waited longest, and which device raises the most. The counts per view stay on the list's tabs, where they belong.
+ */
+function alarmMetrics({ windowed, historyFailed, active, days, timeZone, now, deviceNames }: {
+  readonly windowed: readonly Alarm[] | undefined;
+  readonly historyFailed: boolean;
+  readonly active: readonly Alarm[] | undefined;
   readonly days: number;
   readonly timeZone: string;
   readonly now: number;
   readonly deviceNames: ReadonlyMap<string, string>;
-  readonly onDevice: (deviceId: string) => void;
-}) {
-  const daily = useMemo(() => (alarms ? alarmDailyCounts(alarms, timeZone, days, now) : []), [alarms, timeZone, days, now]);
-  const devices = useMemo(() => (alarms ? alarmsByDevice(alarms).slice(0, 3) : []), [alarms]);
-  const mttr = alarms ? meanTimeToClear(alarms) : null;
-  const cleared = alarms?.filter((alarm) => alarm.condition === 'CLEARED').length ?? 0;
-  const total = (row: (typeof daily)[number]) => SEVERITY_ORDER.reduce((sum, severity) => sum + row[severity], 0);
-  const peak = Math.max(1, ...daily.map(total));
+}): BigNumber[] {
+  const historyMissing = historyFailed ? '近期记录暂时读不到' : '读取中';
+  const daily = windowed ? alarmDailyCounts(windowed, timeZone, days, now) : [];
   const today = daily.at(-1);
-  if (isError && !alarms) {
-    return (
-      <Panel aria-label="告警概况" className="flex h-[74px] shrink-0 items-center justify-between gap-3 px-5 py-3">
-        <span className="text-sm text-destructive-text">近 {days} 天告警概况暂时读不到</span>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>重试</Button>
-      </Panel>
-    );
-  }
-  if (!alarms) return <Skeleton className="h-[74px] shrink-0 rounded-xl" />;
-  return (
-    <Panel aria-label="告警概况" className="grid shrink-0 grid-cols-1 divide-y divide-divider @3xl/main:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,1.2fr)] @3xl/main:divide-y-0">
-      <SummaryCell
-        label="平均恢复时长"
-        value={mttr === null ? '—' : formatSpan(mttr)}
-        caption={`近 ${days} 天已恢复 ${cleared} 条`}
-      />
-      <SummaryCell label={`近 ${days} 天新触发`}>
-        <div className="flex items-end gap-4">
-          <span className="text-lg leading-6 font-semibold tracking-[-0.02em] tabular-nums">{alarms.length}<span className="ml-1 text-xs font-medium text-subtle-foreground">条</span></span>
-          <div className="flex h-7 flex-1 items-end gap-[3px]" role="img" aria-label={`近 ${days} 天每天新触发的告警`}>
-            {daily.map((row) => (
-              <span key={row.day} className="flex flex-1 flex-col-reverse overflow-hidden rounded-[2px]" style={{ height: `${Math.max(8, (total(row) / peak) * 100)}%` }} title={`${row.label} · ${total(row)} 条`}>
-                {total(row) === 0 ? <span className="h-full bg-chart-grid" /> : SEVERITY_ORDER.filter((severity) => row[severity] > 0).map((severity) => (
-                  <span key={severity} style={{ height: `${(row[severity] / total(row)) * 100}%`, background: SEVERITY_COLORS[severity] }} />
-                ))}
-              </span>
-            ))}
-          </div>
-          <span className="shrink-0 text-xs text-muted-foreground">今日 {today ? total(today) : 0} 条</span>
-        </div>
-      </SummaryCell>
-      <SummaryCell label="告警最多的设备" caption={devices.length === 0 ? (alarms.length > 0 ? '都是站点级告警' : `近 ${days} 天没有设备告警`) : undefined}>
-        {devices.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {devices.map(({ deviceId, count }) => (
-              <button
-                key={deviceId}
-                type="button"
-                onClick={() => onDevice(deviceId)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium outline-none hover:border-input-hover hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft"
-              >
-                {deviceNames.get(deviceId) ?? '未登记设备'}
-                <span className="font-mono text-subtle-foreground">{count}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </SummaryCell>
-    </Panel>
-  );
+  const todayCount = today ? SEVERITY_ORDER.reduce((sum, severity) => sum + today[severity], 0) : 0;
+  const mttr = windowed ? meanTimeToClear(windowed) : null;
+  const cleared = windowed?.filter((alarm) => alarm.condition === 'CLEARED').length ?? 0;
+  const top = windowed ? alarmsByDevice(windowed)[0] : undefined;
+  const oldest = active ? oldestUnacknowledged(active) : null;
+  return [
+    {
+      key: 'raised',
+      label: `近 ${days} 天新触发`,
+      value: windowed ? String(windowed.length) : null,
+      unit: '条',
+      missingReason: historyMissing,
+      compare: <span className="inline-flex items-center gap-2 whitespace-nowrap"><DailyBars daily={daily} />今日 {todayCount} 条</span>,
+    },
+    {
+      key: 'recovery',
+      label: '平均恢复时长',
+      value: mttr === null ? null : formatSpan(mttr),
+      missingReason: windowed ? `近 ${days} 天没有已恢复的告警` : historyMissing,
+      compare: `近 ${days} 天恢复 ${cleared} 条`,
+    },
+    {
+      key: 'oldest',
+      label: '最久未确认',
+      value: oldest ? formatDuration(oldest.firstOccurredAt, undefined, now) : null,
+      missingReason: active ? '没有未确认的告警' : '读取中',
+      ...(oldest ? {
+        compare: (
+          <Link from="/operations/alarms" to="/operations/alarms" search={(previous) => ({ ...previous, view: 'unack' as const, inspect: oldest.alarmId })} title={oldest.title} className={COMPARE_LINK}>
+            {oldest.title}
+          </Link>
+        ),
+      } : {}),
+    },
+    {
+      key: 'device',
+      label: '告警最多的设备',
+      value: top ? String(top.count) : null,
+      unit: '条',
+      missingReason: !windowed ? historyMissing : windowed.length > 0 ? '都是站点级告警' : `近 ${days} 天没有设备告警`,
+      ...(top ? {
+        compare: (
+          <Link from="/operations/alarms" to="/operations/alarms" search={(previous) => ({ ...previous, device: top.deviceId, view: 'all' as const, inspect: undefined })} className={COMPARE_LINK}>
+            只看 {deviceNames.get(top.deviceId) ?? '未登记设备'}
+          </Link>
+        ),
+      } : {}),
+    },
+  ];
 }
 
 const INITIAL_ALARM_CURSOR: string | undefined = undefined;
@@ -185,6 +183,7 @@ export function AlarmsWorkspace() {
   const { acknowledge, canCreateWorkOrder } = useAlarmActions();
   const [searchDraft, setSearchDraft] = useState(search.q ?? '');
   const [creatingWorkOrder, setCreatingWorkOrder] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const active = useQuery(activeAlarmsQuery(site.id));
   const history = useQuery(alarmHistoryQuery(site.id));
@@ -276,37 +275,60 @@ export function AlarmsWorkspace() {
     ? { active: activeItems.length, unack: unacknowledged.length, suppressed: suppressedItems.length }
     : {};
 
+  const status = showingRules ? null : alarmPageStatus(active.data?.items, { pending: active.isPending, failed: active.isError });
+  const metrics = showingRules ? undefined : alarmMetrics({
+    windowed,
+    historyFailed: history.isError,
+    active: active.data?.items,
+    days,
+    timeZone: site.timezone,
+    now,
+    deviceNames,
+  });
+  const refreshAll = () => {
+    setRefreshing(true);
+    void Promise.allSettled([active.refetch(), list.refetch(), history.refetch(), rules.refetch()]).then(() => setRefreshing(false));
+  };
+
   return (
-    <Main fixed={!showingRules}>
-      <PageHeader
-        title="告警"
-        description={site.displayName}
-        actions={(
-          <Button variant="outline" onClick={() => { void active.refetch(); void list.refetch(); void history.refetch(); void rules.refetch(); }}>
-            <RefreshCw data-icon="inline-start" />
-            刷新
-          </Button>
-        )}
-      />
-
-      <Tabs value={showingRules ? 'rules' : 'alarms'} className="shrink-0" onValueChange={(value) => setSearch({ tab: value === 'rules' ? 'rules' : undefined })}>
-        <div className="flex items-center justify-between gap-4 border-b">
-          <TabsList variant="line" className="h-9 justify-start gap-5 rounded-none border-0 p-0">
-            <TabsTrigger value="alarms" className="h-9 flex-none gap-1.5 px-0 after:bottom-[-1px]!">告警记录</TabsTrigger>
-            <TabsTrigger value="rules" className="h-9 flex-none gap-1.5 px-0 after:bottom-[-1px]!">
-              正在生效的规则
-              {rules.data ? <span className="font-mono text-[11px] text-subtle-foreground">{rules.data.items.length}</span> : null}
-            </TabsTrigger>
-          </TabsList>
-          {showingRules && canManage ? (
-            <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'alarms' }}>
-              路由与动作死信
-            </PanelLink>
-          ) : null}
-        </div>
-      </Tabs>
-
-      {showingRules ? (
+    <PageSkeleton
+      fixed={!showingRules}
+      header={{
+        title: '告警',
+        description: site.displayName,
+        actions: (
+          <>
+            {showingRules && canManage ? (
+              <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'alarms' }}>
+                路由与动作死信
+              </PanelLink>
+            ) : null}
+            <Tabs value={showingRules ? 'rules' : 'alarms'} onValueChange={(value) => setSearch({ tab: value === 'rules' ? 'rules' : undefined })}>
+              <TabsList aria-label="告警页视图">
+                <TabsTrigger value="alarms">告警记录</TabsTrigger>
+                <TabsTrigger value="rules">
+                  正在生效的规则
+                  {rules.data ? <span className="font-mono text-micro text-subtle-foreground">{rules.data.items.length}</span> : null}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button variant="outline" size="icon" aria-label={refreshing ? '正在刷新' : '刷新'} title="刷新" disabled={refreshing} onClick={refreshAll}>
+              <RefreshCw aria-hidden="true" className={cn(refreshing && 'animate-spin motion-reduce:animate-none')} />
+            </Button>
+          </>
+        ),
+      }}
+      {...(status ? {
+        status: {
+          tone: status.tone,
+          text: status.text,
+          ...(status.unacknowledged > 0 && view !== 'unack' ? {
+            action: <PanelLink to="/operations/alarms" search={(previous) => ({ ...previous, view: 'unack' as const, inspect: undefined })}>只看未确认</PanelLink>,
+          } : {}),
+        },
+      } : {})}
+      metrics={metrics}
+      main={showingRules ? (
         <AlarmRulesTable
           key={site.id}
           siteId={site.id}
@@ -317,19 +339,7 @@ export function AlarmsWorkspace() {
           timeZone={site.timezone}
         />
       ) : (
-        <>
-        <AlarmSummary
-          alarms={windowed}
-          isError={history.isError}
-          onRetry={() => void history.refetch()}
-          days={days}
-          timeZone={site.timezone}
-          now={now}
-          deviceNames={deviceNames}
-          onDevice={(device) => setSearch({ device, view: 'all', inspect: undefined })}
-        />
-
-        <Panel aria-label="告警处理" className="grid min-h-[520px] flex-1 grid-cols-1 @4xl/main:min-h-0 @4xl/main:grid-cols-[360px_minmax(0,1fr)] @6xl/main:grid-cols-[420px_minmax(0,1fr)]">
+        <Panel aria-label="告警处理" className="grid min-h-[520px] grid-cols-1 @4xl/main:min-h-0 @4xl/main:grid-cols-[360px_minmax(0,1fr)] @6xl/main:grid-cols-[420px_minmax(0,1fr)]">
           <div className="flex max-h-[420px] min-h-0 flex-col border-b @4xl/main:max-h-none @4xl/main:border-r @4xl/main:border-b-0">
             <ToggleGroup
               type="single"
@@ -339,16 +349,16 @@ export function AlarmsWorkspace() {
                 if (matched) setSearch({ view: matched.value, inspect: undefined });
               }}
               aria-label="告警范围"
-              className="h-11 w-full justify-start gap-5 rounded-none border-b border-divider px-4"
+              className="h-11 w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-divider px-4"
             >
               {VIEWS.map((option) => (
                 <ToggleGroupItem
                   key={option.value}
                   value={option.value}
-                  className="h-full flex-none gap-1.5 rounded-none border-0 px-0 text-[13px] font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_-2px_0_var(--primary)]"
+                  className="h-full flex-none gap-1.5 rounded-none border-0 px-0 text-sm font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] hover:bg-transparent hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_-2px_0_var(--primary)]"
                 >
                   {option.label}
-                  {counts[option.value] !== undefined ? <span className="font-mono text-[11px] text-subtle-foreground">{counts[option.value]}</span> : null}
+                  {counts[option.value] !== undefined ? <span className="font-mono text-micro text-subtle-foreground">{counts[option.value]}</span> : null}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -471,7 +481,7 @@ export function AlarmsWorkspace() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-1.5 border-t border-divider px-4 py-2 text-[11px] text-subtle-foreground">
+            <div className="hidden items-center gap-1.5 border-t border-divider px-4 py-2 text-micro text-subtle-foreground @xl/main:flex">
               <Kbd>J</Kbd><Kbd>K</Kbd> 上下切换
               <Kbd className="ml-2">A</Kbd> 确认
               <Kbd className="ml-2">C</Kbd> 创建工单
@@ -486,8 +496,7 @@ export function AlarmsWorkspace() {
             onCreatingWorkOrderChange={setCreatingWorkOrder}
           />
         </Panel>
-        </>
       )}
-    </Main>
+    />
   );
 }

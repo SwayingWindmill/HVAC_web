@@ -494,3 +494,13 @@ test('offline edge alarm replay projects cleared history, bundle metadata, and l
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await captureVerifyScreenshot(page, 'issue-950-edge-alarm-ui/edge-alarm-detail-dark.png', { fullPage: true });
 });
+
+test('the status row says what waits and narrows the list to it', async ({ page }) => {
+  await page.goto(`/operations/alarms?site=${SITE_ID}&view=all`);
+  await expect(page.getByText('1 条告警未确认')).toBeVisible();
+  await expect(page.locator('[data-slot="page-metrics"]')).toContainText('最久未确认');
+  await page.getByRole('link', { name: '只看未确认' }).click();
+  await expect(page).toHaveURL(/view=unack/);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByRole('link', { name: '只看未确认' })).toHaveCount(0);
+});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alarmDailyCounts, alarmsByDevice, alarmsInWindow, meanTimeToClear } from '../apps/hvac-web/src/features/alarms/alarm-history.ts';
+import { alarmDailyCounts, alarmPageStatus, alarmsByDevice, alarmsInWindow, meanTimeToClear, oldestUnacknowledged } from '../apps/hvac-web/src/features/alarms/alarm-history.ts';
 import { formatRelative } from '../apps/hvac-web/src/lib/operator-format.ts';
 
 type AlarmInput = Parameters<typeof alarmDailyCounts>[0][number];
@@ -65,4 +65,19 @@ test('the window is whole Site-local days, the same days the trend draws', () =>
     alarm('2026-10-07T15:59:00Z', 'MINOR'), // 10/7 23:59 local: outside
   ], 'Asia/Shanghai', 3, now);
   assert.deepEqual(kept.map((item) => item.firstOccurredAt), ['2026-10-07T16:00:00Z']);
+});
+
+test('the page status counts unacknowledged alarms, toned by the worst, and stays silent while loading', () => {
+  const active = [
+    alarm('2026-10-10T05:00:00Z', 'MINOR', { currentSeverity: 'MINOR', condition: 'ACTIVE' }),
+    alarm('2026-10-10T04:00:00Z', 'CRITICAL', { currentSeverity: 'CRITICAL', condition: 'ACTIVE' }),
+    alarm('2026-10-10T03:00:00Z', 'MAJOR', { currentSeverity: 'MAJOR', condition: 'ACTIVE', acknowledgement: { comment: '' } } as Partial<AlarmInput>),
+  ];
+  assert.equal(alarmPageStatus(undefined, { pending: true, failed: false }), null);
+  assert.deepEqual(alarmPageStatus(undefined, { pending: false, failed: true })?.tone, 'warning');
+  assert.deepEqual(alarmPageStatus(active, { pending: false, failed: false }), { tone: 'critical', text: '2 条告警未确认，1 条紧急', unacknowledged: 2 });
+  assert.deepEqual(alarmPageStatus([active[2]!], { pending: false, failed: false }), { tone: 'normal', text: '1 条活动告警都已确认，跟进中', unacknowledged: 0 });
+  assert.deepEqual(alarmPageStatus([], { pending: false, failed: false })?.text, '当前没有活动告警');
+  assert.equal(oldestUnacknowledged(active)?.firstOccurredAt, '2026-10-10T04:00:00Z');
+  assert.equal(oldestUnacknowledged([active[2]!]), null);
 });
