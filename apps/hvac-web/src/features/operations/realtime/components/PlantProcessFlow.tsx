@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
 import { EquipmentStateLegend, EquipmentTile } from '@/components/hvac/equipment-symbol';
 import { PipeReading, PlantFlowNode, PlantLoopDiagram } from '@/components/hvac/plant-flow-diagram';
+import { RangeBar } from '@/components/hvac/range-bar';
 import { cn } from '@/lib/utils';
 import { ReadingMetric } from '../device-presentation';
 import type { HydraulicNodeView, HydraulicSchematicModel } from '../hydraulic-schematic-model';
@@ -20,13 +21,19 @@ function FlowReading({ label, reading, extra, align = 'start', size = 'md' }: {
   readonly size?: 'md' | 'lg';
 }) {
   const stale = reading?.state === 'PRESENT' && !reading.current && !reading.lowConfidence;
+  const range = reading?.normal && reading.state === 'PRESENT' && !stale ? reading.normal : null;
   return (
     <PipeReading
       label={label}
       align={align}
       size={size}
-      notes={stale || extra ? (
+      notes={stale || extra || range ? (
         <>
+          {range ? (
+            <span className="w-32">
+              <RangeBar value={reading!.numeric} normal={range} unit={reading!.unit} label={reading!.label} showValue={false} />
+            </span>
+          ) : null}
           {stale ? <span className="text-micro font-medium text-warning-text">读数过期</span> : null}
           {extra}
         </>

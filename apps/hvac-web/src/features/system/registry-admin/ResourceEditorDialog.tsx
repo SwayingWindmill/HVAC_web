@@ -39,6 +39,7 @@ import {
   type EditDraft,
   type EditTarget,
 } from './resource-workbench-model';
+import { normalRangeFromDraft } from './normal-range-model';
 import { validateAndBuildTagMap } from './tags-model';
 
 export interface ResourceEditorDialogProps {
@@ -118,6 +119,10 @@ export function ResourceEditorDialog({
         }
       }
       if (key === 'counterDecreaseMode' && value !== 'ROLLOVER') next.counterRolloverModulus = null;
+      if (next.valueType !== 'NUMBER') {
+        next.normalMin = '';
+        next.normalMax = '';
+      }
       return next;
     });
     setEditDirty(true);
@@ -216,6 +221,7 @@ export function ResourceEditorDialog({
           staleAfterMs: editDraft.staleAfterMs,
           counterDecreaseMode: editDraft.pointType === 'COUNTER' ? editDraft.counterDecreaseMode || undefined : undefined,
           counterRolloverModulus: editDraft.pointType === 'COUNTER' && editDraft.counterDecreaseMode === 'ROLLOVER' ? editDraft.counterRolloverModulus ?? undefined : undefined,
+          ...(editDraft.valueType === 'NUMBER' ? normalRangeFromDraft(editDraft) : {}),
           sourceMetadata: editTarget.entity ? editTarget.entity.sourceMetadata : {},
           status: editDraft.status,
           meta,

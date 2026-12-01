@@ -7,7 +7,6 @@ import { SEALED_DESIGN_COMPONENTS } from './lib/design-system-style-contracts.ts
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRoot = resolve(dirname(scriptPath), '..');
 
-const JSON_INDEX_REL = 'apps/hvac-web/design-system-index.json';
 const MD_INDEX_REL = 'docs/architecture/web-design-system-index.md';
 
 const SEALED_NAME_SET = new Set(SEALED_DESIGN_COMPONENTS.map((spec) => spec.name));
@@ -66,23 +65,8 @@ export interface SharedComponentEntry {
 
 export interface UiPrimitiveEntry {
   readonly importPath: string;
-  readonly exports: readonly string[];
   readonly variants: Readonly<Record<string, readonly string[]>>;
   readonly note?: string;
-}
-
-export interface SkeletonLayerEntry {
-  readonly layer: string;
-  readonly slot: string;
-  readonly rule: string;
-}
-
-export interface PageArchetypeEntry {
-  readonly name: string;
-  readonly question: string;
-  readonly skeletonHighlights: string;
-  readonly pages: string;
-  readonly recommendedComponents: readonly string[];
 }
 
 export interface DesignSystemIndex {
@@ -100,12 +84,6 @@ export interface DesignSystemIndex {
   };
   readonly sharedComponents: readonly SharedComponentEntry[];
   readonly uiPrimitives: readonly UiPrimitiveEntry[];
-  readonly pageArchitecture: {
-    readonly skeletonOrder: readonly SkeletonLayerEntry[];
-    readonly archetypes: readonly PageArchetypeEntry[];
-    readonly aiWorkflow: readonly string[];
-    readonly escalationLadder: readonly string[];
-  };
 }
 
 function repoRelative(root: string, filePath: string): string {
@@ -608,6 +586,9 @@ const UI_PRIMITIVE_NOTES: Readonly<Record<string, string>> = {
   sonner: '业务代码禁止直引 sonner；统一调用 @/lib/toast',
 };
 
+// Only design contracts belong in the index: a `components/ui` module appears when it carries a curated
+// note or cva variants, and its plain exports are never listed, so adding a helper constant or a new
+// sub-component does not make the committed index stale.
 function extractUiPrimitives(root: string): UiPrimitiveEntry[] {
   const uiDir = resolve(root, 'apps/hvac-web/src/components/ui');
   const files = listFilesSorted(uiDir, (name) => name.endsWith('.tsx'));
@@ -617,103 +598,17 @@ function extractUiPrimitives(root: string): UiPrimitiveEntry[] {
     const source = readUtf8IfExists(filePath);
     if (!source) continue;
     const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const exportsSet = new Set<string>();
-
-    for (const statement of sourceFile.statements) {
-      const isExported = ts.canHaveModifiers(statement)
-        && Boolean(ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
-      if (isExported && (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name && /^[A-Z]/.test(statement.name.text)) {
-        exportsSet.add(statement.name.text);
-      } else if (isExported && ts.isVariableStatement(statement)) {
-        for (const decl of statement.declarationList.declarations) {
-          if (ts.isIdentifier(decl.name) && /^[A-Z]/.test(decl.name.text) && !/^DEFAULT_/.test(decl.name.text)) {
-            exportsSet.add(decl.name.text);
-          }
-        }
-      } else if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-        for (const el of statement.exportClause.elements) {
-          const exportedName = el.name.text;
-          if (/^[A-Z]/.test(exportedName) && !/^DEFAULT_/.test(exportedName)) {
-            exportsSet.add(exportedName);
-          }
-        }
-      }
-    }
-
     const base = basename(filePath, '.tsx');
     const variants = extractCvaVariants(sourceFile);
     const note = UI_PRIMITIVE_NOTES[base];
+    if (!note && Object.keys(variants).length === 0) continue;
     entries.push({
       importPath: `@/components/ui/${base}`,
-      exports: [...exportsSet].sort(),
       variants,
       ...(note ? { note } : {}),
     });
   }
   return entries;
-}
-
-function parseMarkdownTableRows(section: string): string[][] {
-  const rows: string[][] = [];
-  for (const rawLine of section.split('\n')) {
-    const line = rawLine.trim();
-    if (!line.startsWith('|')) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells.length === 0 || cells.every((c) => /^:?-+:?$/.test(c))) continue;
-    rows.push(cells);
-  }
-  return rows.slice(1);
-}
-
-const ARCHETYPE_COMPONENTS: Readonly<Record<string, readonly string[]>> = {
-  态势总览: ['PageSkeleton', 'Panel', 'PanelHeader', 'PanelLink', 'StatusBadge', 'MetricValue'],
-  运行监控: ['PageSkeleton', 'EquipmentSymbol', 'EquipmentTile', 'RangeBar', 'DataFreshness', 'Panel', 'FactTile'],
-  分析: ['PageSkeleton', 'MetricTabsChartCard', 'HeatmapChartCard', 'DataTableBlock', 'Table', 'TimeSeriesCanvas'],
-  工作队列: ['Main', 'PageHeader', 'Panel', 'DataTableBlock', 'StatusBadge', 'SeverityMark', 'Sheet'],
-  配置: ['Main', 'PageHeader', 'Panel', 'PanelHeader', 'Field', 'DataTableBlock', 'ConfirmDiscardDialog'],
-};
-
-function extractPageArchitecture(root: string): DesignSystemIndex['pageArchitecture'] {
-  const designMd = readUtf8IfExists(resolve(root, 'DESIGN.md')) ?? '';
-  const section52Start = designMd.indexOf('### 5.2');
-  const section53Start = designMd.indexOf('### 5.3');
-  const section54Start = designMd.indexOf('### 5.4');
-
-  const section52 = section52Start >= 0 && section53Start > section52Start ? designMd.slice(section52Start, section53Start) : '';
-  const section53 = section53Start >= 0 && section54Start > section53Start ? designMd.slice(section53Start, section54Start) : '';
-
-  const skeletonOrder: SkeletonLayerEntry[] = parseMarkdownTableRows(section52).map((cells) => ({
-    layer: cells[0] ?? '',
-    slot: cells[1] ?? '',
-    rule: cells[2] ?? '',
-  }));
-
-  const archetypes: PageArchetypeEntry[] = parseMarkdownTableRows(section53).map((cells) => {
-    const rawName = (cells[0] ?? '').replace(/\*\*/g, '').trim();
-    return {
-      name: rawName,
-      question: cells[1] ?? '',
-      skeletonHighlights: cells[2] ?? '',
-      pages: cells[3] ?? '',
-      recommendedComponents: ARCHETYPE_COMPONENTS[rawName] ?? [],
-    };
-  });
-
-  return {
-    skeletonOrder,
-    archetypes,
-    aiWorkflow: [
-      '1. 先定问题与原型：从本索引第 1 节选定页面原型（态势总览 / 运行监控 / 分析 / 工作队列 / 配置）并核对 DESIGN.md §5.1 四个前置问题。',
-      '2. 再搭骨架：优先使用 PageSkeleton（或 Main + PageHeader + Panel + DataTableBlock），固定 6 层顺序，严禁自造 KPI 卡或套娃边框。',
-      '3. 最后填零件与令牌：按第 3–4 节精确导入符号与受控 Props；密封组件禁止传 className，字号/颜色/圆角全部走第 2 节语义令牌。',
-    ],
-    escalationLadder: [
-      'L1 复用现有组件与语义 Props（如 StateCard.fill、PanelHeader.wrap、EquipmentSymbol.layout）。',
-      'L2 在 global.css 调整或扩展语义 CSS 变量（需通过对比度单测与 design:index:generate）。',
-      'L3 确属多页通用的交互需求，给 blocks/ 或 components/hvac/ 补充受控语义变体而非开放 className。',
-      'L4 单页强定制视图（如冷站拓扑画布），在 features/<域>/components/ 抽取独立域组件，不扭曲公共区块。',
-    ],
-  };
 }
 
 export function buildDesignSystemIndex(rawRoot = defaultRoot): DesignSystemIndex {
@@ -735,14 +630,12 @@ export function buildDesignSystemIndex(rawRoot = defaultRoot): DesignSystemIndex
 
   const sharedComponents = componentFiles.flatMap((filePath) => extractComponentsFromFile(root, filePath));
   const uiPrimitives = extractUiPrimitives(root);
-  const pageArchitecture = extractPageArchitecture(root);
 
   return {
     schemaVersion: 1,
     tokens,
     sharedComponents,
     uiPrimitives,
-    pageArchitecture,
   };
 }
 
@@ -767,26 +660,15 @@ export function renderDesignSystemIndexMarkdown(index: DesignSystemIndex): strin
     '<!-- Generated by scripts/generate-design-system-index.ts; do not edit manually. -->',
     '# HVAC Web 设计系统 AI 索引',
     '',
-    '> 单一事实来源：自动提取自 `global.css`、`src/blocks/`、`src/components/hvac/`、`src/components/ui/` 与 `DESIGN.md §5`。完整类型细节见 `apps/hvac-web/design-system-index.json`。',
+    '> 自动提取自 `global.css`、`src/blocks/`、`src/components/hvac/` 与 `src/components/ui/`，只记录设计契约（令牌、密封区块与业务组件的 Props、UI 原语的受控变体与规则提示）。',
     '',
-    '## 1. AI 建造三步流与定制升级阶梯',
+    '## 1. 先读 DESIGN.md §5',
     '',
-    ...index.pageArchitecture.aiWorkflow.map((step) => `- ${step}`),
+    '页面原型、6 层骨架、各原型的推荐组件、建造三步流与定制升级阶梯只写在 [`DESIGN.md` §5](../../DESIGN.md#5-页面原型)。先在那里选原型和骨架，再回本索引查令牌类名与组件签名。',
     '',
-    '**定制升级阶梯（优先走低层级，越往上越显式）：**',
-    ...index.pageArchitecture.escalationLadder.map((step) => `- ${step}`),
+    '## 2. 设计令牌速查（禁止在 features/routes 中回退成硬编码色或散装任意值）',
     '',
-    '## 2. 页面骨架与 5 种原型',
-    '',
-    '**6 层固定顺序（`PageSkeleton`，缺项省略）：** `header`（页头 `display`）→ `status`（可选状态行）→ `metrics`（3–6 项大数字，前 4 用 `metric-lg`）→ `main`（主视图 + 可选 `352px aside`）→ `breakdown`（构成）→ `detail`（明细）。',
-    '',
-    '| 原型 | 回答的问题 | 骨架要点 | 适用页面 | 推荐组件 |',
-    '|---|---|---|---|---|',
-    ...index.pageArchitecture.archetypes.map((a) => `| **${escapeMdCell(a.name)}** | ${escapeMdCell(a.question)} | ${escapeMdCell(a.skeletonHighlights)} | ${escapeMdCell(a.pages)} | ${a.recommendedComponents.map((c) => `\`${c}\``).join(' ')} |`),
-    '',
-    '## 3. 设计令牌速查（禁止在 features/routes 中回退成硬编码色或散装任意值）',
-    '',
-    '### 3.1 字号、圆角与容器宽度',
+    '### 2.1 字号、圆角与容器宽度',
     '',
     '| 类型 | Tailwind 类名 | 值 / 行高 / 字距 | 用途说明 |',
     '|---|---|---|---|',
@@ -800,19 +682,19 @@ export function renderDesignSystemIndexMarkdown(index: DesignSystemIndex): strin
     '',
     `- 布局 CSS 变量：${Object.entries(index.tokens.layoutVars).map(([k, v]) => `\`${k}: ${v}\``).join('、') || '—'}`,
     '',
-    '### 3.2 语义色令牌（浅色 / 深色自动切换）',
+    '### 2.2 语义色令牌（浅色 / 深色自动切换）',
     '',
     '| 分组 | 类名 / 变量 | 浅色 | 深色 | 用途 |',
     '|---|---|---|---|---|',
     ...index.tokens.colors.map((c) => `| ${escapeMdCell(c.group)} | \`${c.name}\` | \`${c.light ?? '—'}\` | \`${c.dark ?? '—'}\` | ${escapeMdCell(c.role)} |`),
     '',
-    '### 3.3 常见旧任意值 → 语义令牌替代',
+    '### 2.3 常见旧任意值 → 语义令牌替代',
     '',
     '| 旧写法（棘轮拦截） | 改用语义令牌 | 适用场景 |',
     '|---|---|---|',
     ...index.tokens.arbitraryReplacements.map((r) => `| \`${escapeMdCell(r.legacy)}\` | \`${escapeMdCell(r.semantic)}\` | ${escapeMdCell(r.scope)} |`),
     '',
-    '## 4. 共享区块与业务组件清单',
+    '## 3. 共享区块与业务组件清单',
     '',
     '> 契约说明：`sealed` = 类型与 AST 双重禁止 `className`；`layout-only` = 仅外层网格/宽度布局；`open` = 允许补充样式类。',
     '',
@@ -820,16 +702,17 @@ export function renderDesignSystemIndexMarkdown(index: DesignSystemIndex): strin
     '|---|---|---|---|---|',
     ...index.sharedComponents.map((c) => `| \`${c.name}\` | \`${c.importPath}\` | \`${c.styleContract}\` | \`${escapeMdCell(formatPropSummary(c))}\` | ${escapeMdCell(c.description || '—')} |`),
     '',
-    '## 5. 基础 UI 原语（`@/components/ui/*`）',
+    '## 4. 带受控变体或规则提示的 UI 原语（`@/components/ui/*`）',
     '',
-    '| 导入路径 | 导出组件 | Variants / 规则提示 |',
+    '> 只列有 cva 变体或使用规则的模块；其余原语按 shadcn/ui 原样使用，导出名以源码为准。',
+    '',
+    '| 导入路径 | Variants | 规则提示 |',
     '|---|---|---|',
     ...index.uiPrimitives.map((u) => {
       const variantText = Object.entries(u.variants)
         .map(([k, vals]) => `${k}: ${vals.join(' | ')}`)
-        .join('；');
-      const info = [variantText, u.note].filter(Boolean).join('；') || '—';
-      return `| \`${u.importPath}\` | ${u.exports.map((e) => `\`${e}\``).join(', ')} | ${escapeMdCell(info)} |`;
+        .join('；') || '—';
+      return `| \`${u.importPath}\` | ${escapeMdCell(variantText)} | ${escapeMdCell(u.note ?? '—')} |`;
     }),
     '',
   ];
@@ -840,21 +723,12 @@ export function validateDesignSystemIndexFreshness(root: string, errors: string[
   const globalCssPath = resolve(root, 'apps/hvac-web/src/global.css');
   if (!existsSync(globalCssPath)) return;
 
-  const index = buildDesignSystemIndex(root);
-  const expectedJson = `${JSON.stringify(index, null, 2)}\n`;
-  const expectedMd = renderDesignSystemIndexMarkdown(index);
-
-  for (const [relPath, expected] of [
-    [JSON_INDEX_REL, expectedJson],
-    [MD_INDEX_REL, expectedMd],
-  ] as const) {
-    const absPath = resolve(root, relPath);
-    const actual = readUtf8IfExists(absPath);
-    if (actual === null) {
-      errors.push(`${relPath} is missing; run \`npm run design:index:generate\` to create it`);
-    } else if (actual !== expected) {
-      errors.push(`${relPath} is stale; run \`npm run design:index:generate\` to sync it with CSS tokens and component sources`);
-    }
+  const expected = renderDesignSystemIndexMarkdown(buildDesignSystemIndex(root));
+  const actual = readUtf8IfExists(resolve(root, MD_INDEX_REL));
+  if (actual === null) {
+    errors.push(`${MD_INDEX_REL} is missing; run \`npm run design:index:generate\` to create it`);
+  } else if (actual !== expected) {
+    errors.push(`${MD_INDEX_REL} is stale; run \`npm run design:index:generate\` to sync it with CSS tokens and component sources`);
   }
 }
 
@@ -871,15 +745,12 @@ function main(): void {
       process.exitCode = 1;
       return;
     }
-    console.log('Design system index matches tokens, components and DESIGN.md.');
+    console.log('Design system index matches tokens and components.');
     return;
   }
 
   const index = buildDesignSystemIndex(root);
-  const jsonContent = `${JSON.stringify(index, null, 2)}\n`;
-  const mdContent = renderDesignSystemIndexMarkdown(index);
-  writeFileSync(resolve(root, JSON_INDEX_REL), jsonContent, 'utf8');
-  writeFileSync(resolve(root, MD_INDEX_REL), mdContent, 'utf8');
+  writeFileSync(resolve(root, MD_INDEX_REL), renderDesignSystemIndexMarkdown(index), 'utf8');
   console.log(
     `Generated design system index: ${index.tokens.typography.length} typography tokens, ${index.tokens.colors.length} color tokens, ${index.sharedComponents.length} shared components, ${index.uiPrimitives.length} UI primitives.`,
   );

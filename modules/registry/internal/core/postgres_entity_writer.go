@@ -290,13 +290,13 @@ func (store *PostgresStore) SavePoint(ctx context.Context, claims registryauth.G
 INSERT INTO core_registry.telemetry_points (
   id, tenant_id, site_id, reporting_device_id, sensor_id, point_code, source_key, display_name,
   point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms,
-  counter_decrease_mode, counter_rollover_modulus, source_metadata, status, revision, created_at, updated_at
-) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, 1, $20, $20)
+  counter_decrease_mode, counter_rollover_modulus, normal_min, normal_max, source_metadata, status, revision, created_at, updated_at
+) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21, 1, $22, $22)
 RETURNING id::text, tenant_id::text, site_id::text, reporting_device_id::text, sensor_id::text, point_code, source_key, display_name,
-          point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, counter_decrease_mode, counter_rollover_modulus, source_metadata, status, revision, created_at, updated_at
+          point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, counter_decrease_mode, counter_rollover_modulus, normal_min, normal_max, source_metadata, status, revision, created_at, updated_at
 `, id, claims.TenantID, input.SiteID, input.ReportingDeviceID, input.SensorID, input.PointCode, input.SourceKey, input.DisplayName,
 				input.PointType, input.ValueType, input.Unit, input.Writable, input.SampleIntervalMS, input.PublishIntervalMS, input.StaleAfterMS,
-				input.CounterDecreaseMode, input.CounterRolloverModulus, metadata, input.Status, now)
+				input.CounterDecreaseMode, input.CounterRolloverModulus, input.NormalMin, input.NormalMax, metadata, input.Status, now)
 			created, err := scanTelemetryPoint(row)
 			if err != nil {
 				return mutationRecord[TelemetryPoint]{}, fmt.Errorf("insert Registry Point: %w", err)
@@ -308,13 +308,13 @@ UPDATE core_registry.telemetry_points
 SET reporting_device_id = $5::uuid, sensor_id = $6::uuid, point_code = $7, source_key = $8, display_name = $9,
     point_type = $10, value_type = $11, unit = $12, writable = $13, sample_interval_ms = $14,
     publish_interval_ms = $15, stale_after_ms = $16, counter_decrease_mode = $17, counter_rollover_modulus = $18,
-    source_metadata = $19::jsonb, status = $20, revision = revision + 1, updated_at = $21
+    normal_min = $19, normal_max = $20, source_metadata = $21::jsonb, status = $22, revision = revision + 1, updated_at = $23
 WHERE tenant_id = $1::uuid AND site_id = $2::uuid AND id = $3::uuid AND revision = $4
 RETURNING id::text, tenant_id::text, site_id::text, reporting_device_id::text, sensor_id::text, point_code, source_key, display_name,
-          point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, counter_decrease_mode, counter_rollover_modulus, source_metadata, status, revision, created_at, updated_at
+          point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, counter_decrease_mode, counter_rollover_modulus, normal_min, normal_max, source_metadata, status, revision, created_at, updated_at
 `, claims.TenantID, input.SiteID, input.ID, input.Meta.ExpectedRevision, input.ReportingDeviceID, input.SensorID, input.PointCode, input.SourceKey, input.DisplayName,
 			input.PointType, input.ValueType, input.Unit, input.Writable, input.SampleIntervalMS, input.PublishIntervalMS, input.StaleAfterMS,
-			input.CounterDecreaseMode, input.CounterRolloverModulus, metadata, input.Status, now)
+			input.CounterDecreaseMode, input.CounterRolloverModulus, input.NormalMin, input.NormalMax, metadata, input.Status, now)
 		updated, err := scanTelemetryPoint(row)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return mutationRecord[TelemetryPoint]{}, classifyRevisionMiss(ctx, tx, "POINT", input.ID)

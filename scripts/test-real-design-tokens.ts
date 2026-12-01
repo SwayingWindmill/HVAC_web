@@ -425,7 +425,6 @@ test('design system check passes on the repository and rejects violations across
     );
     const { errors: slackErrors } = await validateDesignSystem(sandbox);
     assert.ok(slackErrors.some((entry: string) => entry.includes('non-const `as` casts dropped from 5 to 3; tighten scripts/web-as-cast-baseline.json')));
-    assert.ok(slackErrors.some((entry: string) => entry.includes('apps/hvac-web/design-system-index.json is missing')));
     assert.ok(slackErrors.some((entry: string) => entry.includes('docs/architecture/web-design-system-index.md is missing')));
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
@@ -486,7 +485,6 @@ test('sealed visual contracts, palette guard, arbitrary style ratchet and index 
         },
       }),
     );
-    writeFileSync(join(sandbox, 'apps/hvac-web/design-system-index.json'), '{ "stale": true }\n');
     writeFileSync(join(sandbox, 'docs/architecture/web-design-system-index.md'), '# stale\n');
 
     const contractErrors: string[] = [];
@@ -505,7 +503,6 @@ test('sealed visual contracts, palette guard, arbitrary style ratchet and index 
     assert.equal(contractErrors.some((entry) => entry.includes('text-[var(--chart-1)]')), false);
     assert.ok(contractErrors.some((entry) => entry.includes('ContractViolations.tsx introduces 2 arbitrary Tailwind style token(s)')));
     assert.ok(contractErrors.some((entry) => entry.includes('LegacyTokens.tsx arbitrary Tailwind style tokens dropped from 3 to 1; tighten')));
-    assert.ok(contractErrors.some((entry) => entry.includes('apps/hvac-web/design-system-index.json is stale')));
     assert.ok(contractErrors.some((entry) => entry.includes('docs/architecture/web-design-system-index.md is stale')));
   } finally {
     rmSync(sandbox, { recursive: true, force: true });

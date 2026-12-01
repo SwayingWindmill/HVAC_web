@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"time"
@@ -130,6 +131,8 @@ type PointMutation struct {
 	StaleAfterMS           int64          `json:"staleAfterMs"`
 	CounterDecreaseMode    *string        `json:"counterDecreaseMode,omitempty"`
 	CounterRolloverModulus *float64       `json:"counterRolloverModulus,omitempty"`
+	NormalMin              *float64       `json:"normalMin,omitempty"`
+	NormalMax              *float64       `json:"normalMax,omitempty"`
 	SourceMetadata         map[string]any `json:"sourceMetadata"`
 	Status                 string         `json:"status"`
 	Meta                   MutationMeta   `json:"meta"`
@@ -277,6 +280,9 @@ func (input PointMutation) Validate() error {
 		if err := commandmodel.ValidateCommandPointMetadata(input.SourceMetadata); err != nil {
 			return ErrInvalidMutation
 		}
+	}
+	if !validNormalRange(input.ValueType, input.NormalMin, input.NormalMax) {
+		return ErrInvalidMutation
 	}
 	if input.PointType != "COUNTER" {
 		if input.CounterDecreaseMode != nil || input.CounterRolloverModulus != nil {
@@ -665,4 +671,20 @@ type RegistryWriter interface {
 	SaveAssetControlLock(context.Context, registryauth.GrantClaims, AssetControlLockMutation) (AssetControlLockState, bool, error)
 	ArmSiteAutoControlLease(context.Context, registryauth.GrantClaims, ArmAutoControlLeaseMutation) (SiteAutoControlLeaseState, bool, error)
 	RevokeSiteAutoControlLease(context.Context, registryauth.GrantClaims, RevokeAutoControlLeaseMutation) (SiteAutoControlLeaseState, bool, error)
+}
+
+// validNormalRange accepts no range, or a finite lower and/or upper limit on a numeric point with lower below upper.
+func validNormalRange(valueType string, normalMin, normalMax *float64) bool {
+	if normalMin == nil && normalMax == nil {
+		return true
+	}
+	if valueType != "NUMBER" {
+		return false
+	}
+	for _, limit := range []*float64{normalMin, normalMax} {
+		if limit != nil && (math.IsNaN(*limit) || math.IsInf(*limit, 0)) {
+			return false
+		}
+	}
+	return normalMin == nil || normalMax == nil || *normalMin < *normalMax
 }
