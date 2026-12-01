@@ -487,8 +487,8 @@ func (service *CredentialService) Revoke(ctx context.Context, claims registryaut
 // RevokeRetiredGateway revokes enrollments, active certificates, and tunnel sessions for a gateway
 // that may already be marked RETIRED in Core Registry.
 func (service *CredentialService) RevokeRetiredGateway(ctx context.Context, tenantID, gatewayID string) error {
-	tenant := strings.TrimSpace(tenantID)
-	gateway := strings.TrimSpace(gatewayID)
+	tenant := strings.ToLower(strings.TrimSpace(tenantID))
+	gateway := strings.ToLower(strings.TrimSpace(gatewayID))
 	if !uuidv7.IsValidAnyCase(tenant) || !uuidv7.IsValidAnyCase(gateway) {
 		return ErrEnrollmentRejected
 	}

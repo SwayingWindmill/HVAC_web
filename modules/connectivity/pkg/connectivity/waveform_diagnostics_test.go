@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 	"github.com/quanlaihe/hvac-web/libs/registryauth"
 	"github.com/quanlaihe/hvac-web/modules/connectivity/pkg/packettap"
 )
@@ -317,7 +318,7 @@ func TestWaveformRulesSyncPushAndGatewayPullEndpoint(t *testing.T) {
 	gwReq := httptest.NewRequest(http.MethodGet, "https://localhost/gateway/v1/waveform-rules", nil)
 	gwReq.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{gwPeer}}}
 	gwReq.Header.Set("X-Gateway-Client-Cert", certHeader)
-	if err := edgecontrol.SignGatewayRequestPoP(gwReq, der, key, time.Now().UTC()); err != nil {
+	if err := edgepop.SignGatewayRequestPoP(gwReq, der, key, time.Now().UTC()); err != nil {
 		t.Fatalf("SignGatewayRequestPoP: %v", err)
 	}
 	gwRec := httptest.NewRecorder()

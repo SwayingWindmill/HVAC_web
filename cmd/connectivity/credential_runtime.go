@@ -139,7 +139,8 @@ func newCredentialRuntime(cfg credentialRuntimeConfig) (*http.Server, *edgetunne
 	mqttSession := cfg.MQTTSession
 	tunnelOptions := cfg.TunnelOptions
 	loopbackAddr := strings.TrimSpace(envOr("CONNECTIVITY_TUNNEL_LOOPBACK_ADDR", ""))
-	if loopbackAddr != "" && !strings.EqualFold(loopbackAddr, "off") {
+	loopbackEnabled := loopbackAddr != "" && !strings.EqualFold(loopbackAddr, "off")
+	if loopbackEnabled {
 		if err := edgetunnel.ValidateLoopbackAddr(loopbackAddr); err != nil {
 			return nil, nil, nil, err
 		}
@@ -148,6 +149,13 @@ func newCredentialRuntime(cfg credentialRuntimeConfig) (*http.Server, *edgetunne
 	sshLoopbackEnabled := sshLoopbackAddr != "" && !strings.EqualFold(sshLoopbackAddr, "off")
 	if sshLoopbackEnabled {
 		if err := edgetunnel.ValidateLoopbackAddr(sshLoopbackAddr); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	sshControlAddr := strings.TrimSpace(envOr("CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR", ""))
+	sshControlEnabled := sshControlAddr != "" && !strings.EqualFold(sshControlAddr, "off")
+	if sshControlEnabled {
+		if err := edgetunnel.ValidateLoopbackAddr(sshControlAddr); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -237,8 +245,16 @@ func newCredentialRuntime(cfg credentialRuntimeConfig) (*http.Server, *edgetunne
 		edgetunnel.WithDefaultGateway(envOr("CONNECTIVITY_TUNNEL_GATEWAY_ID", "")),
 		edgetunnel.WithAuditSink(store),
 	}, tunnelOptions...)
-	if sshLoopbackEnabled {
-		tunnelHubOpts = append(tunnelHubOpts, edgetunnel.WithAllowedTargetPorts(edgetunnel.AllowedTargetPort, edgetunnel.SSHTargetPort))
+	sshAllowed := sshLoopbackEnabled || sshControlEnabled
+	var allowedTunnelPorts []uint16
+	if loopbackEnabled {
+		allowedTunnelPorts = append(allowedTunnelPorts, edgetunnel.AllowedTargetPort)
+	}
+	if sshAllowed {
+		allowedTunnelPorts = append(allowedTunnelPorts, edgetunnel.SSHTargetPort)
+	}
+	if len(allowedTunnelPorts) > 0 {
+		tunnelHubOpts = append(tunnelHubOpts, edgetunnel.WithAllowedTargetPorts(allowedTunnelPorts...))
 	}
 	tunnelHub := edgetunnel.NewHub(tunnelHubOpts...)
 	service := connectivity.NewCredentialService(store, authority)
@@ -249,7 +265,7 @@ func newCredentialRuntime(cfg credentialRuntimeConfig) (*http.Server, *edgetunne
 			return publishGatewayFactoryReset(rootCtx, mqttSession, logger, metrics, tap, gatewayID, reset)
 		})
 	}
-	if loopbackAddr != "" && !strings.EqualFold(loopbackAddr, "off") {
+	if loopbackEnabled {
 		if _, err := tunnelHub.StartLoopbackListener(loopbackAddr); err != nil {
 			crlCtrl.Close()
 			tunnelHub.Close()
@@ -258,6 +274,13 @@ func newCredentialRuntime(cfg credentialRuntimeConfig) (*http.Server, *edgetunne
 	}
 	if sshLoopbackEnabled {
 		if _, err := tunnelHub.StartLoopbackListenerForPort(sshLoopbackAddr, edgetunnel.SSHTargetPort); err != nil {
+			crlCtrl.Close()
+			tunnelHub.Close()
+			return nil, nil, nil, err
+		}
+	}
+	if sshControlEnabled {
+		if _, err := tunnelHub.StartSSHControlLoopbackListener(sshControlAddr); err != nil {
 			crlCtrl.Close()
 			tunnelHub.Close()
 			return nil, nil, nil, err

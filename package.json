@@ -83,6 +83,7 @@
     "eg8200:config:check": "node scripts/generate-eg8200-central-plant-config.mjs --check",
     "test:eg8200-simulator": "npm run eg8200:config:check && node --experimental-strip-types scripts/run-go.ts test ./tools/eg8200-simulator/...",
     "build:connectivity": "node --experimental-strip-types scripts/run-go.ts build -o out/connectivity ./cmd/connectivity",
+    "build:edge-tunnel": "bash deploy/edge-tunnel/build-armv7.sh",
     "build:edge-gateway": "node --experimental-strip-types scripts/run-go.ts build -o out/edge-gateway ./cmd/edge-gateway",
     "build:eg8200-mqtt-publisher": "node --experimental-strip-types scripts/run-go.ts build -o out/eg8200-mqtt-publisher ./tools/eg8200-simulator/cmd/eg8200-mqtt-publisher",
     "mqtt:acl:integration": "node --experimental-strip-types scripts/run-mqtt-broker-acl-tests.ts",

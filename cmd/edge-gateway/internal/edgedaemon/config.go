@@ -73,6 +73,7 @@ type Config struct {
 	MQTTBrokerURL                  string                             `json:"mqttBrokerUrl,omitempty"`
 	ServerName                     string                             `json:"serverName,omitempty"`
 	CAFile                         string                             `json:"caFile,omitempty"`
+	GatewayCAFile                  string                             `json:"gatewayCaFile,omitempty"`
 	MQTTServerName                 string                             `json:"mqttServerName,omitempty"`
 	MQTTCAFile                     string                             `json:"mqttCaFile,omitempty"`
 	CertFile                       string                             `json:"certFile,omitempty"`
@@ -80,6 +81,7 @@ type Config struct {
 	HealthListenAddr               string                             `json:"healthListenAddr,omitempty"`
 	CycleIntervalMS                int                                `json:"cycleIntervalMs,omitempty"`
 	ShadowPollIntervalSec          int                                `json:"shadowPollIntervalSec,omitempty"`
+	CertRenewEnabled               *bool                              `json:"certRenewEnabled,omitempty"`
 	CertRenewCheckIntervalSec      int                                `json:"certRenewCheckIntervalSec,omitempty"`
 	CertRenewThresholdDays         int                                `json:"certRenewThresholdDays,omitempty"`
 	TelemetryDeadband              float64                            `json:"telemetryDeadband,omitempty"`
@@ -234,6 +236,12 @@ func (c *Config) ApplyDefaults(defaultVersion string) {
 	if c.TelemetryDeadband > 0 && c.TelemetryDeadbandMaxSilenceSec == 0 {
 		c.TelemetryDeadbandMaxSilenceSec = defaultDeadbandMaxSilenceSec
 	}
+}
+
+// IsCertRenewEnabled reports whether edge-gateway owns periodic 14-day certificate renewal
+// (disable when an external edge-tunnel daemon manages renewal for shared gateway certs).
+func (c Config) IsCertRenewEnabled() bool {
+	return c.CertRenewEnabled == nil || *c.CertRenewEnabled
 }
 
 // Validate enforces all fail-closed configuration invariants.

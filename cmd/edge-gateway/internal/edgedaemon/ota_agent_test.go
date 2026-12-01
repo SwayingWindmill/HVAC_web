@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 	"github.com/quanlaihe/hvac-web/libs/registryauth"
 	"github.com/quanlaihe/hvac-web/modules/connectivity/pkg/connectivity"
 )
@@ -442,7 +443,7 @@ func TestOTAAgentPollDesiredWithMTLSAndPoP(t *testing.T) {
 			pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: r.TLS.PeerCertificates[0].Raw})
 			r.Header.Set("X-Gateway-Client-Cert", url.QueryEscape(string(pemBytes)))
 		}
-		if r.Header.Get(edgecontrol.HeaderGatewayCertPopSignature) != "" {
+		if r.Header.Get(edgepop.HeaderGatewayCertPopSignature) != "" {
 			sawPoP = true
 		}
 		otaHandler.ServeHTTP(w, r)

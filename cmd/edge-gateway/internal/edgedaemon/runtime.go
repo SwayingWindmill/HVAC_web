@@ -121,7 +121,7 @@ type Daemon struct {
 	tunnelClient        *TunnelClient
 	healthSrv           *http.Server
 	healthAddr          string
-	mqttSession         *mqttclient.SharedSession
+	mqttSession         atomic.Pointer[mqttclient.SharedSession]
 	onOTASwitch         func()
 	cmdSem              chan struct{}
 	cmdWG               sync.WaitGroup
@@ -847,11 +847,11 @@ func (d *Daemon) Run(ctx context.Context) error {
 		d.runWatchdogLoop(ctx)
 	}()
 
-	if d.mqttSession != nil {
+	if strings.TrimSpace(d.cfg.MQTTBrokerURL) != "" {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			d.runMQTTMaintenanceLoop(ctx)
+			d.runMQTTStartupAndMaintenanceLoop(ctx)
 		}()
 	}
 
@@ -869,11 +869,13 @@ func (d *Daemon) Run(ctx context.Context) error {
 			defer wg.Done()
 			d.runShadowLoop(ctx)
 		}()
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			d.runCertRenewLoop(ctx)
-		}()
+		if d.cfg.IsCertRenewEnabled() {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				d.runCertRenewLoop(ctx)
+			}()
+		}
 		if d.cfg.OTA.Enabled && d.ota != nil {
 			wg.Add(1)
 			go func() {
@@ -918,13 +920,13 @@ func (d *Daemon) Close() error {
 		}
 		cancel()
 	}
-	if d.mqttSession != nil {
+	if sess := d.swapMQTTSession(nil); sess != nil {
 		if d.mqttConnected.Load() {
 			sid, _ := d.currentSession()
 			if sid != "" {
 				if wire, err := d.buildGatewayLifecycleEventPayload("GATEWAY_DISCONNECTED", sid, d.now().UTC(), map[string]any{"clean": true}); err == nil {
 					pubCtx, pubCancel := context.WithTimeout(context.Background(), 2*time.Second)
-					_, _ = d.mqttSession.Publish(pubCtx, &paho.Publish{
+					_, _ = sess.Publish(pubCtx, &paho.Publish{
 						Topic:   "hvac/v1/" + d.cfg.GatewayID + "/up/event",
 						QoS:     1,
 						Payload: wire,
@@ -934,7 +936,7 @@ func (d *Daemon) Close() error {
 			}
 		}
 		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = d.mqttSession.Close(shutCtx)
+		_ = sess.Close(shutCtx)
 		cancel()
 	}
 	if d.lifecycleCancel != nil {
@@ -1035,43 +1037,6 @@ func (d *Daemon) runShadowLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			syncOnce()
-		}
-	}
-}
-
-func (d *Daemon) runCertRenewLoop(ctx context.Context) {
-	ticker := time.NewTicker(time.Duration(d.cfg.CertRenewCheckIntervalSec) * time.Second)
-	defer ticker.Stop()
-	checkOnce := func() {
-		res, err := CheckAndRenewCertificate(ctx, CertRenewOptions{
-			PlatformBaseURL: d.cfg.PlatformBaseURL,
-			GatewayID:       d.cfg.GatewayID,
-			ServerName:      d.cfg.ServerName,
-			CertFile:        d.cfg.CertFile,
-			KeyFile:         d.cfg.KeyFile,
-			CAFile:          d.cfg.CAFile,
-			ThresholdDays:   d.cfg.CertRenewThresholdDays,
-			OnRenewed: func(CertRenewResult) {
-				if d.tunnelClient != nil {
-					d.tunnelClient.ReloadCredentials()
-				}
-			},
-		})
-		if err != nil && ctx.Err() == nil {
-			d.logger.Warn("edge_cert_renew_check_failed", "error", err.Error())
-			return
-		}
-		if res.Renewed {
-			d.logger.Info("edge_cert_renewed", "expires_at", res.ExpiresAt.Format(time.RFC3339))
-		}
-	}
-	checkOnce()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			checkOnce()
 		}
 	}
 }
@@ -1284,7 +1249,12 @@ func (d *Daemon) startMQTTSession(ctx context.Context) error {
 	session.AddObserver(func(state mqttclient.SessionState) {
 		d.handleMQTTSessionState(state)
 	})
-	d.mqttSession = session
+	if !d.storeMQTTSessionIfOpen(session) {
+		shutCtx, shutCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = session.Close(shutCtx)
+		shutCancel()
+		return net.ErrClosed
+	}
 	return nil
 }
 
@@ -1340,11 +1310,12 @@ func (d *Daemon) runMQTTMaintenanceLoop(ctx context.Context) {
 }
 
 func (d *Daemon) maintainMQTTOnce(ctx context.Context) {
-	if d == nil || d.mqttSession == nil || !d.mqttConnected.Load() {
+	sess := d.getMQTTSession()
+	if d == nil || sess == nil || !d.mqttConnected.Load() {
 		return
 	}
 	d.maintainMQTTWithPublisher(ctx, func(pubCtx context.Context, msg *paho.Publish) error {
-		_, err := d.mqttSession.Publish(pubCtx, msg)
+		_, err := sess.Publish(pubCtx, msg)
 		return err
 	})
 }
@@ -1743,10 +1714,10 @@ func valueTypeForDescriptor(desc edgecontrol.ChannelDescriptor) string {
 }
 
 func (d *Daemon) publishOrSpool(ctx context.Context, topic string, qos byte, class EvidenceClass, payload []byte) {
-	if d.mqttSession != nil && d.mqttConnected.Load() {
+	if sess := d.getMQTTSession(); sess != nil && d.mqttConnected.Load() {
 		pubCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		started := time.Now()
-		_, err := d.mqttSession.Publish(pubCtx, &paho.Publish{
+		_, err := sess.Publish(pubCtx, &paho.Publish{
 			Topic:   topic,
 			QoS:     qos,
 			Payload: payload,
