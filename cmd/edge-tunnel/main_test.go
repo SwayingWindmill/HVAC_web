@@ -463,3 +463,93 @@ func TestRunCertAndReloadLoopDetectsDiskRotationAndSIGHUP(t *testing.T) {
 	cancel()
 	<-loopDone
 }
+
+func TestCutoverScriptSupportsSyslogFallback(t *testing.T) {
+	scriptPath, err := filepath.Abs(filepath.Join("..", "..", "deploy", "edge-tunnel", "cutover-from-edge-gateway.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(scriptPath)
+	if err != nil {
+		t.Fatalf("read cutover script: %v", err)
+	}
+	src := string(raw)
+	for _, needle := range []string{"SYSLOG_FILE", "SYSLOG_INODE", "SYSLOG_OFFSET", "tunnel_connected_since_cutover", "last-cutover.log", `"gateway_tunnel_connected"`} {
+		if !strings.Contains(src, needle) {
+			t.Fatalf("cutover script missing expected syslog fallback token %q", needle)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not found in PATH")
+	}
+
+	dir := t.TempDir()
+	tunnelDir := filepath.Join(dir, "tunnel")
+	gwDir := filepath.Join(dir, "gateway")
+	stubBin := filepath.Join(dir, "bin")
+	for _, d := range []string{tunnelDir, filepath.Join(gwDir, "ota"), stubBin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	syslogPath := filepath.Join(dir, "syslog")
+	if err := os.WriteFile(syslogPath, []byte("Dec  1 00:00:00 IOTRouter hvac-edge-tunnel[1]: {\"msg\":\"gateway_tunnel_connected\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeOK := "#!/usr/bin/env bash\nexit 0\n"
+	for _, binPath := range []string{filepath.Join(tunnelDir, "hvac-edge-tunnel"), filepath.Join(gwDir, "ota", "current")} {
+		if err := os.WriteFile(binPath, []byte(fakeOK), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(tunnelDir, "config.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gwDir, "config.json"), []byte(`{"tunnel":{"enabled":true},"certRenewEnabled":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate systemd-journald Storage=none (journalctl returns no entries) plus rsyslog writing after SYSLOG_OFFSET.
+	if err := os.WriteFile(filepath.Join(stubBin, "journalctl"), []byte("#!/usr/bin/env bash\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	systemctlStub := `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "enable" && "${2:-}" == "--now" && "${3:-}" == "hvac-edge-tunnel.service" ]]; then
+  printf 'Dec  1 21:45:36 IOTRouter hvac-edge-tunnel[42]: {"level":"INFO","msg":"gateway_tunnel_connected"}\n' >> "${SYSLOG_FILE}"
+fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(stubBin, "systemctl"), []byte(systemctlStub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	syntaxCmd := exec.Command("bash", "-n", scriptPath)
+	if out, err := syntaxCmd.CombinedOutput(); err != nil {
+		t.Fatalf("bash -n failed: %v\n%s", err, out)
+	}
+
+	runCmd := exec.Command("bash", scriptPath)
+	runCmd.Env = append(os.Environ(),
+		"PATH="+stubBin+":"+os.Getenv("PATH"),
+		"TUNNEL_DIR="+tunnelDir,
+		"GATEWAY_DIR="+gwDir,
+		"SYSLOG_FILE="+syslogPath,
+		"DEADMAN_TIMEOUT_SEC=5",
+	)
+	if out, err := runCmd.CombinedOutput(); err != nil {
+		t.Fatalf("cutover script failed under Storage=none syslog fallback: %v\n%s", err, out)
+	}
+	cutoverLog, err := os.ReadFile(filepath.Join(tunnelDir, "last-cutover.log"))
+	if err != nil || !strings.Contains(string(cutoverLog), "cutover succeeded") {
+		t.Fatalf("expected last-cutover.log success marker, err=%v log=%q", err, cutoverLog)
+	}
+	gwCfg, err := os.ReadFile(filepath.Join(gwDir, "config.json"))
+	if err != nil || !strings.Contains(string(gwCfg), `"enabled": false`) || !strings.Contains(string(gwCfg), `"certRenewEnabled": false`) {
+		t.Fatalf("expected gateway config disabled flags, err=%v cfg=%s", err, gwCfg)
+	}
+}
