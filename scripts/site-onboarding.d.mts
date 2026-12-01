@@ -53,6 +53,8 @@ export interface OnboardingPoint {
   protocol?: string;
   sourceMetadata?: Record<string, unknown>;
   critical?: boolean | string;
+  /** The registered normal range, in the point's unit; either side may be left out. */
+  normal?: { min?: number | null; max?: number | null };
   from?: string[];
   qualityProfile?: string;
   running?: OnboardingRunningExpect[];
