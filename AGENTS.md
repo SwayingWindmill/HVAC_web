@@ -53,7 +53,7 @@ npm run operations-agent:eval -- --only=<题号>                              # 
   - `npm run telemetry:contracts:generate` → `modules/telemetry/pkg/telemetryapi/api.gen.go`、`apps/hvac-web/src/api/generated/s2Telemetry.gen.ts`
   - `npm run operations-agent:contracts:generate` → `apps/hvac-web/src/api/generated/operationsAgentSessions.gen.ts`、`services/operations-agent-service/src/agent/internal/session-contract.gen.ts`、`cmd/energy-api/internal/gateway/operations_agent_contract_gen.go`
   - `npm run semantic:catalog:generate` → `libs/analyticsmodel/semantic_catalog.json`、`services/operations-agent-service/src/tools/internal/semantic-catalog.gen.ts`
-  - `npm run design:index:generate` → `apps/hvac-web/design-system-index.json`、`docs/architecture/web-design-system-index.md`
+  - `npm run design:index:generate` → `docs/architecture/web-design-system-index.md`
   - `npm run migrations:sync` → `deploy/platform/phase1/migrations/{migration-list.tsv,Dockerfile}`、`infra/registry/compose.yaml`
   - `npm -w @hvac/miniprogram run sync` → `apps/hvac-miniprogram/miniprogram/shared/*`
   - `npm run eg8200:config:generate` → `tools/eg8200-simulator/configs/central-plant.local.json`

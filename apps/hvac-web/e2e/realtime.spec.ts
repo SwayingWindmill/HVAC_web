@@ -25,12 +25,12 @@ test.afterEach(() => {
 
 test('the plant view shows current plant figures from the Snapshot', async ({ page }) => {
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
-  const plant = page.getByRole('region', { name: '冷站运行' });
-  await expect(plant.getByRole('tab', { name: /冷站 COP/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(plant.getByRole('tab', { name: /冷站 COP/ })).toContainText(/\d\.\d{2}/);
+  const metrics = page.locator('[data-slot="page-metrics"]');
+  await expect(metrics).toContainText('冷站 COP');
+  await expect(metrics).toContainText(/\d\.\d{2}/);
   await expect(page.getByRole('link', { name: /主要设备 4 \/ 4 运行/ })).toBeVisible();
-  const loops = page.getByRole('table', { name: '水系统与室内外环境' });
-  await expect(loops.getByRole('row', { name: /室内/ })).toContainText(/24\.1\s*°C/);
+  const flow = page.getByRole('region', { name: '冷站流程' });
+  await expect(flow.getByRole('group', { name: '末端' })).toContainText(/24\.1\s*°C/);
   // Without a realtime grant the page says it is polling rather than pretending to stream.
   await expect(page.getByText('每 30 秒刷新')).toBeVisible();
   // …and the header says nothing is subscribed instead of reporting a lost connection.
@@ -39,10 +39,16 @@ test('the plant view shows current plant figures from the Snapshot', async ({ pa
   await expect(status).toHaveText('未订阅');
 });
 
-test('choosing a metric keeps it in the URL', async ({ page }) => {
+test('only readings with a registered normal range draw a range bar', async ({ page }) => {
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
-  await page.getByRole('region', { name: '冷站运行' }).getByRole('tab', { name: /^冷站总功率/ }).click();
-  await expect(page).toHaveURL(/metric=power/);
+  const bars = page.getByRole('region', { name: '冷站流程' }).locator('[data-slot="range-bar"]');
+  // The fixture registers 6–9 °C on the chilled supply temperature only; no other reading invents a range.
+  await expect(bars).toHaveCount(1);
+  await expect(bars).toHaveAttribute('aria-label', /6.*9/);
+});
+
+test('choosing a trend window keeps it in the URL', async ({ page }) => {
+  await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await page.getByRole('radio', { name: '24 小时' }).click();
   await expect(page).toHaveURL(/window=24h/);
 });
@@ -92,8 +98,8 @@ test('missing quarter-hour buckets break the realtime trend curve instead of bri
     };
   };
 
-  await page.goto(`/operations/realtime?site=${SITE_ID}&metric=power`);
-  const plant = page.getByRole('region', { name: '冷站运行' });
+  await page.goto(`/operations/realtime?site=${SITE_ID}`);
+  const plant = page.getByRole('region', { name: '制冷量与功率' });
   const curve = plant.locator('path.recharts-area-curve').first();
   await expect(curve).toBeVisible();
   const pathD = (await curve.getAttribute('d')) ?? '';
@@ -190,11 +196,9 @@ test('displays banquet indoor temperature and wireless concentrator telemetry wi
   });
 
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
-  const loops = page.getByRole('table', { name: '水系统与室内外环境' });
-  const indoorRow = loops.getByRole('row', { name: /室内/ });
-  await expect(indoorRow).toContainText('24.1');
-  await expect(indoorRow).toContainText('宴会厅');
-  await expect(indoorRow).toContainText('25.4');
+  const terminals = page.getByRole('region', { name: '冷站流程' }).getByRole('group', { name: '末端' });
+  await expect(terminals).toContainText('24.1');
+  await expect(terminals).toContainText('25.4');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   if (process.env.PR1_LANE1_SCREENSHOT) {
     await page.screenshot({ path: process.env.PR1_LANE1_SCREENSHOT, fullPage: true });
@@ -298,9 +302,7 @@ test('displays hydraulic loops and parallel branch equipment without horizontal 
   );
 
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
-  const loops = page.getByRole('table', { name: '水系统与室内外环境' });
-  await expect(loops.getByRole('row', { name: /冷冻水/ })).toContainText('1 条并联支路');
-  await expect(loops.getByRole('row', { name: /冷冻水/ })).toContainText('86.4');
+  await expect(page.getByRole('region', { name: '冷站流程' })).toContainText(/压差\s*86\.4/);
 
   const branches = page.getByRole('region', { name: '水力并联支路' });
   await expect(branches).toBeVisible();
@@ -322,7 +324,7 @@ test('delayed site discovery waits before mounting router without throwing SITE_
   });
 
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
-  await expect(page.getByRole('region', { name: '冷站运行' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '冷站流程' })).toBeVisible();
   await expect(page.getByRole('link', { name: /主要设备/ })).toBeVisible();
 });
 
@@ -330,12 +332,11 @@ test('renders 2D hydraulic schematic with live loop readings, inspector sheet, a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
 
-  const schematic = page.getByRole('region', { name: '冷站水力回路' });
+  const schematic = page.getByRole('region', { name: '冷站流程' });
   await expect(schematic).toBeVisible();
-  await expect(schematic).toContainText('CT-01');
-  await expect(schematic).toContainText('CWP-01');
-  await expect(schematic).toContainText('CHILLER-01');
-  await expect(schematic).toContainText('CHWP-01');
+  for (const name of [/^CT-01，/, /^CWP-01，/, /^CHILLER-01，/, /^CHWP-01，/]) {
+    await expect(schematic.getByRole('button', { name })).toBeVisible();
+  }
   await expect(schematic).toContainText('ZONE-SENSOR-01');
   await expect(schematic).toContainText(/供水\s*7\s*°C/);
   await expect(schematic).toContainText('12.6');
@@ -361,7 +362,7 @@ test('renders 2D hydraulic schematic with live loop readings, inspector sheet, a
   flowPoint.value = 0;
 
   await page.reload();
-  await expect(page.getByRole('region', { name: '冷站水力回路' })).toContainText('冷冻水泵运行但流量接近零');
+  await expect(page.locator('[data-slot="page-status"]')).toContainText('冷冻水泵运行但流量接近零');
 });
 
 test('hovering the realtime trend chart formats numeric timestamps without crashing the page', async ({ page, gateway }) => {
@@ -401,12 +402,13 @@ test('hovering the realtime trend chart formats numeric timestamps without crash
     };
   };
 
-  await page.goto(`/operations/realtime?site=${SITE_ID}&metric=power`);
-  const plant = page.getByRole('region', { name: '冷站运行' });
+  await page.goto(`/operations/realtime?site=${SITE_ID}`);
+  const plant = page.getByRole('region', { name: '制冷量与功率' });
   const chart = plant.locator('[data-slot="composed-chart"]');
   await expect(chart.locator('path.recharts-area-curve').first()).toBeVisible();
 
   const surface = chart.locator('.recharts-wrapper');
+  await surface.scrollIntoViewIfNeeded();
   const box = await surface.boundingBox();
   expect(box).toBeTruthy();
   const tooltip = chart.locator('.recharts-tooltip-wrapper');
@@ -467,7 +469,7 @@ test('deduplicates dual-bound chiller assets and excludes PROVISIONAL_READINGS h
   // 1. Realtime hydraulic schematic: CHILLER-01 appears once, no provisional pump/tower cards.
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await expect(page.getByRole('link', { name: /主要设备 4 \/ 4 运行/ })).toBeVisible();
-  const schematic = page.getByRole('region', { name: '冷站水力回路' });
+  const schematic = page.getByRole('region', { name: '冷站流程' });
   await expect(schematic).toBeVisible();
   await expect(schematic.getByRole('button', { name: /CHILLER-01/ })).toHaveCount(1);
   await expect(schematic.getByRole('button', { name: /冷却塔（总管代理）/ })).toHaveCount(0);

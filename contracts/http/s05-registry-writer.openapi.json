@@ -175,6 +175,8 @@
           "staleAfterMs": { "type": "integer", "minimum": 100, "maximum": 604800000 },
           "counterDecreaseMode": { "type": "string", "enum": ["RESET_TO_ZERO", "ROLLOVER", "INVALID"] },
           "counterRolloverModulus": { "type": "number", "exclusiveMinimum": 0 },
+          "normalMin": { "type": "number", "description": "Lower limit of the normal range, NUMBER points only; below normalMax when both are set." },
+          "normalMax": { "type": "number", "description": "Upper limit of the normal range, NUMBER points only." },
           "sourceMetadata": { "type": "object" },
           "status": { "$ref": "#/components/schemas/ResourceStatus" },
           "meta": { "$ref": "#/components/schemas/MutationMeta" }

@@ -18393,6 +18393,28 @@
               }
             ]
           },
+          "normalMin": {
+            "description": "Lower limit of the point's normal range, in the point's unit; null when not set.",
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "normalMax": {
+            "description": "Upper limit of the point's normal range, in the point's unit; null when not set.",
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sourceMetadata": {
             "type": "object",
             "additionalProperties": true

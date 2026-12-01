@@ -18,7 +18,7 @@ export interface RegistryExportV1 {
   spaces: Array<Pick<Space, 'id' | 'siteId' | 'parentSpaceId' | 'code' | 'displayName' | 'spaceType' | 'status' | 'revision'>>;
   assets: Array<Pick<Asset, 'id' | 'siteId' | 'code' | 'displayName' | 'assetType' | 'status' | 'revision'>>;
   devices: Array<Pick<Device, 'id' | 'siteId' | 'code' | 'displayName' | 'deviceType' | 'status' | 'revision'>>;
-  points: Array<Pick<TelemetryPoint, 'id' | 'siteId' | 'reportingDeviceId' | 'sensorId' | 'pointCode' | 'sourceKey' | 'displayName' | 'pointType' | 'valueType' | 'unit' | 'writable' | 'sampleIntervalMs' | 'publishIntervalMs' | 'staleAfterMs' | 'counterDecreaseMode' | 'counterRolloverModulus' | 'status' | 'revision'>>;
+  points: Array<Pick<TelemetryPoint, 'id' | 'siteId' | 'reportingDeviceId' | 'sensorId' | 'pointCode' | 'sourceKey' | 'displayName' | 'pointType' | 'valueType' | 'unit' | 'writable' | 'sampleIntervalMs' | 'publishIntervalMs' | 'staleAfterMs' | 'counterDecreaseMode' | 'counterRolloverModulus' | 'normalMin' | 'normalMax' | 'status' | 'revision'>>;
   relationships: SiteAssetModel['relationships'];
 }
 
@@ -88,6 +88,8 @@ export function buildRegistryExport(site: Site, model: SiteAssetModel, exportedA
       staleAfterMs: point.staleAfterMs,
       counterDecreaseMode: point.counterDecreaseMode,
       counterRolloverModulus: point.counterRolloverModulus,
+      normalMin: point.normalMin,
+      normalMax: point.normalMax,
       status: point.status,
       revision: point.revision,
     })),
