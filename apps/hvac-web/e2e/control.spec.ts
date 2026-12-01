@@ -12,6 +12,7 @@ test('an operator sets the chilled water setpoint from the device faceplate with
 
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
   await expect(faceplate.getByRole('heading', { level: 2 })).toHaveText('CHILLER-01');
+  await faceplate.getByText('调整设定值…').click();
   const setpointInput = faceplate.getByRole('textbox', { name: '冷冻水出水设定温度目标值' });
   await setpointInput.fill('7.5');
 
@@ -171,6 +172,7 @@ test('during a maintenance window only stopping and resetting stay available', a
 
   await expect(page.getByRole('region', { name: '控制方式' })).toContainText('检修窗口「冷却塔清洗」2026-11-15 至 2026-11-17，只能停机和复位');
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
+  await faceplate.getByText('调整设定值…').click();
   await expect(faceplate.getByRole('textbox', { name: '冷冻水出水设定温度目标值' })).toBeDisabled();
   await selectDevice(page, 'CHWP-01');
   await expect(faceplate.getByRole('button', { name: '停止' })).toBeEnabled();
@@ -465,6 +467,7 @@ test('command log and drawer show Chinese priority tier and translate DEVICE_PRI
   await page.goto(`/operations/control?site=${SITE_ID}`);
 
   const faceplate = page.getByRole('complementary', { name: '设备精密操控台' });
+  await faceplate.getByText('调整设定值…').click();
   const setpointInput = faceplate.getByRole('textbox', { name: '冷冻水出水设定温度目标值' });
   await setpointInput.fill('8.0');
   await setpointInput.press('Enter');
@@ -545,19 +548,19 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await expect(controlLink).toBeVisible();
   await expect(controlLink).not.toContainText('需审批');
 
+  // A unit column is narrow: each device row carries its one primary reading, the selected device's card the rest.
   const chillerRow = page.getByRole('group', { name: 'CHILLER-01' });
   await expect(chillerRow).toContainText('出水');
   await expect(chillerRow).toContainText(/7\s*°C/);
-  await expect(chillerRow).toContainText('负载');
-  await expect(chillerRow).toContainText(/72\s*%/);
-  await expect(chillerRow).toContainText('功率');
-  await expect(chillerRow).toContainText(/155\.7\s*kW/);
+  await expect(chillerRow).not.toContainText('负载');
+  const faceplateReadings = page.getByRole('complementary', { name: '设备精密操控台' }).getByLabel('CHILLER-01 实时读数');
+  await expect(faceplateReadings).toContainText(/72\s*%/);
+  await expect(faceplateReadings).toContainText(/155\.7\s*kW/);
 
   const chwpRow = page.getByRole('group', { name: 'CHWP-01' });
   await expect(chwpRow).toContainText('频率');
   await expect(chwpRow).toContainText(/30\s*Hz/);
-  await expect(chwpRow).toContainText('流量');
-  await expect(chwpRow).toContainText(/132\s*m³\/h/);
+  await expect(chwpRow).not.toContainText('流量');
 
   // Switch between P&ID topology and Swiss tabular views without losing faceplate state.
   await page.getByRole('radio', { name: '列表' }).click();

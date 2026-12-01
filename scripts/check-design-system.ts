@@ -612,6 +612,26 @@ function displaySizeToken(classText: string): string | null {
   return null;
 }
 
+// Layout gates (DESIGN.md §5.2). A main view with a right column is drawn by `MainWithAside` alone, which keeps
+// both columns on one height; hand-written copies kept ending one column above the other (`items-start`, or
+// stretched wrappers whose panels did not grow). `auto-fit` collapses empty tracks, so a page with one unit or
+// card stretches it across the whole row; `auto-fill` keeps the track width.
+const MAIN_WITH_ASIDE_FILE = 'apps/hvac-web/src/components/hvac/page-skeleton.tsx';
+
+function layoutViolation(classText: string, allowAsideGrid: boolean): string | null {
+  for (const token of classText.trim().split(/\s+/)) {
+    const base = token.split(':').at(-1) ?? '';
+    if (!base.startsWith('grid-cols-[')) continue;
+    if (base.includes('repeat(auto-fit')) {
+      return `\`${base}\` stretches a lone item across the row; use \`repeat(auto-fill,…)\` so one or two items keep their column width (DESIGN.md §5.2)`;
+    }
+    if (!allowAsideGrid && /_(?:352px|var\(--aside-width\))\]$/.test(base)) {
+      return `\`${base}\` hand-writes the main view + right column; use \`MainWithAside\` (or PageSkeleton's \`aside\`) from @/components/hvac/page-skeleton so both columns end on one line (DESIGN.md §5.2)`;
+    }
+  }
+  return null;
+}
+
 const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SCREAMING_SNAKE_PATTERN = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
 // Property names that hold registry identifiers or protocol codes rather than operator-facing names.
@@ -710,6 +730,11 @@ async function validateOperatorCopyGates(root: string, errors: string[]): Promis
       if (!allowDisplaySize && isCopyLiteralNode(node) && !ts.isJsxText(node)) {
         const token = displaySizeToken(node.text);
         if (token) report(node, `\`${token}\` is the display size reserved for the page header title; use metric-lg (\`text-2xl leading-[29px]\`) for main numbers or a section heading size (DESIGN.md §2)`);
+      }
+
+      if (isCopyLiteralNode(node) && !ts.isJsxText(node)) {
+        const violation = layoutViolation(node.text, relativePath === MAIN_WITH_ASIDE_FILE);
+        if (violation) report(node, violation);
       }
 
       if (ts.isJsxText(node) && !node.containsOnlyTriviaWhiteSpaces) {
