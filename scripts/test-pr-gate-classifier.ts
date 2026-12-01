@@ -724,6 +724,23 @@ test('edge-gateway daemon and packaging changes stay scoped to command and go ga
   assert.equal(daemonDeploy.unknown, false);
 });
 
+test('edge-tunnel daemon, edgelifeline, and edgepop changes classify without telemetry or broad fallback', () => {
+  const tunnelGo = runClassification(['cmd/edge-tunnel/main.go', 'libs/edgelifeline/mtls.go']);
+  assert.deepEqual(tunnelGo.unitProfiles, ['command', 'go']);
+  assert.equal(tunnelGo.broad, false);
+  assert.equal(tunnelGo.unknown, false);
+
+  const tunnelDeploy = runClassification(['deploy/edge-tunnel/hvac-edge-tunnel.service']);
+  assert.deepEqual(tunnelDeploy.unitProfiles, ['command']);
+  assert.equal(tunnelDeploy.broad, false);
+  assert.equal(tunnelDeploy.unknown, false);
+
+  const edgePop = runClassification(['libs/edgepop/pop.go']);
+  assert.deepEqual(edgePop.unitProfiles, ['command', 'go', 'telemetry']);
+  assert.equal(edgePop.broad, false);
+  assert.equal(edgePop.unknown, false);
+});
+
 test('javascript tooling ratchet rejects both growth and slack', () => {
   const baseline = {
     schemaVersion: 1,

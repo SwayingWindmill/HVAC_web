@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 )
 
 const (
@@ -722,7 +723,7 @@ func syncConfigShadowHTTP(ctx context.Context, config MQTTGatewayConfig, shadow 
 		return fmt.Errorf("build config shadow pull request: %w", err)
 	}
 	if hasSigningID {
-		if err := signShadowRequestPoP(req, certDER, signer, time.Now().UTC()); err != nil {
+		if err := edgepop.SignGatewayRequestPoP(req, certDER, signer, time.Now().UTC()); err != nil {
 			return fmt.Errorf("sign config shadow pull PoP: %w", err)
 		}
 	}
@@ -767,7 +768,7 @@ func syncConfigShadowHTTP(ctx context.Context, config MQTTGatewayConfig, shadow 
 	}
 	postReq.Header.Set("Content-Type", "application/json")
 	if hasSigningID {
-		if err := signShadowRequestPoP(postReq, certDER, signer, time.Now().UTC()); err != nil {
+		if err := edgepop.SignGatewayRequestPoP(postReq, certDER, signer, time.Now().UTC()); err != nil {
 			return fmt.Errorf("sign config shadow report PoP: %w", err)
 		}
 	}
@@ -831,10 +832,6 @@ func loadShadowSigningIdentity(config MQTTGatewayConfig) ([]byte, crypto.Signer,
 		return nil, nil, false
 	}
 	return identity.Certificate[0], signer, true
-}
-
-func signShadowRequestPoP(req *http.Request, certDER []byte, signer crypto.Signer, now time.Time) error {
-	return edgecontrol.SignGatewayRequestPoP(req, certDER, signer, now)
 }
 
 func isProtectedEdgeConcentratorUID(unitID int) bool {

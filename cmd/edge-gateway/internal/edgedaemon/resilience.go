@@ -12,13 +12,86 @@ import (
 	"time"
 
 	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/mqttclient"
 )
 
 const (
 	watchdogHeartbeatInterval = 10 * time.Second
 	watchdogMaxCycleStall     = 90 * time.Second
 	maxCorruptStateBackups    = 3
+	initialMQTTStartupRetry   = 5 * time.Second
+	maxMQTTStartupRetry       = 60 * time.Second
 )
+
+func (d *Daemon) getMQTTSession() *mqttclient.SharedSession {
+	if d == nil {
+		return nil
+	}
+	return d.mqttSession.Load()
+}
+
+func (d *Daemon) swapMQTTSession(next *mqttclient.SharedSession) *mqttclient.SharedSession {
+	if d == nil {
+		return nil
+	}
+	return d.mqttSession.Swap(next)
+}
+
+func (d *Daemon) storeMQTTSessionIfOpen(sess *mqttclient.SharedSession) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return false
+	}
+	d.mqttSession.Store(sess)
+	return true
+}
+
+func (d *Daemon) runMQTTStartupAndMaintenanceLoop(ctx context.Context) {
+	if d == nil {
+		return
+	}
+	if d.getMQTTSession() == nil {
+		if !ensureMQTTSessionWithRetry(ctx, initialMQTTStartupRetry, maxMQTTStartupRetry, d.logger, d.startMQTTSession) {
+			return
+		}
+	}
+	d.runMQTTMaintenanceLoop(ctx)
+}
+
+func ensureMQTTSessionWithRetry(
+	ctx context.Context,
+	initialDelay time.Duration,
+	maxDelay time.Duration,
+	logger *slog.Logger,
+	attemptFn func(context.Context) error,
+) bool {
+	delay := initialDelay
+	if delay <= 0 {
+		delay = time.Millisecond
+	}
+	if maxDelay < delay {
+		maxDelay = delay
+	}
+	for {
+		if ctx.Err() != nil {
+			return false
+		}
+		if err := attemptFn(ctx); err == nil {
+			return true
+		} else if logger != nil && ctx.Err() == nil {
+			logger.Warn("edge_mqtt_startup_retry_failed", "error", err.Error(), "retry_in", delay.String())
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return false
+		case <-timer.C:
+			delay = min(delay*2, maxDelay)
+		}
+	}
+}
 
 func (d *Daemon) runWatchdogLoop(ctx context.Context) {
 	ticker := time.NewTicker(watchdogHeartbeatInterval)

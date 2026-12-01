@@ -27,6 +27,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 )
 
 func assertValidGatewayShadowPoPHeaders(t *testing.T, r *http.Request, certPath string) {
@@ -121,14 +123,14 @@ func TestConfigShadowPoPSignsAllSupportedAlgorithms(t *testing.T) {
 
 	now := time.Now().UTC()
 	reqGet := httptest.NewRequest(http.MethodGet, "https://localhost/gateway/v1/config-shadow?sinceRevision=7", nil)
-	if err := signShadowRequestPoP(reqGet, certDER, signer, now); err != nil {
-		t.Fatalf("signShadowRequestPoP GET failed: %v", err)
+	if err := edgepop.SignGatewayRequestPoP(reqGet, certDER, signer, now); err != nil {
+		t.Fatalf("SignGatewayRequestPoP GET failed: %v", err)
 	}
 	assertValidGatewayRequestPoPForCert(t, reqGet, leaf)
 
 	reqPost := httptest.NewRequest(http.MethodPost, "https://localhost/gateway/v1/config-shadow/report", bytes.NewReader([]byte(`{}`)))
-	if err := signShadowRequestPoP(reqPost, certDER, signer, now); err != nil {
-		t.Fatalf("signShadowRequestPoP POST failed: %v", err)
+	if err := edgepop.SignGatewayRequestPoP(reqPost, certDER, signer, now); err != nil {
+		t.Fatalf("SignGatewayRequestPoP POST failed: %v", err)
 	}
 	assertValidGatewayRequestPoPForCert(t, reqPost, leaf)
 }

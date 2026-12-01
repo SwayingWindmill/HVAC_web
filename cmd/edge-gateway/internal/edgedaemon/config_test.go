@@ -71,17 +71,19 @@ func TestParseConfigSeparateMQTTTLSFields(t *testing.T) {
 		"mqttBrokerUrl": "tls://mqtt.example.com:8884",
 		"serverName": "hvac.example.com",
 		"caFile": "/etc/ssl/certs/ca-certificates.crt",
+		"gatewayCaFile": "/root/hvac-platform/broker-ca.crt",
 		"mqttServerName": "mqtt-broker",
 		"mqttCaFile": "/root/hvac-platform/broker-ca.crt",
 		"certFile": "/root/hvac-platform/gateway.crt",
-		"keyFile": "/root/hvac-platform/gateway.key"
+		"keyFile": "/root/hvac-platform/gateway.key",
+		"certRenewEnabled": false
 	}`)
 	cfg, err := ParseConfig(raw, "0.1.0")
 	if err != nil {
 		t.Fatalf("ParseConfig: %v", err)
 	}
-	if cfg.MQTTServerName != "mqtt-broker" || cfg.MQTTCAFile != "/root/hvac-platform/broker-ca.crt" {
-		t.Fatalf("unexpected MQTT TLS fields: %+v", cfg)
+	if cfg.MQTTServerName != "mqtt-broker" || cfg.MQTTCAFile != "/root/hvac-platform/broker-ca.crt" || cfg.GatewayCAFile != "/root/hvac-platform/broker-ca.crt" || cfg.IsCertRenewEnabled() {
+		t.Fatalf("unexpected MQTT TLS / certRenewEnabled fields: %+v", cfg)
 	}
 }
 
