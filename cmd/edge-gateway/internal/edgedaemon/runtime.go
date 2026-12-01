@@ -132,6 +132,7 @@ type Daemon struct {
 	mqttNotifyCh        chan struct{}
 	connectedSessionGen atomic.Uint64
 	ready               atomic.Bool
+	lastCycleProgress   atomic.Int64
 	now                 func() time.Time
 	waveformSyncMu      sync.Mutex
 	sessionMu           sync.Mutex
@@ -238,13 +239,13 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 		return nil, fmt.Errorf("start edgecontrol scheduler: %w", err)
 	}
 
-	spool, err := OpenGradedSpool(filepath.Join(cfg.StateDir, "spool"), cfg.SpoolMaxBytes)
+	spool, err := openSpoolResilient(cfg.StateDir, cfg.SpoolMaxBytes, nowFn(), logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open graded spool: %w", err)
 	}
 
-	timedata, err := edgecontrol.OpenFileTimedata(filepath.Join(cfg.StateDir, "timedata"), edgecontrol.PriorityLow)
+	timedata, err := openTimedataResilient(cfg.StateDir, nowFn(), logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open timedata store: %w", err)
@@ -263,30 +264,12 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 	}
 
 	var d *Daemon
-	timedataReplay, err := NewTimedataReplayManager(TimedataReplayConfig{
-		GatewayID: cfg.GatewayID,
-		StateDir:  cfg.StateDir,
-		Timedata:  timedata,
-		PointMetadata: func(address string) TimedataReplayPointMeta {
-			desc, ok := host.ChannelDescriptor(address)
-			if !ok {
-				return TimedataReplayPointMeta{Priority: edgecontrol.PriorityMedium}
-			}
-			return TimedataReplayPointMeta{
-				DeviceID:  desc.ComponentID,
-				PointCode: desc.ChannelID,
-				Unit:      desc.Unit,
-				Priority:  normalizeTelemetryPriority(desc),
-			}
-		},
-		NextSequence: func() uint64 {
-			if d == nil {
-				return 1
-			}
-			return d.sequence.Add(1)
-		},
-		Now: nowFn,
-	})
+	timedataReplay, err := openTimedataReplayResilient(cfg, host, timedata, func() uint64 {
+		if d == nil {
+			return 1
+		}
+		return d.sequence.Add(1)
+	}, nowFn, logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open timedata replay manager: %w", err)
@@ -299,7 +282,7 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 	shadow.AttachPlantControllers(aggregator, scheduleController, clusterController)
 	shadow.AttachModelManager(modelManager)
 	shadow.now = nowFn
-	if err := shadow.LoadOrBootstrap(cfg); err != nil {
+	if err := bootstrapShadowResilient(shadow, cfg, nowFn(), logger); err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("bootstrap config shadow: %w", err)
 	}
@@ -841,6 +824,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 			d.logger.Warn("edge_mqtt_startup_failed", "error", err.Error())
 		}
 	}
+	d.lastCycleProgress.Store(d.now().UTC().UnixNano())
 	d.ready.Store(true)
 	d.obs.MarkReady()
 	_ = systemdNotifyReady()
@@ -856,6 +840,11 @@ func (d *Daemon) Run(ctx context.Context) error {
 	go func() {
 		defer wg.Done()
 		d.runCycleLoop(ctx)
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		d.runWatchdogLoop(ctx)
 	}()
 
 	if d.mqttSession != nil {
@@ -1018,8 +1007,10 @@ func (d *Daemon) runCycleLoop(ctx context.Context) {
 			if _, err := d.StepCycle(ctx); err != nil && ctx.Err() == nil {
 				d.logger.Warn("edge_cycle_error", "error", err.Error())
 			}
+			now := d.now().UTC()
+			d.lastCycleProgress.Store(now.UnixNano())
 			_ = systemdNotifyWatchdog()
-			if d.now().UTC().Sub(d.lastMetricsSent) >= 30*time.Second {
+			if now.Sub(d.lastMetricsSent) >= 30*time.Second {
 				_ = d.PublishHostMetricsOnce(ctx)
 			}
 		}

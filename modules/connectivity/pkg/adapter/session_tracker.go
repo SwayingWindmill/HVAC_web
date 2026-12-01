@@ -23,6 +23,7 @@ type SessionTransition struct {
 	ServerTime     int64
 	HasServerTime  bool
 	ServerObserved bool
+	IsLWT          bool
 	Online         bool
 }
 
@@ -147,14 +148,24 @@ func (t *GatewaySessionTracker) ApplyTransition(tx SessionTransition) bool {
 			if sid != "" && cur.lastTelemetrySession != "" && sid != cur.lastTelemetrySession {
 				return false
 			}
-			if tx.ServerObserved {
+			switch {
+			case tx.ServerObserved:
 				if tx.HasEventTime && cur.lastServerTime > 0 && tx.EventTime < cur.lastServerTime {
 					return false
 				}
 				if cur.lastTelemetrySession != "" && sid == "" && tx.HasEventTime && cur.lastServerTime > 0 && tx.EventTime <= cur.lastServerTime {
 					return false
 				}
-			} else {
+			case tx.IsLWT && tx.HasServerTime && cur.lastServerTime > 0:
+				// Broker LWT payloads are pre-baked at connect time, so after a tracker
+				// restart their arrival time (ServerTime), not EventTime, fences against telemetry.
+				if tx.ServerTime < cur.lastServerTime {
+					return false
+				}
+				if cur.lastTelemetrySession != "" && sid == "" && tx.ServerTime <= cur.lastServerTime {
+					return false
+				}
+			default:
 				if tx.HasEventTime && cur.lastTelemetryTime > 0 && tx.EventTime < cur.lastTelemetryTime {
 					return false
 				}
@@ -178,6 +189,22 @@ func (t *GatewaySessionTracker) ApplyTransition(tx SessionTransition) bool {
 	switch {
 	case sid != "" && cur.sessionID != "":
 		if sid == cur.sessionID {
+			if tx.IsLWT && !tx.Online {
+				if !cur.online {
+					return false
+				}
+				// A gateway pre-bakes its LWT sequence before GATEWAY_CONNECTED advances it,
+				// so an active session's own LWT must transition offline without rolling back lastSequence.
+				return applyAcceptedTransitionLocked(cur, SessionTransition{
+					GatewayID:      tx.GatewayID,
+					SessionID:      tx.SessionID,
+					ServerTime:     tx.ServerTime,
+					HasServerTime:  tx.HasServerTime,
+					ServerObserved: tx.ServerObserved,
+					Online:         false,
+					IsLWT:          true,
+				}, sid, false)
+			}
 			if cur.hasSequence && tx.HasSequence && tx.Sequence <= cur.lastSequence {
 				return false
 			}
@@ -394,4 +421,26 @@ func extractEventSessionID(data json.RawMessage) string {
 		return sid
 	}
 	return strings.TrimSpace(payload.SID)
+}
+
+func isLWTEventType(rawEventType string) bool {
+	switch strings.ToUpper(strings.TrimSpace(rawEventType)) {
+	case "LWT", "LAST_WILL":
+		return true
+	default:
+		return false
+	}
+}
+
+func isGatewayDisconnectEvent(rawEventType, rawSourceType string) bool {
+	eventType := strings.ToUpper(strings.TrimSpace(rawEventType))
+	sourceType := strings.ToUpper(strings.TrimSpace(rawSourceType))
+	switch eventType {
+	case "GATEWAY_DISCONNECTED", "LWT", "LAST_WILL":
+		return true
+	case "EXPLICIT_DISCONNECT", "DISCONNECTED", "DISCONNECT", "SESSION_DISCONNECTED", "OFFLINE":
+		return sourceType == "GATEWAY"
+	default:
+		return false
+	}
 }

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/quanlaihe/hvac-web/cmd/edge-gateway/internal/edgedaemon"
 )
@@ -72,6 +73,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 		cfg.Drivers = nil
 		cfg.FieldPlant = nil
 		cfg.FieldPlantFile = ""
+	}
+
+	if !*healthCheckOnly {
+		// Extend Type=notify startup deadline before cold-start state recovery in case
+		// an older systemd unit inherits EG8200's 5s DefaultTimeoutStartSec.
+		_ = edgedaemon.NotifyStartupTimeoutExtend(60 * time.Second)
 	}
 
 	daemonCtx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

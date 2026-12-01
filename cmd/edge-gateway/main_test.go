@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -190,4 +191,56 @@ func TestBrokenConfigRollsBackPendingOTAFromSlotBToSlotA(t *testing.T) {
 	if updated.PendingRollbackReport == nil || updated.PendingRollbackReport.Stage != edgecontrol.OTAStageRolledBack || updated.PendingRollbackReport.TargetVersion != "1.2.0" {
 		t.Fatalf("expected pendingRollbackReport populated for next boot reporting, got %+v", updated.PendingRollbackReport)
 	}
+}
+
+func TestSystemdUnitProtectsEdgeGatewayAvailability(t *testing.T) {
+	unitPath := filepath.Join("..", "..", "deploy", "edge-gateway", "hvac-edge-gateway.service")
+	raw, err := os.ReadFile(unitPath)
+	if err != nil {
+		t.Fatalf("read systemd unit %s: %v", unitPath, err)
+	}
+
+	section := ""
+	values := make(map[string]string)
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			section = trimmed
+			continue
+		}
+		k, v, ok := strings.Cut(trimmed, "=")
+		if !ok {
+			continue
+		}
+		values[section+"."+strings.TrimSpace(k)] = strings.TrimSpace(v)
+	}
+
+	mustEqual := func(key, want, why string) {
+		t.Helper()
+		if got := values[key]; got != want {
+			t.Fatalf("%s = %q, want %q (%s)", key, got, want, why)
+		}
+	}
+	mustInt := func(key string, check func(int) bool, ruleDesc, why string) {
+		t.Helper()
+		rawVal, ok := values[key]
+		if !ok {
+			t.Fatalf("missing %s (%s: %s)", key, ruleDesc, why)
+		}
+		n, convErr := strconv.Atoi(rawVal)
+		if convErr != nil || !check(n) {
+			t.Fatalf("%s = %q, must satisfy %s (%s)", key, rawVal, ruleDesc, why)
+		}
+	}
+
+	mustEqual("[Unit].StartLimitIntervalSec", "0", "EG8200 restarts must never hit permanent systemd start-limit lockout")
+	mustEqual("[Service].Type", "notify", "required for WatchdogSec and health-gated startup readiness")
+	mustEqual("[Service].Restart", "always", "gateway daemon must always recover automatically after unexpected exits")
+	mustInt("[Service].TimeoutStartSec", func(n int) bool { return n >= 60 }, ">= 60", "EG8200 firmware sets DefaultTimeoutStartSec=5s which SIGKILLs cold-start state recovery")
+	mustInt("[Service].TimeoutStopSec", func(n int) bool { return n >= 20 }, ">= 20", "EG8200 firmware sets DefaultTimeoutStopSec=5s which truncates graceful MQTT/DO shutdown")
+	mustInt("[Service].WatchdogSec", func(n int) bool { return n > 0 }, "> 0", "systemd watchdog must recover hung edge processes")
+	mustInt("[Service].OOMScoreAdjust", func(n int) bool { return n < 0 }, "< 0", "protect gateway daemon from early OOM kill on 485 MiB EG8200 hosts")
 }

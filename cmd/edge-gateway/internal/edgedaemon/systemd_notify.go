@@ -3,6 +3,7 @@ package edgedaemon
 import (
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +20,20 @@ func systemdNotifyWatchdog() error {
 
 func systemdNotifyStopping() error {
 	return systemdNotify("STOPPING=1")
+}
+
+// NotifyStartupTimeoutExtend asks systemd to extend the service startup deadline
+// during Type=notify initialization when cold-start state compaction takes longer
+// than the host's DefaultTimeoutStartSec (e.g. 5s on EG8200 firmware).
+func NotifyStartupTimeoutExtend(d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	usec := d.Microseconds()
+	if usec <= 0 {
+		return nil
+	}
+	return systemdNotify("EXTEND_TIMEOUT_USEC=" + strconv.FormatInt(usec, 10))
 }
 
 func systemdNotify(state string) error {
