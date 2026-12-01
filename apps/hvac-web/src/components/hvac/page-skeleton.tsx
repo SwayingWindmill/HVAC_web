@@ -57,13 +57,15 @@ const SEVERITY_TEXT = { critical: 'text-destructive-text', major: 'text-destruct
 
 function BigNumberStrip({ metrics }: { readonly metrics: readonly BigNumber[] }) {
   const sizes = planBigNumberSizes(metrics);
+  // Narrower than 576px the strip goes two across; every row but the last gets a line under it.
+  const lastRowStart = metrics.length - (metrics.length % 2 || 2);
   return (
-    <Panel data-slot="page-metrics" className="grid grid-flow-col auto-cols-fr divide-x divide-divider">
+    <Panel data-slot="page-metrics" className="grid grid-cols-2 divide-x divide-divider @xl/main:grid-flow-col @xl/main:auto-cols-fr @xl/main:grid-cols-none">
       {metrics.map((metric, index) => {
         const size = sizes[index] ?? 'md';
         const unit = formatTelemetryUnit(metric.unit);
         return (
-          <div key={metric.key} data-size={size} className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <div key={metric.key} data-size={size} className={cn('flex min-w-0 flex-col gap-1 border-divider px-4 py-3 @max-xl/main:even:border-r-0', index < lastRowStart && '@max-xl/main:border-b')}>
             <span className="truncate text-xs font-medium text-muted-foreground">{metric.label}</span>
             <span className={cn('inline-flex items-baseline gap-1.5 font-semibold tabular-nums', VALUE_SIZE[size], metric.severity ? SEVERITY_TEXT[metric.severity] : 'text-foreground')}>
               {metric.severity ? <SeverityMark level={metric.severity} className="self-center" /> : null}

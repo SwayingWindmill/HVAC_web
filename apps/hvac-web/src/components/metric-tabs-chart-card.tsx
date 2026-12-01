@@ -232,7 +232,7 @@ function MetricTabsChartCard<K extends string = string>({
               data-state={isSelected ? "active" : "inactive"}
               onClick={() => select(metric.key)}
               className={cn(
-                "flex min-w-0 flex-[1_0_0] flex-col gap-1 px-[18px] pt-[13px] pb-3 text-left shadow-[inset_0_-2px_0_transparent] outline-none transition-[background-color,box-shadow] duration-100",
+                "flex min-w-36 flex-[1_0_0] flex-col gap-1 px-[18px] pt-[13px] pb-3 text-left shadow-[inset_0_-2px_0_transparent] outline-none transition-[background-color,box-shadow] duration-100",
                 "focus-visible:ring-ring-soft focus-visible:ring-3 focus-visible:ring-inset",
                 isSelected
                   ? "shadow-[inset_0_-2px_0_var(--primary)]"
