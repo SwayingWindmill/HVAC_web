@@ -183,3 +183,108 @@ func TestPipelineMetricsRecordBoundedSeriesAndScrape(t *testing.T) {
 		t.Fatalf("hvac_s2_cold_archive_runs_total cardinality=%d, want 2", cardinality["hvac_s2_cold_archive_runs_total"])
 	}
 }
+
+func TestObserveSnapshotReapsStaleOutcomeGaugeAfterTTL(t *testing.T) {
+	now := time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
+	registry := observability.NewRegistry()
+	metrics := newS2Metrics(registry, func() time.Time { return now })
+
+	staleEvaluatedAt := telemetryapi.Instant(now.Add(-10 * time.Minute).Format(time.RFC3339Nano))
+	metrics.observeSnapshot(telemetryapi.DeviceObservationSnapshot{
+		EvaluatedAt:            staleEvaluatedAt,
+		EvaluationAvailability: telemetryapi.EvaluationAvailabilityUnavailable,
+	})
+
+	scrape := func() string {
+		rec := httptest.NewRecorder()
+		registry.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+		return rec.Body.String()
+	}
+
+	body := scrape()
+	if !strings.Contains(body, `hvac_s2_snapshot_age_seconds{cohort="control",outcome="unavailable"} 600`) {
+		t.Fatalf("expected initial unavailable gauge sample, got:\n%s", body)
+	}
+
+	// Within the 2-minute TTL, healthy snapshots coexist with unavailable so partial outages remain visible.
+	now = now.Add(30 * time.Second)
+	metrics.observeSnapshot(telemetryapi.DeviceObservationSnapshot{
+		EvaluatedAt:            telemetryapi.Instant(now.Add(-time.Second).Format(time.RFC3339Nano)),
+		EvaluationAvailability: telemetryapi.EvaluationAvailabilityAvailable,
+	})
+	body = scrape()
+	if !strings.Contains(body, `hvac_s2_snapshot_age_seconds{cohort="control",outcome="success"} 1`) ||
+		!strings.Contains(body, `hvac_s2_snapshot_age_seconds{cohort="control",outcome="unavailable"} 600`) {
+		t.Fatalf("expected both success and unavailable gauges inside TTL, got:\n%s", body)
+	}
+
+	// Past the 2-minute silence window without new unavailable snapshots, the stale gauge series is reaped.
+	now = now.Add(91 * time.Second)
+	metrics.observeSnapshot(telemetryapi.DeviceObservationSnapshot{
+		EvaluatedAt:            telemetryapi.Instant(now.Add(-time.Second).Format(time.RFC3339Nano)),
+		EvaluationAvailability: telemetryapi.EvaluationAvailabilityAvailable,
+	})
+	body = scrape()
+	if strings.Contains(body, `hvac_s2_snapshot_age_seconds{cohort="control",outcome="unavailable"}`) {
+		t.Fatalf("expected stale unavailable gauge series to be reaped after TTL, got:\n%s", body)
+	}
+	if !strings.Contains(body, `hvac_s2_snapshot_age_seconds{cohort="control",outcome="success"} 1`) {
+		t.Fatalf("expected active success gauge to remain, got:\n%s", body)
+	}
+}
+
+func TestObserveDataQualityClassifiesReasonFamily(t *testing.T) {
+	registry := observability.NewRegistry()
+	metrics := newS2Metrics(registry, nil)
+
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:  ObservationAccepted,
+		Quality: QualityGood,
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:         ObservationAccepted,
+		Quality:        QualityPartial,
+		QualityReasons: []QualityReason{QualityReasonLowConfidence},
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:         ObservationOutOfOrder,
+		Quality:        QualityPartial,
+		QualityReasons: []QualityReason{QualityReasonSourceUntrusted, QualityReasonOutOfOrder},
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:         ObservationAccepted,
+		Quality:        QualityPartial,
+		QualityReasons: []QualityReason{QualityReasonLowConfidence, QualityReasonSpike},
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:         ObservationAccepted,
+		Quality:        QualityPartial,
+		QualityReasons: []QualityReason{QualityReasonPhysicsChwDirection},
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:         ObservationRejected,
+		Quality:        QualityInvalid,
+		QualityReasons: []QualityReason{QualityReasonSourceUntrusted},
+	})
+	metrics.observeDataQuality(ObservationReceipt{
+		Status:  ObservationAccepted,
+		Quality: QualityStale,
+	})
+
+	rec := httptest.NewRecorder()
+	registry.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	body := rec.Body.String()
+
+	for _, want := range []string{
+		`hvac_s2_data_quality_records_total{outcome="accepted",quality="good",reason_family="none"} 1`,
+		`hvac_s2_data_quality_records_total{outcome="accepted",quality="partial",reason_family="low_confidence"} 1`,
+		`hvac_s2_data_quality_records_total{outcome="out_of_order",quality="partial",reason_family="source_untrusted"} 1`,
+		`hvac_s2_data_quality_records_total{outcome="accepted",quality="partial",reason_family="anomaly"} 2`,
+		`hvac_s2_data_quality_records_total{outcome="rejected",quality="invalid",reason_family="anomaly"} 1`,
+		`hvac_s2_data_quality_records_total{outcome="accepted",quality="stale",reason_family="anomaly"} 1`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing expected series %q in /metrics output:\n%s", want, body)
+		}
+	}
+}

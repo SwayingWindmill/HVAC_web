@@ -66,7 +66,7 @@ groups:
           summary: Source ingest lag is high
           runbook: docs/operations/alerts.md#读数接收延迟
       - alert: S2DataGoodRateLow
-        expr: (sum(rate(hvac_s2_data_quality_records_total{quality="good"}[10m])) / sum(rate(hvac_s2_data_quality_records_total[10m]))) < 0.95 and sum(increase(hvac_s2_data_quality_records_total[10m])) > 100
+        expr: (sum(rate(hvac_s2_data_quality_records_total{quality="good"}[10m])) / sum(rate(hvac_s2_data_quality_records_total{reason_family!~"low_confidence|source_untrusted"}[10m]))) < 0.95 and sum(increase(hvac_s2_data_quality_records_total{reason_family!~"low_confidence|source_untrusted"}[10m])) > 100
         for: 10m
         labels:
           severity: warning
@@ -76,7 +76,7 @@ groups:
           summary: Telemetry data good rate is below 95 percent
           runbook: docs/operations/alerts.md#读数合格率低
       - alert: S2DataQualityCritical
-        expr: ((sum(rate(hvac_s2_data_quality_records_total{quality="good"}[10m])) / sum(rate(hvac_s2_data_quality_records_total[10m]))) < 0.85 or (sum(rate(hvac_s2_data_quality_records_total{quality=~"invalid|stale"}[10m])) / sum(rate(hvac_s2_data_quality_records_total[10m]))) > 0.05) and sum(increase(hvac_s2_data_quality_records_total[10m])) > 100
+        expr: ((sum(rate(hvac_s2_data_quality_records_total{quality="good"}[10m])) / sum(rate(hvac_s2_data_quality_records_total{reason_family!~"low_confidence|source_untrusted"}[10m]))) < 0.85 or (sum(rate(hvac_s2_data_quality_records_total{quality=~"invalid|stale"}[10m])) / sum(rate(hvac_s2_data_quality_records_total[10m]))) > 0.05 or (sum(rate(hvac_s2_data_quality_records_total{quality="good"}[10m])) / sum(rate(hvac_s2_data_quality_records_total[10m]))) < 0.70) and sum(increase(hvac_s2_data_quality_records_total[10m])) > 100
         for: 10m
         labels:
           severity: page

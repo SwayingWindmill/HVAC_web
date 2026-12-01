@@ -96,17 +96,17 @@ Prometheus 的告警规则在 `infra/observability/alerts/`，每条规则的 `r
 
 ### 读数合格率低
 
-告警：`S2DataGoodRateLow`（`warning`，`< 95%`）、`S2DataQualityCritical`（`page`，`good < 85%` 或 `invalid|stale > 5%`）。
+告警：`S2DataGoodRateLow`（`warning`，有效合格率 `< 95%`）、`S2DataQualityCritical`（`page`，有效合格率 `< 85%`、`invalid|stale > 5%` 或原始好读数跌破 `< 70%`）。
 
-`hvac_s2_data_quality_records_total` 记录有限的质量和接收结果，现在能报合格、可疑、拒收的比例。完整率和采样合规还算不出来，因为平台还不知道每个点位应有的上报频率。
+`hvac_s2_data_quality_records_total` 按有限标签 `quality`、`outcome`、`reason_family`（`none`、`low_confidence`、`source_untrusted`、`anomaly`）记录入库质量分布。完整率和采样合规还算不出来，因为平台还不知道每个点位应有的上报频率。
 
-长期物理离线但已接入轮询的点位会持续上送 `PARTIAL`（不计入 `invalid|stale`），因此在 `good` 占比跌至 85%–95% 区间时仅触发 `S2DataGoodRateLow`（`warning`，只进 Grafana/Alertmanager 观察，不按小时弹窗轰炸）；只有当 `good < 85%` 或明确损坏/过期比例（`invalid` / `stale`）超过 5% 且 10 分钟内样本数大于 100 时，才触发 `S2DataQualityCritical`（`page`）通知值班人员。
+长期物理离线但已接入轮询的探头持续上送 `SOURCE_UNTRUSTED`（记为 `PARTIAL`，`reason_family="source_untrusted"`），冷站小温差正常运行时段计算冷量则带有 `LOW_CONFIDENCE`（记为 `PARTIAL`，`reason_family="low_confidence"`）。两者在 `reason_family!~"low_confidence|source_untrusted"` 下不计入日常 `S2DataGoodRateLow` 分母，使 `S2DataGoodRateLow` 与 `S2DataQualityCritical` 专注反映真实仪器故障、物理异常、越限、尖峰或过期/拒收等 `anomaly` 劣化；同时当大面积探头集中掉线导致全站原始 `quality="good"` 占比跌破 `70%` 时，仍由 `S2DataQualityCritical` 保底告警。Grafana 面板 10 同时展示有效合格率（`effective`）与全量原始好读数占比（`raw`）。
 
-合格率是最近 10 分钟里 `quality="good"` 的条数除以全部条数。10 分钟里不到 100 条时不报：流量大约每秒不到 0.17 条，一个百分比还不稳定。以前分母用 `clamp_min(..., 1)`，流量不到每秒 1 条时分母被抬成 1，算出来的是「每秒合格条数」而不是比例。松雅轩大约每秒 0.97 条、真正的合格率约 0.983，那个式子却算出 0.913，从 2026-10-14 起一直误报。快照出错（`S2SnapshotErrorBudgetBurn`，5 分钟里至少 50 次）、断线补发失败（`S2RecoveryFailureRateHigh`，5 分钟里至少 20 次）、指令核对和接口 5xx、告警接口 5xx 和告警操作被拒绝，都改成同样的「先算比例，样本不够就不报」。Grafana 上的「Telemetry data good rate」（面板 10）只画真实比例，不再把分母抬到 1。
+合格率是最近 10 分钟里 `quality="good"` 的条数除以对应基数（大于 100 条才告警，不用 `clamp_min(..., 1)` 拉高分母）。按原因排查可用 `sum by (quality, outcome, reason_family) (rate(hvac_s2_data_quality_records_total[10m]))`。
 
 合格率下降时：
 
-1. 按质量和结果拆开看，不按设备或点位拆：`sum by (quality, outcome) (rate(hvac_s2_data_quality_records_total[10m]))`。
+1. 按质量、结果与原因类别拆开看，不按设备或点位拆：`sum by (quality, outcome, reason_family) (rate(hvac_s2_data_quality_records_total[10m]))`。
 2. 看接收延迟和隔离比例。
 3. 用操作记录和受控的数据库查询找出受影响的站点、设备、点位。质量位非 0、原始值正好是 0 的温度通道，按「未接探头」处理（规格 `docs/specs/site-gateway-onboarding.md`）。松雅轩 t14（温度采集模块 UID 20 的通道 14，「室外温度（通道 14）」）从 2026-10-14 03:26 起每分钟都是这样，2026-10-29 起和从它复制的第二个室外温度一起停用。
 4. 先查点位对照和绑定版本，再当作传输丢失。
@@ -131,7 +131,7 @@ Prometheus 的告警规则在 `infra/observability/alerts/`，每条规则的 `r
 
 ### 快照数据过旧
 
-告警：`S2SnapshotAgeHigh`。处理方法同「快照接口出错」。
+告警：`S2SnapshotAgeHigh`。处理方法同「快照接口出错」。说明：当 `outcome="unavailable"` 的异常快照连续 `2` 分钟未再出现时，`telemetry-worker` 会自动清理过时的 `outcome="unavailable"` Gauge 序列，恢复后会自动消警，不需要定时重启 `telemetry-worker`。
 
 ### 推送待发队列延迟
 
