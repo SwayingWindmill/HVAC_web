@@ -99,3 +99,61 @@ tests:
       - eval_time: 30m
         alertname: S2DataGoodRateLow
         exp_alerts: []
+
+  # Expected steady-state partial causes (physically offline probes + small-deltaT LOW_CONFIDENCE) do not trigger false alarms.
+  - interval: 1m
+    input_series:
+      - series: 'hvac_s2_data_quality_records_total{quality="good",outcome="accepted",reason_family="none"}'
+        values: 0+90x40
+      - series: 'hvac_s2_data_quality_records_total{quality="partial",outcome="accepted",reason_family="source_untrusted"}'
+        values: 0+9.4x40
+      - series: 'hvac_s2_data_quality_records_total{quality="partial",outcome="accepted",reason_family="low_confidence"}'
+        values: 0+0.6x40
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: S2DataGoodRateLow
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: S2DataQualityCritical
+        exp_alerts: []
+
+  # Real anomaly partial readings (e.g. physics/spike/derived) below 95% still fire warning S2DataGoodRateLow without paging.
+  - interval: 1m
+    input_series:
+      - series: 'hvac_s2_data_quality_records_total{quality="good",outcome="accepted",reason_family="none"}'
+        values: 0+94x40
+      - series: 'hvac_s2_data_quality_records_total{quality="partial",outcome="accepted",reason_family="anomaly"}'
+        values: 0+6x40
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: S2DataGoodRateLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              primary_owner: telemetry-platform
+              secondary_owner: energy-data
+            exp_annotations:
+              summary: Telemetry data good rate is below 95 percent
+              runbook: docs/operations/alerts.md#读数合格率低
+      - eval_time: 30m
+        alertname: S2DataQualityCritical
+        exp_alerts: []
+
+  # Mass offline probe failure dropping total good rate below 70% triggers page S2DataQualityCritical.
+  - interval: 1m
+    input_series:
+      - series: 'hvac_s2_data_quality_records_total{quality="good",outcome="accepted",reason_family="none"}'
+        values: 0+65x40
+      - series: 'hvac_s2_data_quality_records_total{quality="partial",outcome="accepted",reason_family="source_untrusted"}'
+        values: 0+35x40
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: S2DataQualityCritical
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              primary_owner: telemetry-platform
+              secondary_owner: energy-data
+            exp_annotations:
+              summary: Telemetry data quality critically degraded
+              runbook: docs/operations/alerts.md#读数合格率低
