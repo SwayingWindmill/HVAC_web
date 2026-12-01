@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 
 type Kind = 'alarm' | 'finding' | 'work';
 
-interface AttentionItem {
+export interface AttentionItem {
   readonly key: string;
   readonly kind: Kind;
   readonly level: SeverityLevel;
@@ -32,9 +32,9 @@ const ALARM_LEVEL: Readonly<Record<AlarmSeverity, SeverityLevel>> = { CRITICAL: 
 const FINDING_LEVEL = { high: 'critical', medium: 'major', low: 'minor' } as const satisfies Record<ReturnType<typeof severity>, SeverityLevel>;
 const PRIORITY_LEVEL: Readonly<Record<WorkOrderPriority, SeverityLevel>> = { URGENT: 'critical', HIGH: 'major', MEDIUM: 'minor', LOW: 'info' };
 const KIND_LABEL: Readonly<Record<Kind, string>> = { alarm: '告警', finding: '诊断', work: '工单' };
-const LIMIT = 5;
+const LIMIT = 6;
 
-interface Source<T> {
+export interface Source<T> {
   readonly data: readonly T[] | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
@@ -42,25 +42,36 @@ interface Source<T> {
   readonly onRetry?: () => void;
 }
 
-/**
- * Everything that waits on the operator in one list, most severe first: active alarms, the last
- * week's diagnosis findings and open work orders. Each row opens the item in its own page.
- */
-export function AttentionPanel({ siteId, timeZone, principalId, alarms, findings, workOrders, deviceName, assetName }: {
-  readonly siteId: string;
-  readonly timeZone: string;
-  readonly principalId: string;
+export interface AttentionSources {
   readonly alarms: Source<Alarm>;
   readonly findings: Source<Finding>;
   readonly workOrders: Source<WorkOrder>;
+}
+
+/** Whether any readable source is still loading, and which ones failed, in the words the page uses. */
+export function attentionLoadState({ alarms, findings, workOrders }: AttentionSources): { readonly pending: boolean; readonly failed: readonly string[] } {
+  return {
+    pending: (alarms.allowed !== false && alarms.isPending)
+      || (findings.allowed !== false && findings.isPending)
+      || (workOrders.allowed !== false && workOrders.isPending),
+    failed: [
+      alarms.allowed !== false && alarms.isError && '告警',
+      findings.allowed !== false && findings.isError && '诊断结论',
+      workOrders.allowed !== false && workOrders.isError && '工单',
+    ].filter((text): text is string => Boolean(text)),
+  };
+}
+
+/**
+ * Everything that waits on the operator, most severe first: active alarms, the last week's diagnosis
+ * findings and open work orders. The overview's status row and its list read the same items.
+ */
+export function buildAttentionItems({ alarms, findings, workOrders }: AttentionSources, { principalId, deviceName, assetName }: {
+  readonly principalId: string;
   readonly deviceName: (deviceId: string) => string;
   readonly assetName: (assetId: string) => string;
-}) {
-  const [tab, setTab] = useState<Kind | 'all'>('all');
-  const allowedKinds = (['alarm', 'finding', 'work'] as const).filter((kind) => (
-    kind === 'alarm' ? alarms.allowed !== false : kind === 'work' ? workOrders.allowed !== false : findings.allowed !== false
-  ));
-  const items: AttentionItem[] = [
+}): AttentionItem[] {
+  return [
     ...(alarms.allowed === false ? [] : alarms.data ?? []).map((alarm): AttentionItem => ({
       key: `alarm-${alarm.alarmId}`,
       kind: 'alarm',
@@ -93,6 +104,20 @@ export function AttentionPanel({ siteId, timeZone, principalId, alarms, findings
       inspect: order.workOrderId,
     })),
   ].sort((left, right) => LEVEL_RANK[left.level] - LEVEL_RANK[right.level] || Date.parse(right.at) - Date.parse(left.at));
+}
+
+/** The overview's anchor: every item that waits, filterable by kind; each row opens the item in its own page. */
+export function AttentionPanel({ siteId, timeZone, items, sources }: {
+  readonly siteId: string;
+  readonly timeZone: string;
+  readonly items: readonly AttentionItem[];
+  readonly sources: AttentionSources;
+}) {
+  const { alarms, findings, workOrders } = sources;
+  const [tab, setTab] = useState<Kind | 'all'>('all');
+  const allowedKinds = (['alarm', 'finding', 'work'] as const).filter((kind) => (
+    kind === 'alarm' ? alarms.allowed !== false : kind === 'work' ? workOrders.allowed !== false : findings.allowed !== false
+  ));
 
   const counts: Readonly<Record<Kind | 'all', number>> = {
     all: items.length,
@@ -103,14 +128,7 @@ export function AttentionPanel({ siteId, timeZone, principalId, alarms, findings
   const visibleTabs: readonly (Kind | 'all')[] = allowedKinds.length > 1 ? ['all', ...allowedKinds] : allowedKinds;
   const activeTab: Kind | 'all' = visibleTabs.includes(tab) ? tab : (visibleTabs[0] ?? 'all');
   const shown = activeTab === 'all' ? items : items.filter((item) => item.kind === activeTab);
-  const pending = (alarms.allowed !== false && alarms.isPending)
-    || (findings.allowed !== false && findings.isPending)
-    || (workOrders.allowed !== false && workOrders.isPending);
-  const failed = [
-    alarms.allowed !== false && alarms.isError && '告警',
-    findings.allowed !== false && findings.isError && '诊断结论',
-    workOrders.allowed !== false && workOrders.isError && '工单',
-  ].filter((text): text is string => Boolean(text));
+  const { pending, failed } = attentionLoadState(sources);
   const tabFailed = activeTab === 'all'
     ? failed.length > 0
     : activeTab === 'alarm'
