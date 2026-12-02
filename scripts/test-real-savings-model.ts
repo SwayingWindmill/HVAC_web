@@ -14,6 +14,7 @@ const totals = (days: number) => ({
   actualKWh: 0,
   avoidedKWh: 0,
   avoidedCost: 0,
+  plantKWh: 0,
 });
 
 test('a baseline passes Guideline 14 only when coverage, CV(RMSE) and NMBE all hold', () => {
