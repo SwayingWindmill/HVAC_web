@@ -204,7 +204,7 @@ export function GatewayConfigShadowSection({
           <DialogHeader>
             <DialogTitle>编辑网关目标配置</DialogTitle>
             <DialogDescription>
-              修改协议驱动点表、断网自治策略、点位映射与采集周期后保存为期望配置，边缘网关在线或重连后自动拉取并回传生效状态。
+              修改协议驱动点表、断网自治策略、点位映射与采集周期后保存为期望配置，网关在线或重连后自动拉取并回传生效状态。
             </DialogDescription>
           </DialogHeader>
 

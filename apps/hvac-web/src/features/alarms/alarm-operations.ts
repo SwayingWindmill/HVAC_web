@@ -167,7 +167,7 @@ export function describeDeadLetterError(code: string | undefined): string {
   for (const [key, label] of Object.entries(DEAD_LETTER_ERROR_LABEL)) {
     if (upper.includes(key)) return label;
   }
-  return '动作投递受阻，请人工核查后重试';
+  return '动作发送受阻，请人工核查后重试';
 }
 
 export function describeReloadError(code: string | undefined): string | null {
@@ -220,7 +220,7 @@ export function formatEdgeBundleTag(projection: Pick<AlarmEdgeProjection, 'bundl
 
 export function formatEdgeGatewayName(gatewayId: string, deviceNames?: ReadonlyMap<string, string>): string {
   const resolved = deviceNames?.get(gatewayId.trim())?.trim();
-  return resolved || '边缘网关';
+  return resolved || '网关';
 }
 
 export function formatEdgeTriggeredAction(rawAction: string, deviceNames?: ReadonlyMap<string, string>): string {
@@ -261,7 +261,7 @@ export function formatEdgeActorName(
   }
   const gatewayId = trimmed.slice(EDGE_GATEWAY_ACTOR_PREFIX.length).trim();
   const gatewayName = gatewayId ? deviceNames?.get(gatewayId)?.trim() : undefined;
-  return gatewayName ? `${gatewayName}（边缘）` : '边缘网关';
+  return gatewayName ? `${gatewayName}（边缘）` : '网关';
 }
 
 export function formatEdgeTimelineNote(

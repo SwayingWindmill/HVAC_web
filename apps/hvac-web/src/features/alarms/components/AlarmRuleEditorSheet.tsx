@@ -172,7 +172,7 @@ export function AlarmRuleEditorSheet({
       }
     }
     if (executionTarget !== 'CLOUD' && !edgeEligibility.eligible) {
-      return edgeEligibility.message ?? '当前规则不满足边缘执行约束，请调整条件、动作或改为仅云端执行';
+      return edgeEligibility.message ?? '当前规则不满足边缘执行约束，请调整条件、动作或改为仅平台执行';
     }
     return null;
   };
@@ -301,8 +301,8 @@ export function AlarmRuleEditorSheet({
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>
                   {executionTarget === 'EDGE'
-                    ? '符合边缘网关离线独立执行要求，将在边缘完成实时评估与保护控制指令联动，并在重连后同步告警事实。'
-                    : '符合云边协同执行要求，可同时编入边缘网关规则包（离在线均就近执行）与云端全量规则链路。'}
+                    ? '符合网关离线独立执行要求，将在边缘完成实时评估与保护控制指令联动，并在重连后同步告警事实。'
+                    : '符合平台与网关协同执行要求，可同时编入网关规则包（离在线均就近执行）与平台全部规则链路。'}
                 </span>
               </div>
             ) : (

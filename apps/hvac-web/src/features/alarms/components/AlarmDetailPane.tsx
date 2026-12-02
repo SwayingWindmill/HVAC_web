@@ -398,13 +398,13 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
           ) : null}
           {edgeProjection ? (
             <>
-              <Fact label="评估来源">{edgeProjection.offline ? '边缘网关 · 离网补传' : '边缘网关 · 在线触发'}</Fact>
+              <Fact label="评估来源">{edgeProjection.offline ? '网关 · 离网补传' : '网关 · 在线触发'}</Fact>
               <Fact label="上报网关" span={2} title={formatEdgeGatewayName(edgeProjection.gatewayId, deviceNames)}>
                 {formatEdgeGatewayName(edgeProjection.gatewayId, deviceNames)}
               </Fact>
-              {edgeBundleTag ? <Fact label="边缘规则包"><span className="font-mono">{edgeBundleTag}</span></Fact> : null}
+              {edgeBundleTag ? <Fact label="网关规则包"><span className="font-mono">{edgeBundleTag}</span></Fact> : null}
               {edgeProjection.offline && edgeProjection.receivedAt ? (
-                <Fact label="云端补传时间"><span className="font-mono">{formatTime(edgeProjection.receivedAt, site.timezone)}</span></Fact>
+                <Fact label="平台补传时间"><span className="font-mono">{formatTime(edgeProjection.receivedAt, site.timezone)}</span></Fact>
               ) : null}
             </>
           ) : null}

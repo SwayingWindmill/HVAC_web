@@ -39,7 +39,7 @@ export function CommandActionConfirmDialog({
   const description = !pendingAction
     ? ''
     : pendingAction.kind === 'approve'
-      ? '批准后将推进指令审批并向边缘网关下发执行，请确认设备名称与动作内容无误。'
+      ? '批准后将推进指令审批并向网关下发执行，请确认设备名称与动作内容无误。'
       : '请先在现场或控制器画面核实设备实际状态。登记结果一旦写入即不可撤销，设备操作冻结也将随之解除。';
 
   const confirmLabel = !pendingAction

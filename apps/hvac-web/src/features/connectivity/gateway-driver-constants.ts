@@ -205,7 +205,7 @@ export const AUTONOMY_POLICY_STATE_PRESENTATION: Readonly<
   Record<AutonomyPolicySummaryState, { readonly label: string; readonly tone: 'success' | 'neutral' }>
 > = {
   ENABLED: { label: '已启用本地自治', tone: 'success' },
-  DISABLED: { label: '仅云端受控', tone: 'neutral' },
+  DISABLED: { label: '仅平台受控', tone: 'neutral' },
   UNCONFIGURED: { label: '未配置', tone: 'neutral' },
 };
 

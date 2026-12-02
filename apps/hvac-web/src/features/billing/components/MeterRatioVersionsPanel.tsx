@@ -206,7 +206,7 @@ export function MeterRatioVersionsPanel({
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-5">测点与设备</TableHead>
                 <TableHead>CT / PT / 附加乘数</TableHead>
-                <TableHead className="text-right">云端生效乘数</TableHead>
+                <TableHead className="text-right">平台生效乘数</TableHead>
                 <TableHead>生效时段</TableHead>
                 <TableHead>状态</TableHead>
                 {canManageBilling ? <TableHead className="pr-5 text-right">操作</TableHead> : null}

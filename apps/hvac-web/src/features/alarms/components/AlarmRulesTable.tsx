@@ -326,7 +326,7 @@ export function AlarmRulesTable({
       ) : null}
 
       {bundleQuery.isError ? (
-        <p className="text-sm text-destructive-text">规则暂时读不到，稍后点「刷新」再看。</p>
+        <p className="text-sm text-destructive-text">规则暂时无法读取，请稍后点击「刷新」重试。</p>
       ) : bundleQuery.isPending ? (
         <div className="flex flex-col gap-2"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
       ) : viewMode === 'dag' ? (

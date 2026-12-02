@@ -59,13 +59,13 @@ export function RuleActionDeadLettersPanel({
     onSuccess: (result) => {
       notifySuccess(
         result.status === 'DELIVERED'
-          ? '该规则动作此前已完成投递'
-          : '已重新提交到规则动作投递队列',
+          ? '该规则动作此前已完成发送'
+          : '已重新发送规则动作',
       );
       void queryClient.invalidateQueries({ queryKey: alarmKeys.ruleDeadLetters(siteId) });
     },
     onError: (error) => {
-      notifyError(error instanceof AlarmRequestError ? error.message : '重投规则动作失败，请稍后重试');
+      notifyError(error instanceof AlarmRequestError ? error.message : '重新发送规则动作失败，请稍后重试');
     },
     onSettled: () => setPendingReplay(null),
   });
@@ -101,7 +101,7 @@ export function RuleActionDeadLettersPanel({
     },
     {
       id: 'deadLetteredAt',
-      header: '进入死信时间',
+      header: '发送失败时间',
       cell: ({ row }) => (
         <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
           {formatTime(row.original.deadLetteredAt, timeZone)}
@@ -132,7 +132,7 @@ export function RuleActionDeadLettersPanel({
             ) : (
               <RotateCcw data-icon="inline-start" />
             )}
-            {isRowPending ? '重投中…' : '重新投递'}
+            {isRowPending ? '重新发送中…' : '重新发送'}
           </Button>
         );
       },
@@ -149,7 +149,7 @@ export function RuleActionDeadLettersPanel({
 
   return (
     <DataTableBlock
-      title="规则动作投递死信"
+      title="发送失败的规则动作"
       description="外部回调、运维工单或保护联动多次重试失败后进入此列表"
       actions={(
         <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function RuleActionDeadLettersPanel({
     >
       {deadLetters.isError ? (
         <Alert variant="destructive">
-          <AlertTitle>规则动作死信暂时读取失败，请稍后刷新</AlertTitle>
+          <AlertTitle>发送失败的规则动作暂时无法读取，请稍后刷新</AlertTitle>
         </Alert>
       ) : deadLetters.isPending ? (
         <div className="flex flex-col gap-2">
@@ -179,8 +179,8 @@ export function RuleActionDeadLettersPanel({
       ) : (
         <DataTable
           table={table}
-          tableAriaLabel="规则动作投递死信"
-          empty="当前没有待重投的规则联动动作死信"
+          tableAriaLabel="发送失败的规则动作"
+          empty="没有发送失败的规则联动动作"
           getCellProps={(cell) => ({
             className: cell.column.id === 'failure' || cell.column.id === 'target' ? 'whitespace-normal align-top' : 'align-top',
           })}
@@ -192,11 +192,11 @@ export function RuleActionDeadLettersPanel({
           if (!nextOpen) setPendingReplay(null);
         }}
         busy={replay.isPending}
-        title="确认重新投递设备保护控制指令？"
+        title="确认重新发送设备保护控制指令？"
         description="该动作将重新提交设备保护控制指令，若现场控制条件允许可能立即触发设备停机或参数调整，请先确认现场设备状态安全。"
         keepLabel="取消"
-        discardLabel="确认重投"
-        busyLabel="重投中…"
+        discardLabel="确认重新发送"
+        busyLabel="重新发送中…"
         onConfirmDiscard={() => {
           if (pendingReplay) replay.mutate(pendingReplay.outboxId);
         }}

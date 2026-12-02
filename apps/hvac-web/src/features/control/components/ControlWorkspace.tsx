@@ -344,7 +344,7 @@ export function ControlWorkspace() {
           <span className="flex items-center gap-2">
             <TriangleAlert className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
             <span>
-              有 <span className="font-mono font-medium">{deadLetters.data.length}</span> 条控制告警投递失败待重新发送
+              有 <span className="font-mono font-medium">{deadLetters.data.length}</span> 条控制告警发送失败待重新发送
             </span>
           </span>
           <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'control' }}>

@@ -223,7 +223,7 @@ export function AutonomyPolicyEditorSection({
                   : 'bg-secondary text-secondary-foreground',
               )}
             >
-              {autonomyPolicy.enabled ? '已启用本地自治' : '仅云端受控'}
+              {autonomyPolicy.enabled ? '已启用本地自治' : '仅平台受控'}
             </span>
           </div>
 

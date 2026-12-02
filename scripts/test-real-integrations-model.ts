@@ -1500,7 +1500,7 @@ test('gateway config shadow helpers validate copy targets, preserve concentrator
   assert.equal(CONFIG_SHADOW_SYNC_PRESENTATION.PENDING_SYNC.label, '待同步下发');
   assert.equal(CONFIG_SHADOW_APPLIED_LABELS.PARTIAL, '部分生效');
   assert.equal(CONFIG_SHADOW_SECTION_LABELS.POINT_MAPPINGS, '点位映射');
-  assert.equal(CONFIG_SHADOW_REASON_LABELS.EDGE_APPLY_FAILED, '边缘端应用失败');
+  assert.equal(CONFIG_SHADOW_REASON_LABELS.EDGE_APPLY_FAILED, '网关端应用失败');
 
   const parsedCopy = parsePointCopyTargets('chiller-02:supply_temp\nchiller-03:supply_temp');
   assert.equal(parsedCopy.ok, true);
@@ -1628,7 +1628,7 @@ test('gateway config shadow supports declarative driverConfigs, autonomyPolicy b
   assert.equal(MODBUS_WRITE_FUNCTION_CODE_LABELS['16'], '多写 FC16');
   assert.equal(MODBUS_POLL_PRIORITY_PRESENTATION.VERY_HIGH.label, '极高');
   assert.equal(AUTONOMY_POLICY_STATE_PRESENTATION.ENABLED.label, '已启用本地自治');
-  assert.equal(AUTONOMY_POLICY_STATE_PRESENTATION.DISABLED.label, '仅云端受控');
+  assert.equal(AUTONOMY_POLICY_STATE_PRESENTATION.DISABLED.label, '仅平台受控');
   assert.equal(AUTONOMY_POLICY_STATE_PRESENTATION.UNCONFIGURED.label, '未配置');
   assert.ok(gatewayQuarantineRecordSchema.shape.reasonCode.options.includes('RATE_LIMITED'));
 
@@ -1888,7 +1888,7 @@ test('gateway config shadow supports declarative driverConfigs, autonomyPolicy b
           },
         ],
         autonomyPolicy: { ...hydrated.autonomyPolicy!, enabled: false },
-        reason: '切换为仅云端受控',
+        reason: '切换为仅平台受控',
       },
       activeShadow.desired!.desiredRevision,
       activeShadow.desired,

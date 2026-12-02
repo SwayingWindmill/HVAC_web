@@ -244,7 +244,7 @@ function EffectComparisonPanel({
           </span>
           {summary.copComparison.matchedBinCount > 0 ? (
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground tabular-nums">
-              闭环 {summary.copComparison.matchedAiSamples} · 基准 {summary.copComparison.matchedBaselineSamples} 周期
+              自动控制 {summary.copComparison.matchedAiSamples} · 基准 {summary.copComparison.matchedBaselineSamples} 周期
             </span>
           ) : null}
         </FactTile>
@@ -301,7 +301,7 @@ function EffectComparisonPanel({
           {summary.copComparison.cells.length === 0 ? (
             <TableRow>
               <TableCell colSpan={7} className="py-8 text-center text-xs text-muted-foreground">
-                尚无满足同湿球与同冷负荷分箱条件的对照周期，积累闭环与基准周期后将自动展示。
+                尚无满足同湿球与同冷负荷分组条件的对照周期，积累自动控制与基准周期后将自动展示。
               </TableCell>
             </TableRow>
           ) : (

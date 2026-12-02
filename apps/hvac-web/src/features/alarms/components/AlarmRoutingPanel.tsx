@@ -105,7 +105,7 @@ export function AlarmRoutingPanel({
     },
     {
       id: 'steps',
-      header: '升级投递通道与人数',
+      header: '升级发送通道与人数',
       cell: ({ row }) => <span className="text-xs text-foreground">{formatRouteSteps(row.original)}</span>,
     },
   ], []);

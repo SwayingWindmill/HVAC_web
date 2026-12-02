@@ -295,7 +295,7 @@ export function EdgeModelsGovernancePanel({
             </TableHeader>
             <TableBody>
               {deployments.map((dep) => {
-                const gwLabel = dep.gatewayId ? (gatewayLabelMap.get(dep.gatewayId) ?? '指定边缘网关') : '站点边缘节点组';
+                const gwLabel = dep.gatewayId ? (gatewayLabelMap.get(dep.gatewayId) ?? '指定网关') : '站点边缘节点组';
                 const statusTone = dep.status === 'ACTIVE' ? 'success' : dep.status === 'ROLLED_BACK' ? 'destructive' : 'neutral';
                 return (
                   <TableRow key={dep.id}>

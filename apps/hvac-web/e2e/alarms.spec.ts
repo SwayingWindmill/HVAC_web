@@ -116,7 +116,7 @@ test('正在生效的规则 lists each rule with its devices, conditions and sev
   await expect(rule('网关上报中断')).toContainText('3 台设备的 5 个读数中任一个有新读数');
   // Operators see names, never the identifiers or enums behind them.
   await expect(table).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-|RUNNING|NO_DATA|MAJOR|SLOPE|EXPRESSION|ALL_ACTIVE|WORK_ORDER|PROTECTION_COMMAND/);
-  await expect(page.getByRole('table', { name: '规则动作投递死信' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: '发送失败的规则动作' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '分级路由与升级路径' })).toHaveCount(0);
 
   const appearance = page.getByRole('radiogroup', { name: '外观' });
@@ -131,13 +131,13 @@ test('正在生效的规则 lists each rule with its devices, conditions and sev
   await page.getByRole('link', { name: '告警通知与发送失败记录' }).click();
   await expect(page).toHaveURL(/\/system\?.*tab=governance.*section=alarms/);
 
-  const dlqTable = page.getByRole('table', { name: '规则动作投递死信' });
+  const dlqTable = page.getByRole('table', { name: '发送失败的规则动作' });
   await expect(dlqTable).toContainText('回调外部接口');
   await expect(dlqTable).toContainText('触发时');
   await expect(dlqTable).toContainText('网络请求超时或传输中断');
-  await dlqTable.getByRole('button', { name: '重新投递' }).click();
-  await expect(page.getByText('已重新提交到规则动作投递队列')).toBeVisible();
-  await expect(page.getByText('当前没有待重投的规则联动动作死信')).toBeVisible();
+  await dlqTable.getByRole('button', { name: '重新发送' }).click();
+  await expect(page.getByText('已重新发送规则动作')).toBeVisible();
+  await expect(page.getByText('没有发送失败的规则联动动作')).toBeVisible();
 
   await expect(page.getByText('通知路由与降噪配置')).toBeVisible();
   const routingPanel = page.getByRole('region', { name: '分级路由与升级路径' });
@@ -387,8 +387,8 @@ test('operators can author streaming window rules, compile edge bundles and push
   await page.getByRole('option', { name: '流式窗口', exact: true }).click();
 
   await editor.getByRole('combobox', { name: '执行位置' }).click();
-  await page.getByRole('option', { name: '云边协同执行', exact: true }).click();
-  await expect(editor).toContainText('符合云边协同执行要求');
+  await page.getByRole('option', { name: '平台与网关协同执行', exact: true }).click();
+  await expect(editor).toContainText('符合平台与网关协同执行要求');
 
   await editor.getByRole('combobox', { name: '触发报警条件判定类型' }).click();
   await page.getByRole('option', { name: '流式窗口聚合', exact: true }).click();
@@ -400,7 +400,7 @@ test('operators can author streaming window rules, compile edge bundles and push
   await expect(editor).toHaveCount(0);
 
   await expect(page.getByText('1 号冷机供水窗口均值偏高')).toBeVisible();
-  await expect(page.getByText('云边协同', { exact: true })).toBeVisible();
+  await expect(page.getByText('平台与网关协同', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '预览差异并热发布' }).click();
   const diffDialog = page.getByRole('dialog', { name: '确认热发布站点告警规则？' });
@@ -414,8 +414,8 @@ test('operators can author streaming window rules, compile edge bundles and push
   await expect(edgeSheet).toContainText('已编入边缘');
   await expect(edgeSheet).toContainText('EG8200-COMMERCIAL-001');
 
-  await edgeSheet.getByRole('button', { name: '下发至网关配置影子' }).click();
-  await expect(edgeSheet).toContainText('已下发 1 条边缘规则至网关配置影子');
+  await edgeSheet.getByRole('button', { name: '下发至网关目标配置' }).click();
+  await expect(edgeSheet).toContainText('已下发 1 条网关规则至网关目标配置');
 
   const shadowWrite = gateway.writes.find(
     (entry) => entry.method === 'PUT' && entry.path === '/api/v1/gateways/018f3e00-4000-7000-8000-000000000100/config-shadow',
@@ -424,9 +424,9 @@ test('operators can author streaming window rules, compile edge bundles and push
   expect(shadowWrite?.body?.edgeRuleBundle?.rules?.[0]?.raise?.kind).toBe('WINDOW_AGG');
   expect(shadowWrite?.body?.edgeRuleBundle?.edgeBundleDigest).toMatch(/^[a-f0-9]{64}$/);
 
-  await edgeSheet.getByRole('button', { name: '清空边缘规则包' }).click();
+  await edgeSheet.getByRole('button', { name: '清空网关规则包' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '确认清空' }).click();
-  await expect(edgeSheet).toContainText('已清空目标网关配置影子中的边缘规则包');
+  await expect(edgeSheet).toContainText('已清空网关目标配置中的规则包');
   const clearWrite = gateway.writes.filter(
     (entry) => entry.method === 'PUT' && entry.path === '/api/v1/gateways/018f3e00-4000-7000-8000-000000000100/config-shadow',
   ).at(-1);
@@ -471,7 +471,7 @@ test('offline edge alarm replay projects cleared history, bundle metadata, and l
   const detail = page.getByRole('region', { name: '告警详情' });
   await expect(detail).toContainText('冷机供水温度越限（边缘保护触发）');
   await expect(detail).toContainText('离网补传');
-  await expect(detail).toContainText('边缘网关 · 离网补传');
+  await expect(detail).toContainText('网关 · 离网补传');
   await expect(detail).toContainText('EG8200-COMMERCIAL-001');
   await expect(detail).toContainText('v3 · a1b2c3d4');
   await expect(detail).toContainText('边缘侧已执行联动：CHILLER-01 停机保护');

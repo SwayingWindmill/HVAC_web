@@ -99,7 +99,7 @@ export function AlarmRuleDagCanvas({
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
             {layout.cycleRuleIds.length > 0 ? (
-              <span>检测到循环依赖（涉及 {layout.cycleRuleIds.map((id) => `「${titleByRuleId.get(id) ?? id}」`).join('、')}），请解除闭环后再发布。</span>
+              <span>检测到循环依赖（涉及 {layout.cycleRuleIds.map((id) => `「${titleByRuleId.get(id) ?? id}」`).join('、')}），请解除循环依赖后再发布。</span>
             ) : null}
             {layout.overDepthRuleIds.length > 0 ? (
               <span>部分规则联动跳数超过上限（最多 3 跳），请调整前置依赖层级。</span>

@@ -36,7 +36,7 @@ export const CONFIG_SHADOW_SYNC_PRESENTATION: Readonly<
 export const CONFIG_SHADOW_APPLIED_LABELS: Readonly<Record<GatewayConfigShadowAppliedStatus, string>> = {
   APPLIED: '已全部生效',
   PARTIAL: '部分生效',
-  REJECTED: '边缘端已拒绝',
+  REJECTED: '网关端已拒绝',
 };
 
 export const CONFIG_SHADOW_SECTION_LABELS: Readonly<Record<GatewayConfigShadowDriftSection, string>> = {
@@ -45,7 +45,7 @@ export const CONFIG_SHADOW_SECTION_LABELS: Readonly<Record<GatewayConfigShadowDr
   CONCENTRATOR: '集中器配置',
   DRIVER_CONFIGS: '协议驱动点表',
   AUTONOMY_POLICY: '断网自治策略',
-  EDGE_RULES: '边缘规则包',
+  EDGE_RULES: '网关规则包',
   EDGE_MODELS: '网关模型与参数',
   CLUSTER_POLICY: '集群控制策略',
   ENERGY_SCHEDULE: '用能调度计划',
@@ -53,9 +53,9 @@ export const CONFIG_SHADOW_SECTION_LABELS: Readonly<Record<GatewayConfigShadowDr
 
 export const CONFIG_SHADOW_REASON_LABELS: Readonly<Record<GatewayConfigShadowDriftReason, string>> = {
   VALUE_MISMATCH: '配置值不一致',
-  MISSING_ON_EDGE: '边缘端缺失',
-  UNEXPECTED_ON_EDGE: '边缘端多出未登记项',
-  EDGE_APPLY_FAILED: '边缘端应用失败',
+  MISSING_ON_EDGE: '网关端缺失',
+  UNEXPECTED_ON_EDGE: '网关端多出未登记项',
+  EDGE_APPLY_FAILED: '网关端应用失败',
 };
 
 export function describeGatewayConfigShadowError(

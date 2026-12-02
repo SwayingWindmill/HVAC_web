@@ -262,7 +262,7 @@ export function WaveformCapturePanel({
   if (!activeGatewayId) {
     return (
       <Panel aria-label="高频波形抓拍工作台" className="p-6">
-        <p className="text-sm text-muted-foreground">当前站点尚未登记活跃边缘网关。</p>
+        <p className="text-sm text-muted-foreground">当前站点尚未登记活跃网关。</p>
       </Panel>
     );
   }
