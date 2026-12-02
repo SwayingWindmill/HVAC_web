@@ -3,7 +3,7 @@ import { Bar, CartesianGrid, Cell, ComposedChart, Line, XAxis, YAxis } from 'rec
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
 import { InfoTip } from '@/components/info-tip';
 import { Badge } from '@/components/ui/badge';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PageSkeletonProps } from '@/components/hvac/page-skeleton';
 import { SEVERITY_LABELS, SEVERITY_ORDER } from '@/features/alarms/alarm-presentation';
@@ -75,7 +75,7 @@ function EnergyTrend({ rows, unitLabel, emptyText }: { readonly rows: readonly T
       <ChartLabel color="var(--chart-1)">{unitLabel}</ChartLabel>
       <ChartContainer config={electricityConfig} className="aspect-auto h-52 w-full">
         <ComposedChart data={[...rows]} margin={{ left: 4, right: 4, top: 8 }} accessibilityLayer>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
           <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={axisNumber} />
           <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
@@ -88,7 +88,7 @@ function EnergyTrend({ rows, unitLabel, emptyText }: { readonly rows: readonly T
       {hasCop ? (
         <ChartContainer config={copConfig} className="aspect-auto h-28 w-full">
           <ComposedChart data={[...rows]} margin={{ left: 4, right: 4, top: 8 }} accessibilityLayer>
-            <CartesianGrid vertical={false} />
+            <CartesianGrid {...HORIZONTAL_GRID} />
             <XAxis dataKey="label" scale="band" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
             <YAxis tickLine={false} axisLine={false} width={56} domain={['auto', 'auto']} />
             <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
@@ -138,7 +138,7 @@ export function CopTrendPanel({ rows, caption }: { readonly rows: readonly Trend
       {hasCop ? (
         <ChartContainer config={copConfig} className="aspect-auto h-36 w-full px-2 pt-3 pb-1">
           <ComposedChart data={[...rows]} margin={{ left: 0, right: 8, top: 8 }} accessibilityLayer>
-            <CartesianGrid vertical={false} />
+            <CartesianGrid {...HORIZONTAL_GRID} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} minTickGap={16} />
             <YAxis tickLine={false} axisLine={false} width={40} domain={['auto', 'auto']} />
             <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />

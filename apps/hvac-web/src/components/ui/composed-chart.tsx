@@ -13,6 +13,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import {
+  HORIZONTAL_GRID,
   ChartContainer,
   ChartEmptySlotTooltip,
   ChartLegend,
@@ -210,7 +211,7 @@ const ComposedChart = React.memo(function ComposedChart({
             </React.Fragment>
           ))}
         </defs>
-        {showGrid ? <CartesianGrid vertical={false} /> : null}
+        {showGrid ? <CartesianGrid {...HORIZONTAL_GRID} /> : null}
         <XAxis
           dataKey={xKey}
           type={xType}

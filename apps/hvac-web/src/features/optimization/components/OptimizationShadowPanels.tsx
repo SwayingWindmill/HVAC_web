@@ -5,7 +5,7 @@ import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
 import { InfoTip } from '@/components/info-tip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { PeriodTabs, type PeriodOption } from '@/components/ui/period-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -431,7 +431,7 @@ export function ForecastSummaryPanel({
         <div className="px-5 pt-4 pb-3">
           <ChartContainer config={FORECAST_CHART_CONFIG} className="aspect-auto h-[220px] w-full">
             <ComposedChart data={hours} margin={{ left: 4, right: 12, top: 10 }}>
-              <CartesianGrid vertical={false} />
+              <CartesianGrid {...HORIZONTAL_GRID} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tickLine={false} axisLine={false} width={44} domain={[0, 'auto']} />
               <ChartTooltip
