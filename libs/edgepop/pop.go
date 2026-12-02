@@ -1,4 +1,4 @@
-package edgecontrol
+package edgepop
 
 import (
 	"crypto"

@@ -368,6 +368,13 @@ for (const file of files) {
     selectTelemetry(file, 'shared gateway reverse tunnel library changed');
     selectCommand(file, 'shared gateway reverse tunnel library changed');
   });
+  match(file.startsWith('libs/edgepop/'), () => {
+    selectTelemetry(file, 'gateway PoP signing library changed');
+    selectCommand(file, 'gateway PoP signing library changed');
+  });
+  match(file.startsWith('libs/edgelifeline/') || file.startsWith('cmd/edge-tunnel/') || file.startsWith('deploy/edge-tunnel/'), () =>
+    selectCommand(file, 'Edge lifeline daemon or reverse tunnel packaging changed'),
+  );
   match(file.startsWith('libs/edgecontrol/') || file.startsWith('libs/measurement/') || file.startsWith('tools/eg8200-simulator/') || file.startsWith('cmd/edge-gateway/') || file.startsWith('deploy/edge-gateway/'), () => selectCommand(file, 'Edge control, daemon, or plant simulator changed'));
   match(file.startsWith('deploy/sites/') || file.startsWith('deploy/templates/'), () => {
     selectRegistry(file, 'site onboarding manifest or device template changed');

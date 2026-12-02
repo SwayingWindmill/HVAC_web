@@ -207,9 +207,9 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
 
   // 7. Navigate to /reports for 2026-10, verify confirmed bill sidecar, and click jump link back to billing sheet
   await page.goto(`/reports?site=${SITE_ID}&month=2026-10`);
-  const report = page.getByRole('article', { name: /2026 年 10 月能源报告/ });
-  await expect(report).toContainText('供电局结算电费单（○ 已确认归档');
-  await expect(report).toContainText('整栋总电表 · 供电局抄表周期：2026-09-25 至 2026-10-24');
+  const report = page.getByRole('region', { name: '电费构成' });
+  await expect(report).toContainText('供电局结算电费单 · 已确认归档');
+  await expect(report).toContainText('整栋总电表 · 抄表 2026-09-25 至 2026-10-24');
   await expect(report).toContainText('应收总电费 ¥360,000.00');
 
   await report.getByRole('link', { name: '核对详情' }).click();

@@ -90,15 +90,23 @@ func parseJITPCSR(csrPEM, hardwareSerial, deviceID string) (*x509.CertificateReq
 }
 
 func (authority *CertificateAuthority) issue(gatewayID string, csr *x509.CertificateRequest, now time.Time) (IssuedCredential, *x509.Certificate, error) {
-	expires := now.Add(90 * 24 * time.Hour)
-	if now.Before(authority.certificate.NotBefore) || expires.After(authority.certificate.NotAfter) {
+	issuedAt := now.UTC()
+	if issuedAt.IsZero() {
+		issuedAt = time.Now().UTC()
+	}
+	expires := issuedAt.Add(90 * 24 * time.Hour)
+	if issuedAt.Before(authority.certificate.NotBefore) || expires.After(authority.certificate.NotAfter) {
 		return IssuedCredential{}, nil, errors.New("gateway CA cannot cover the certificate lifetime")
+	}
+	notBefore := issuedAt.Add(-5 * time.Minute)
+	if notBefore.Before(authority.certificate.NotBefore) {
+		notBefore = authority.certificate.NotBefore
 	}
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	if err != nil {
 		return IssuedCredential{}, nil, err
 	}
-	template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: gatewayID}, NotBefore: now, NotAfter: expires, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
+	template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: gatewayID}, NotBefore: notBefore, NotAfter: expires, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
 	der, err := x509.CreateCertificate(rand.Reader, template, authority.certificate, csr.PublicKey, authority.signer)
 	if err != nil {
 		return IssuedCredential{}, nil, err

@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -128,7 +129,21 @@ var (
 	ErrAmbiguousGateway   = errors.New("multiple active gateways require explicit gateway ID")
 	ErrFrameTooLarge      = errors.New("tunnel frame payload exceeds maximum size")
 	ErrInvalidUpgrade     = errors.New("invalid tunnel upgrade headers")
+	ErrCertificateExpired = errors.New("gateway tunnel certificate expired")
 )
+
+func normalizeGatewayID(id string) string {
+	return strings.ToLower(strings.TrimSpace(id))
+}
+
+// SessionSnapshot summarizes one active reverse tunnel session on Hub.
+type SessionSnapshot struct {
+	GatewayID    string     `json:"gatewayId"`
+	SessionID    string     `json:"sessionId"`
+	RemoteAddr   string     `json:"remoteAddr,omitempty"`
+	ConnectedAt  time.Time  `json:"connectedAt"`
+	PeerNotAfter *time.Time `json:"peerNotAfter,omitempty"`
+}
 
 type Frame struct {
 	Type     uint8
@@ -231,7 +246,7 @@ func WithOpenTimeout(timeout time.Duration) Option {
 
 func WithDefaultGateway(gatewayID string) Option {
 	return func(h *Hub) {
-		h.defaultGatewayID = strings.TrimSpace(gatewayID)
+		h.defaultGatewayID = normalizeGatewayID(gatewayID)
 	}
 }
 
@@ -255,6 +270,7 @@ type Hub struct {
 	mu               sync.RWMutex
 	sessions         map[string]*Session
 	listeners        []net.Listener
+	closers          []func()
 	allowedPorts     map[uint16]struct{}
 	defaultGatewayID string
 	pingInterval     time.Duration
@@ -348,14 +364,43 @@ func (h *Hub) ActiveGateways() []string {
 	for id := range h.sessions {
 		out = append(out, id)
 	}
+	sort.Strings(out)
+	return out
+}
+
+// ActiveSessions returns a deterministic snapshot of every connected tunnel session.
+func (h *Hub) ActiveSessions() []SessionSnapshot {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make([]SessionSnapshot, 0, len(h.sessions))
+	for _, s := range h.sessions {
+		snap := SessionSnapshot{
+			GatewayID:   s.gatewayID,
+			SessionID:   s.sessionID,
+			RemoteAddr:  s.remoteAddr,
+			ConnectedAt: s.connectedAt,
+		}
+		if !s.peerNotAfter.IsZero() {
+			exp := s.peerNotAfter
+			snap.PeerNotAfter = &exp
+		}
+		out = append(out, snap)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].GatewayID < out[j].GatewayID
+	})
 	return out
 }
 
 func (h *Hub) CloseGateway(gatewayID string) {
+	id := normalizeGatewayID(gatewayID)
+	if id == "" {
+		return
+	}
 	h.mu.Lock()
-	session := h.sessions[gatewayID]
+	session := h.sessions[id]
 	if session != nil {
-		delete(h.sessions, gatewayID)
+		delete(h.sessions, id)
 		h.recordActiveTunnelsLocked()
 	}
 	h.mu.Unlock()
@@ -367,17 +412,18 @@ func (h *Hub) CloseGateway(gatewayID string) {
 // CloseGatewayByFingerprint closes the active tunnel session for gatewayID only if its
 // presenting client certificate matches fingerprint, preserving newer rotated sessions.
 func (h *Hub) CloseGatewayByFingerprint(gatewayID, fingerprint string) bool {
+	id := normalizeGatewayID(gatewayID)
 	target := strings.ToLower(strings.TrimSpace(fingerprint))
-	if target == "" {
+	if id == "" || target == "" {
 		return false
 	}
 	h.mu.Lock()
-	session := h.sessions[gatewayID]
+	session := h.sessions[id]
 	if session == nil || session.peerFingerprint != target {
 		h.mu.Unlock()
 		return false
 	}
-	delete(h.sessions, gatewayID)
+	delete(h.sessions, id)
 	h.recordActiveTunnelsLocked()
 	h.mu.Unlock()
 	session.closeWithReason("certificate_revoked")
@@ -391,6 +437,11 @@ func (h *Hub) Close() {
 	h.mu.Lock()
 	listeners := append([]net.Listener(nil), h.listeners...)
 	h.listeners = nil
+	var closers []func()
+	if len(h.closers) > 0 {
+		closers = append(closers, h.closers...)
+	}
+	h.closers = nil
 	sessions := make([]*Session, 0, len(h.sessions))
 	for id, s := range h.sessions {
 		delete(h.sessions, id)
@@ -398,11 +449,14 @@ func (h *Hub) Close() {
 	}
 	h.recordActiveTunnelsLocked()
 	h.mu.Unlock()
+	for _, closeFn := range closers {
+		closeFn()
+	}
 	for _, ln := range listeners {
 		_ = ln.Close()
 	}
 	for _, s := range sessions {
-		s.closeTransport()
+		_, _ = s.closeTransportWithReason("hub_closed")
 	}
 	if h.auditSink == nil || len(sessions) == 0 {
 		return
@@ -434,7 +488,7 @@ func (h *Hub) Close() {
 }
 
 func (h *Hub) resolveSession(gatewayID string) (*Session, error) {
-	id := strings.TrimSpace(gatewayID)
+	id := normalizeGatewayID(gatewayID)
 	if id == "" {
 		id = h.defaultGatewayID
 	}
@@ -462,7 +516,7 @@ func (h *Hub) resolveSession(gatewayID string) (*Session, error) {
 func (h *Hub) OpenStream(ctx context.Context, gatewayID string, targetPort uint16) (*Stream, error) {
 	if !h.isPortAllowed(targetPort) {
 		port := targetPort
-		resolvedID := strings.TrimSpace(gatewayID)
+		resolvedID := normalizeGatewayID(gatewayID)
 		if resolvedID == "" {
 			resolvedID = h.defaultGatewayID
 		}
@@ -484,12 +538,14 @@ func (h *Hub) OpenStream(ctx context.Context, gatewayID string, targetPort uint1
 				Reason:     "port_forbidden",
 				OccurredAt: time.Now().UTC(),
 			})
+		} else {
+			h.log().Warn("tunnel_stream_rejected", "target_port", targetPort, "reason", "port_forbidden")
 		}
 		return nil, fmt.Errorf("%w: port %d not allowed", ErrPortForbidden, targetPort)
 	}
 	session, err := h.resolveSession(gatewayID)
 	if err != nil {
-		resolvedID := strings.TrimSpace(gatewayID)
+		resolvedID := normalizeGatewayID(gatewayID)
 		if resolvedID == "" {
 			resolvedID = h.defaultGatewayID
 		}
@@ -503,6 +559,8 @@ func (h *Hub) OpenStream(ctx context.Context, gatewayID string, targetPort uint1
 				Reason:     err.Error(),
 				OccurredAt: time.Now().UTC(),
 			})
+		} else {
+			h.log().Warn("tunnel_stream_rejected", "target_port", targetPort, "reason", err.Error())
 		}
 		return nil, err
 	}
@@ -518,18 +576,23 @@ func (h *Hub) registerSessionWithAddr(gatewayID string, conn net.Conn, remoteAdd
 }
 
 func (h *Hub) registerSessionWithFingerprint(gatewayID string, conn net.Conn, remoteAddr, peerFingerprint string) *Session {
+	return h.registerSessionWithCert(gatewayID, conn, remoteAddr, peerFingerprint, time.Time{})
+}
+
+func (h *Hub) registerSessionWithCert(gatewayID string, conn net.Conn, remoteAddr, peerFingerprint string, peerNotAfter time.Time) *Session {
 	if conn == nil {
 		return nil
 	}
-	s := newSessionWithFingerprint(h, gatewayID, conn, remoteAddr, peerFingerprint)
+	id := normalizeGatewayID(gatewayID)
+	s := newSessionWithCert(h, id, conn, remoteAddr, peerFingerprint, peerNotAfter)
 	h.mu.Lock()
 	if h.closed.Load() {
 		h.mu.Unlock()
 		_ = conn.Close()
 		return nil
 	}
-	previous := h.sessions[gatewayID]
-	h.sessions[gatewayID] = s
+	previous := h.sessions[id]
+	h.sessions[id] = s
 	h.recordActiveTunnelsLocked()
 	h.mu.Unlock()
 	if previous != nil && previous != s {
@@ -565,15 +628,7 @@ func (c *bufferedConn) Read(p []byte) (int, error) {
 }
 
 func hasUpgradeToken(r *http.Request) bool {
-	if !strings.EqualFold(strings.TrimSpace(r.Header.Get("Upgrade")), ProtocolName) {
-		return false
-	}
-	for _, part := range strings.Split(r.Header.Get("Connection"), ",") {
-		if strings.EqualFold(strings.TrimSpace(part), "upgrade") {
-			return true
-		}
-	}
-	return false
+	return hasUpgradeHeader(r, ProtocolName)
 }
 
 type PeerParser func(*http.Request) (*x509.Certificate, error)
@@ -591,6 +646,7 @@ func NewUpgradeHandler(hub *Hub, parsePeer PeerParser, verifyPeer PeerVerifier) 
 			return
 		}
 		gatewayID, err := verifyPeer(r.Context(), peer)
+		gatewayID = normalizeGatewayID(gatewayID)
 		if err != nil || gatewayID == "" {
 			http.Error(w, "gateway credential rejected", http.StatusUnauthorized)
 			return
@@ -628,22 +684,23 @@ func NewUpgradeHandler(hub *Hub, parsePeer PeerParser, verifyPeer PeerVerifier) 
 			tunnelConn = &bufferedConn{Conn: conn, r: brw.Reader}
 		}
 		// Re-check revocation after 101 flush and before exposing the session in hub.sessions.
-		if verifiedID, recheckErr := verifyPeer(r.Context(), peer); recheckErr != nil || verifiedID != gatewayID {
+		if verifiedID, recheckErr := verifyPeer(r.Context(), peer); recheckErr != nil || normalizeGatewayID(verifiedID) != gatewayID {
 			_ = tunnelConn.Close()
 			return
 		}
 		fingerprint := peerCertificateFingerprint(peer)
-		session := hub.registerSessionWithFingerprint(gatewayID, tunnelConn, r.RemoteAddr, fingerprint)
+		var peerNotAfter time.Time
+		if peer != nil && !peer.NotAfter.IsZero() {
+			peerNotAfter = peer.NotAfter.UTC()
+		}
+		session := hub.registerSessionWithCert(gatewayID, tunnelConn, r.RemoteAddr, fingerprint, peerNotAfter)
 		if session == nil {
 			return
 		}
-		// Re-check after registering in hub.sessions to close any revocation race window.
-		if verifiedID, recheckErr := verifyPeer(r.Context(), peer); recheckErr != nil || verifiedID != gatewayID {
-			if fingerprint != "" {
-				hub.CloseGatewayByFingerprint(gatewayID, fingerprint)
-			} else {
-				session.Close()
-			}
+		// Re-check after registering in hub.sessions; only close this local session so a
+		// failed per-request check never kills a newer healthy replacement session.
+		if verifiedID, recheckErr := verifyPeer(r.Context(), peer); recheckErr != nil || normalizeGatewayID(verifiedID) != gatewayID {
+			session.closeWithReason("recheck_failed")
 			return
 		}
 		session.markOpened(context.Background())
@@ -698,6 +755,7 @@ func (h *Hub) serveLoopbackConnForPort(localConn net.Conn, targetPort uint16) {
 	stream, err := h.OpenStream(openCtx, "", targetPort)
 	cancel()
 	if err != nil {
+		h.log().Warn("tunnel_loopback_stream_open_failed", "target_port", targetPort, "error", err.Error())
 		return
 	}
 	defer func() { _ = stream.Close() }()
@@ -713,6 +771,10 @@ func RunStdioBridge(ctx context.Context, targetAddr string, in io.Reader, out io
 	if err != nil {
 		return err
 	}
+	return bridgeNetConnToStdio(ctx, conn, in, out)
+}
+
+func bridgeNetConnToStdio(ctx context.Context, conn net.Conn, in io.Reader, out io.Writer) error {
 	defer func() { _ = conn.Close() }()
 	inDone := make(chan error, 1)
 	outDone := make(chan error, 1)
@@ -804,6 +866,8 @@ type Session struct {
 	gatewayID       string
 	sessionID       string
 	peerFingerprint string
+	peerNotAfter    time.Time
+	connectedAt     time.Time
 	remoteAddr      string
 	conn            net.Conn
 	writeMu         sync.Mutex
@@ -814,20 +878,28 @@ type Session struct {
 	bytesRX         atomic.Int64
 	opened          atomic.Bool
 	closeAuditOnce  sync.Once
+	closeReason     string
 	closed          atomic.Bool
 	done            chan struct{}
 }
 
-func newSessionWithFingerprint(hub *Hub, gatewayID string, conn net.Conn, remoteAddr, peerFingerprint string) *Session {
+func newSessionWithCert(hub *Hub, gatewayID string, conn net.Conn, remoteAddr, peerFingerprint string, peerNotAfter time.Time) *Session {
 	addr := strings.TrimSpace(remoteAddr)
 	if addr == "" && conn != nil && conn.RemoteAddr() != nil {
 		addr = conn.RemoteAddr().String()
 	}
+	now := time.Now().UTC()
+	var notAfter time.Time
+	if !peerNotAfter.IsZero() {
+		notAfter = peerNotAfter.UTC()
+	}
 	return &Session{
 		hub:             hub,
-		gatewayID:       gatewayID,
-		sessionID:       newTunnelUUIDv7(time.Now().UTC()),
+		gatewayID:       normalizeGatewayID(gatewayID),
+		sessionID:       newTunnelUUIDv7(now),
 		peerFingerprint: strings.ToLower(strings.TrimSpace(peerFingerprint)),
+		peerNotAfter:    notAfter,
+		connectedAt:     now,
 		remoteAddr:      addr,
 		conn:            conn,
 		streams:         make(map[uint32]*Stream),
@@ -876,10 +948,10 @@ func (s *Session) sendFrame(frame Frame) error {
 		err = WriteFrame(s.conn, frame)
 	}
 	if err != nil {
-		closedNow := s.closeTransport()
+		closedNow, resolvedReason := s.closeTransportWithReason(reasonPrefix + err.Error())
 		s.writeMu.Unlock()
 		if closedNow {
-			s.emitCloseAudit(context.Background(), reasonPrefix+err.Error())
+			s.emitCloseAudit(context.Background(), resolvedReason)
 		}
 		return err
 	}
@@ -894,11 +966,15 @@ func (s *Session) Close() {
 	s.closeWithReason("closed")
 }
 
-func (s *Session) closeTransport() bool {
+func (s *Session) closeTransportWithReason(reason string) (bool, string) {
 	s.mu.Lock()
+	if trimmed := strings.TrimSpace(reason); trimmed != "" && s.closeReason == "" {
+		s.closeReason = trimmed
+	}
+	resolvedReason := s.closeReason
 	if !s.closed.CompareAndSwap(false, true) {
 		s.mu.Unlock()
-		return false
+		return false, resolvedReason
 	}
 	streams := make([]*Stream, 0, len(s.streams))
 	for id, st := range s.streams {
@@ -915,13 +991,18 @@ func (s *Session) closeTransport() bool {
 		st.fail(io.EOF)
 	}
 	s.hub.unregisterSession(s)
-	return true
+	return true, resolvedReason
 }
 
 func (s *Session) emitCloseAudit(ctx context.Context, reason string) {
 	if !s.opened.Load() || s.gatewayID == "" {
 		return
 	}
+	s.mu.Lock()
+	if s.closeReason != "" {
+		reason = s.closeReason
+	}
+	s.mu.Unlock()
 	s.closeAuditOnce.Do(func() {
 		// Synchronize with sendFrame so BytesTX reflects frames written before closeTransport closed the socket.
 		s.writeMu.Lock()
@@ -941,8 +1022,11 @@ func (s *Session) emitCloseAudit(ctx context.Context, reason string) {
 }
 
 func (s *Session) closeWithReason(reason string) {
-	s.closeTransport()
-	s.emitCloseAudit(context.Background(), reason)
+	_, resolvedReason := s.closeTransportWithReason(reason)
+	if resolvedReason == "" {
+		resolvedReason = reason
+	}
+	s.emitCloseAudit(context.Background(), resolvedReason)
 }
 
 func (s *Session) openStream(ctx context.Context, targetPort uint16, timeout time.Duration) (*Stream, error) {
@@ -971,6 +1055,11 @@ func (s *Session) openStream(ctx context.Context, targetPort uint16, timeout tim
 	if s.closed.Load() {
 		recordRejected(net.ErrClosed)
 		return nil, net.ErrClosed
+	}
+	if !s.peerNotAfter.IsZero() && !s.peerNotAfter.After(time.Now().UTC()) {
+		s.closeWithReason("certificate_expired")
+		recordRejected(ErrCertificateExpired)
+		return nil, ErrCertificateExpired
 	}
 	s.mu.Lock()
 	id := s.nextStream
@@ -1042,6 +1131,17 @@ func (s *Session) run(ctx context.Context) {
 	defer func() {
 		s.closeWithReason(closeReason)
 	}()
+	if !s.peerNotAfter.IsZero() {
+		remaining := time.Until(s.peerNotAfter)
+		if remaining <= 0 {
+			closeReason = "certificate_expired"
+			return
+		}
+		expiryTimer := time.AfterFunc(remaining, func() {
+			s.closeWithReason("certificate_expired")
+		})
+		defer expiryTimer.Stop()
+	}
 	go func() {
 		defer observability.Recover(s.hub.log(), s.hub.metricRegistry(), "connectivity.tunnel_session_ping", func(any) {
 			s.closeWithReason("ping_panicked")
@@ -1278,173 +1378,4 @@ func (st *Stream) Close() error {
 		st.session.removeStream(st.id)
 	}
 	return nil
-}
-
-// RunEdgeConn executes the edge side of the multiplexed tunnel against dialTarget,
-// strictly rejecting any port != AllowedTargetPort with OPEN_ERR without dialing.
-func RunEdgeConn(ctx context.Context, conn net.Conn, dialTarget func(context.Context, uint16) (net.Conn, error), pingInterval time.Duration) error {
-	return runEdgeConn(ctx, conn, dialTarget, pingInterval, defaultWriteTimeout)
-}
-
-// RunEdgeConnWithAllowedPorts executes the edge side of the multiplexed tunnel while
-// restricting OPEN requests to an explicit subset of IsSupportedTargetPort.
-func RunEdgeConnWithAllowedPorts(
-	ctx context.Context,
-	conn net.Conn,
-	dialTarget func(context.Context, uint16) (net.Conn, error),
-	pingInterval time.Duration,
-	allowedPorts ...uint16,
-) error {
-	return runEdgeConnWithPorts(ctx, conn, dialTarget, pingInterval, defaultWriteTimeout, buildAllowedPortSet(allowedPorts...))
-}
-
-func runEdgeConn(ctx context.Context, conn net.Conn, dialTarget func(context.Context, uint16) (net.Conn, error), pingInterval, writeTimeout time.Duration) error {
-	return runEdgeConnWithPorts(ctx, conn, dialTarget, pingInterval, writeTimeout, buildAllowedPortSet(AllowedTargetPort))
-}
-
-func runEdgeConnWithPorts(ctx context.Context, conn net.Conn, dialTarget func(context.Context, uint16) (net.Conn, error), pingInterval, writeTimeout time.Duration, allowedPorts map[uint16]struct{}) error {
-	var writeMu sync.Mutex
-	send := func(frame Frame) error {
-		writeMu.Lock()
-		defer writeMu.Unlock()
-		if writeTimeout > 0 {
-			if err := conn.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
-				_ = conn.Close()
-				return err
-			}
-		}
-		err := WriteFrame(conn, frame)
-		if err != nil {
-			_ = conn.Close()
-		}
-		return err
-	}
-	var streamsMu sync.Mutex
-	streams := make(map[uint32]net.Conn)
-	closeAll := func() {
-		streamsMu.Lock()
-		conns := make([]net.Conn, 0, len(streams))
-		for id, c := range streams {
-			delete(streams, id)
-			conns = append(conns, c)
-		}
-		streamsMu.Unlock()
-		for _, c := range conns {
-			_ = c.Close()
-		}
-		_ = conn.Close()
-	}
-	defer closeAll()
-
-	if pingInterval > 0 {
-		go func() {
-			defer observability.Recover(slog.Default(), nil, "connectivity.tunnel_edge_ping", func(any) {
-				_ = conn.Close()
-			})
-			ticker := time.NewTicker(pingInterval)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-ticker.C:
-					if err := send(Frame{Type: FramePing}); err != nil {
-						_ = conn.Close()
-						return
-					}
-				case <-ctx.Done():
-					_ = conn.Close()
-					return
-				}
-			}
-		}()
-	}
-
-	for {
-		frame, err := ReadFrame(conn)
-		if err != nil {
-			return err
-		}
-		switch frame.Type {
-		case FrameOpen:
-			if len(frame.Payload) != 2 {
-				_ = send(Frame{Type: FrameOpenErr, StreamID: frame.StreamID, Payload: []byte("invalid open payload")})
-				continue
-			}
-			port := binary.BigEndian.Uint16(frame.Payload)
-			if _, ok := allowedPorts[port]; !ok {
-				_ = send(Frame{Type: FrameOpenErr, StreamID: frame.StreamID, Payload: []byte(ErrPortForbidden.Error())})
-				continue
-			}
-			streamID := frame.StreamID
-			go func() {
-				defer observability.Recover(slog.Default(), nil, "connectivity.tunnel_edge_stream", func(any) {
-					_ = send(Frame{Type: FrameRST, StreamID: streamID})
-				})
-				dialCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-				targetConn, dialErr := dialTarget(dialCtx, port)
-				cancel()
-				if dialErr != nil {
-					_ = send(Frame{Type: FrameOpenErr, StreamID: streamID, Payload: []byte(dialErr.Error())})
-					return
-				}
-				streamsMu.Lock()
-				streams[streamID] = targetConn
-				streamsMu.Unlock()
-				if err := send(Frame{Type: FrameOpenOK, StreamID: streamID}); err != nil {
-					_ = targetConn.Close()
-					streamsMu.Lock()
-					delete(streams, streamID)
-					streamsMu.Unlock()
-					return
-				}
-				buf := make([]byte, 32*1024)
-				for {
-					n, readErr := targetConn.Read(buf)
-					if n > 0 {
-						if err := send(Frame{Type: FrameData, StreamID: streamID, Payload: buf[:n]}); err != nil {
-							break
-						}
-					}
-					if readErr != nil {
-						if errors.Is(readErr, io.EOF) {
-							_ = send(Frame{Type: FrameEOF, StreamID: streamID})
-						} else {
-							_ = send(Frame{Type: FrameRST, StreamID: streamID})
-						}
-						break
-					}
-				}
-			}()
-		case FrameData:
-			streamsMu.Lock()
-			target := streams[frame.StreamID]
-			streamsMu.Unlock()
-			if target != nil {
-				if _, err := target.Write(frame.Payload); err != nil {
-					_ = send(Frame{Type: FrameRST, StreamID: frame.StreamID})
-				}
-			}
-		case FrameEOF:
-			streamsMu.Lock()
-			target := streams[frame.StreamID]
-			streamsMu.Unlock()
-			if target != nil {
-				if cw, ok := target.(interface{ CloseWrite() error }); ok {
-					_ = cw.CloseWrite()
-				} else {
-					_ = target.Close()
-				}
-			}
-		case FrameRST:
-			streamsMu.Lock()
-			target := streams[frame.StreamID]
-			delete(streams, frame.StreamID)
-			streamsMu.Unlock()
-			if target != nil {
-				_ = target.Close()
-			}
-		case FramePing:
-			_ = send(Frame{Type: FramePong, Payload: frame.Payload})
-		case FramePong:
-		}
-	}
 }

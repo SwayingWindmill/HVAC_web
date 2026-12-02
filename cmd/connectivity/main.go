@@ -35,16 +35,12 @@ func run() int {
 	diagnosticsAddress := flag.String("diagnostics-addr", envOr("MQTT_TELEMETRY_ADAPTER_DIAGNOSTICS_ADDR", ":19094"), "health server listen address")
 	initializeCA := flag.Bool("initialize-gateway-ca", false, "initialize new Gateway CA files and exit")
 	tunnelStdio := flag.String("tunnel-stdio", "", "bridge stdin/stdout to loopback tunnel address and exit")
+	tunnelGateway := flag.String("tunnel-gateway", "", "bridge stdin/stdout to a specific gateway SSH port (22) via loopback control address and exit")
+	tunnelList := flag.Bool("tunnel-list", false, "list active gateway reverse tunnel sessions via loopback control address and exit")
+	tunnelControlAddr := flag.String("tunnel-control-addr", envOr("CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR", "127.0.0.1:18823"), "loopback control address for -tunnel-gateway and -tunnel-list")
 	flag.Parse()
-	if strings.TrimSpace(*tunnelStdio) != "" {
-		stdioCtx, stdioCancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		err := edgetunnel.RunStdioBridge(stdioCtx, *tunnelStdio, os.Stdin, os.Stdout)
-		stdioCancel()
-		if err != nil {
-			_, _ = fmt.Fprintln(os.Stderr, err.Error())
-			return 1
-		}
-		return 0
+	if handled, exitCode := handleTunnelCLIFlags(*tunnelStdio, *tunnelGateway, *tunnelControlAddr, *tunnelList); handled {
+		return exitCode
 	}
 
 	logger := observability.NewJSONLogger(os.Stdout, slog.LevelInfo)

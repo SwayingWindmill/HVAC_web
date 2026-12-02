@@ -1,0 +1,22 @@
+[Unit]
+Description=HVAC Edge Reverse SSH Tunnel Lifeline
+Documentation=https://github.com/SwayingWindmill/HVAC_web/tree/main/deploy/edge-tunnel
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+TimeoutStartSec=30
+TimeoutStopSec=15
+WatchdogSec=30
+OOMScoreAdjust=-800
+User=root
+WorkingDirectory=/opt/hvac-edge-tunnel
+ExecStart=/opt/hvac-edge-tunnel/hvac-edge-tunnel --config /opt/hvac-edge-tunnel/config.json
+Restart=always
+RestartSec=3
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

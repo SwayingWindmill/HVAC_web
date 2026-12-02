@@ -17,18 +17,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 )
 
 const (
 	// HeaderGatewayCertPopTimestamp holds Unix epoch seconds of a gateway PoP signature.
-	HeaderGatewayCertPopTimestamp = edgecontrol.HeaderGatewayCertPopTimestamp
+	HeaderGatewayCertPopTimestamp = edgepop.HeaderGatewayCertPopTimestamp
 	// HeaderGatewayCertPopNonce holds a per-request unique nonce (>= 16 printable ASCII bytes).
-	HeaderGatewayCertPopNonce = edgecontrol.HeaderGatewayCertPopNonce
+	HeaderGatewayCertPopNonce = edgepop.HeaderGatewayCertPopNonce
 	// HeaderGatewayCertPopSignature holds the base64 PoP signature over the canonical string.
-	HeaderGatewayCertPopSignature = edgecontrol.HeaderGatewayCertPopSignature
+	HeaderGatewayCertPopSignature = edgepop.HeaderGatewayCertPopSignature
 	// HeaderGatewayCertForwardedBy is set by a trusted mTLS front proxy when forwarding client certs.
-	HeaderGatewayCertForwardedBy = edgecontrol.HeaderGatewayCertForwardedBy
+	HeaderGatewayCertForwardedBy = edgepop.HeaderGatewayCertForwardedBy
 
 	popMaxClockSkew      = 300 * time.Second
 	popReplayWindow      = 10 * time.Minute
@@ -118,7 +118,7 @@ var defaultPoPReplayGuard = NewPoPReplayGuard(popReplayWindow, popMaxReplayEntri
 // CanonicalGatewayPoPPayload builds the deterministic ASCII signing payload shared by
 // Go gateways, edge Node-RED scripts, and connectivity HTTP ingress verification.
 func CanonicalGatewayPoPPayload(method, requestURI, timestamp, nonce, certFingerprintSHA256 string) string {
-	return edgecontrol.CanonicalGatewayPoPPayload(method, requestURI, timestamp, nonce, certFingerprintSHA256)
+	return edgepop.CanonicalGatewayPoPPayload(method, requestURI, timestamp, nonce, certFingerprintSHA256)
 }
 
 func certFingerprintSHA256Hex(certDER []byte) string {
@@ -217,7 +217,7 @@ func VerifyGatewayRequestPoP(r *http.Request, peer *x509.Certificate, guard *PoP
 // SignGatewayRequestPoP attaches X-Gateway-Cert-Pop-{Timestamp,Nonce,Signature} headers
 // to req signed by the gateway leaf certificate's private key.
 func SignGatewayRequestPoP(req *http.Request, certDER []byte, signer crypto.Signer, now time.Time) error {
-	return edgecontrol.SignGatewayRequestPoP(req, certDER, signer, now)
+	return edgepop.SignGatewayRequestPoP(req, certDER, signer, now)
 }
 
 func isValidPoPNonce(nonce string) bool {

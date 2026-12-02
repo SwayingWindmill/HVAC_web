@@ -449,6 +449,42 @@ test('Go layer DAG forbids upward libs->modules/services/cmd/tools, module/servi
     ),
     [],
   );
+
+  // cmd/edge-tunnel, libs/edgelifeline, and libs/edgepop minimal dependency allowlists stay locked
+  assert.equal(
+    checkGoLayerImportsInFile('libs/edgepop/pop.go', 'package edgepop\nimport "github.com/quanlaihe/hvac-web/libs/uuidv7"\n').length,
+    1,
+  );
+  assert.equal(
+    checkGoLayerImportsInFile('libs/edgelifeline/mtls.go', 'package edgelifeline\nimport "github.com/quanlaihe/hvac-web/libs/edgecontrol"\n').length,
+    1,
+  );
+  assert.deepEqual(
+    checkGoLayerImportsInFile(
+      'libs/edgelifeline/tunnel_client.go',
+      'package edgelifeline\nimport (\n  "github.com/quanlaihe/hvac-web/libs/edgetunnel"\n  "github.com/quanlaihe/hvac-web/libs/edgepop"\n  "github.com/quanlaihe/hvac-web/libs/uuidv7"\n)\n',
+    ),
+    [],
+  );
+  for (const forbidden of [
+    'github.com/quanlaihe/hvac-web/libs/edgecontrol',
+    'github.com/quanlaihe/hvac-web/libs/mqttclient',
+    'github.com/quanlaihe/hvac-web/modules/connectivity/pkg/connectivity',
+    'github.com/quanlaihe/hvac-web/services/fdd-service/pkg/fdd',
+  ]) {
+    assert.equal(
+      checkGoLayerImportsInFile('cmd/edge-tunnel/main.go', `package main\nimport "${forbidden}"\n`).length,
+      1,
+      `expected cmd/edge-tunnel to reject ${forbidden}`,
+    );
+  }
+  assert.deepEqual(
+    checkGoLayerImportsInFile(
+      'cmd/edge-tunnel/main.go',
+      'package main\nimport (\n  "github.com/quanlaihe/hvac-web/libs/edgetunnel"\n  "github.com/quanlaihe/hvac-web/libs/edgepop"\n  "github.com/quanlaihe/hvac-web/libs/edgelifeline"\n  "github.com/quanlaihe/hvac-web/libs/uuidv7"\n)\n',
+    ),
+    [],
+  );
 });
 
 test('inspectOwnershipBoundaries rejects hand-rolled UUIDv7 0x70 bit-twiddling outside libs/uuidv7', () => {
