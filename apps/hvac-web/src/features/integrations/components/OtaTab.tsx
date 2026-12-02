@@ -130,16 +130,16 @@ export function OtaTab({
       },
       {
         id: 'policy',
-        header: () => '灰度与熔断策略',
+        header: () => '分批与自动暂停策略',
         cell: ({ row }) => {
           const item = row.original;
           return (
             <div className="text-xs tabular-nums">
               <div className="font-mono">
-                灰度 {item.canaryPercent}% · 熔断 {item.failureRateThresholdPct}%
+                分批 {item.canaryPercent}% · 自动暂停 {item.failureRateThresholdPct}%
               </div>
               <div className="text-muted-foreground">
-                {item.autoPromoteRollout ? '自动放量' : '手动放量'}
+                {item.autoPromoteRollout ? '自动继续升级' : '手动继续升级'}
               </div>
             </div>
           );
@@ -315,7 +315,7 @@ export function OtaTab({
       {!canWrite ? (
         <Alert>
           <AlertDescription>
-            当前账号仅有查看权限，无法上传升级包或控制发布任务（暂停、放量与回滚）。
+            当前账号仅有查看权限，无法上传升级包或控制发布任务（暂停、继续升级与回滚）。
           </AlertDescription>
         </Alert>
       ) : null}
@@ -363,12 +363,12 @@ export function OtaTab({
                 <span className="text-xs text-muted-foreground">项</span>
               </div>
               <span className="text-xs text-muted-foreground tabular-nums">
-                灰度 {summary.canaryRunning} · 全量 {summary.rolloutRunning}
+                分批 {summary.canaryRunning} · 全部 {summary.rolloutRunning}
               </span>
             </div>
 
             <div className="flex flex-col gap-1 px-6 py-4">
-              <span className="text-xs font-medium text-muted-foreground">已暂停与熔断</span>
+              <span className="text-xs font-medium text-muted-foreground">已暂停</span>
               <div className="flex items-baseline gap-1.5">
                 <span className="font-mono text-2xl font-semibold tabular-nums">
                   {summary.pausedCampaigns}
@@ -383,8 +383,8 @@ export function OtaTab({
                 }
               >
                 {summary.circuitBrokenCampaigns > 0
-                  ? `其中 ${summary.circuitBrokenCampaigns} 项触发失败率熔断`
-                  : '当前无自动熔断任务'}
+                  ? `其中 ${summary.circuitBrokenCampaigns} 项因失败率过高自动暂停`
+                  : '当前没有自动暂停的任务'}
               </span>
             </div>
 
@@ -409,7 +409,7 @@ export function OtaTab({
                 </span>
                 <span className="text-xs text-muted-foreground">项</span>
               </div>
-              <span className="text-xs text-muted-foreground">已全量完成健康检查</span>
+              <span className="text-xs text-muted-foreground">已全部完成健康检查</span>
             </div>
           </div>
         )}
@@ -417,7 +417,7 @@ export function OtaTab({
 
       <DataTableBlock
         title="发布任务"
-        description="按站点与标签灰度发布边缘网关升级包，失败率达阈值自动熔断，支持随时暂停、放量与回滚"
+        description="按站点与标签分批向网关推送升级包，失败率达到阈值时自动暂停，支持随时暂停、继续升级与回滚"
         controls={
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Select
@@ -431,8 +431,8 @@ export function OtaTab({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">全部状态</SelectItem>
-                <SelectItem value="CANARY_RUNNING">灰度进行中</SelectItem>
-                <SelectItem value="ROLLOUT_RUNNING">全量进行中</SelectItem>
+                <SelectItem value="CANARY_RUNNING">首批升级中</SelectItem>
+                <SelectItem value="ROLLOUT_RUNNING">其余批次升级中</SelectItem>
                 <SelectItem value="PAUSED">已暂停</SelectItem>
                 <SelectItem value="COMPLETED">已完成</SelectItem>
                 <SelectItem value="ROLLED_BACK">已回滚</SelectItem>

@@ -341,7 +341,7 @@ export function CounterAnomalyAuditTab({ siteId, timeZone }: CounterAnomalyAudit
               <TableHead className="whitespace-nowrap">测点与设备</TableHead>
               <TableHead className="whitespace-nowrap">清洗分类</TableHead>
               <TableHead className="whitespace-nowrap text-right">原始读数变化</TableHead>
-              <TableHead className="whitespace-nowrap text-right">清洗后净增量</TableHead>
+              <TableHead className="whitespace-nowrap text-right">清洗后净增加量</TableHead>
               <TableHead className="whitespace-nowrap pr-5">质量与判定原因</TableHead>
             </TableRow>
           </TableHeader>

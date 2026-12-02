@@ -33,11 +33,11 @@ export const assistantErrorText = (error: unknown): string => {
     case 'OPERATIONS_AGENT_UNAVAILABLE':
       return '这个环境还没有接入 AI 助手。';
     case 'OPERATIONS_RATE_LIMITED':
-      return '提问太频繁了，请稍等一会儿再问。';
+      return '提问过于频繁，请稍后再试。';
     case 'RESOURCE_NOT_FOUND':
-      return '读不到这个站点的对话。';
+      return '无法读取这个站点的对话。';
     case 'SESSION_REVISION_CONFLICT':
-      return '对话已在别处更新，已重新载入，请再发一次。';
+      return '对话已在其他窗口更新并重新载入，请重新发送。';
     default:
       return '助手暂时没有回应，请稍后再试。';
   }

@@ -240,10 +240,10 @@ export function preparationReadinessReasons(outcome: PreparationOutcome | null):
   if (!outcome) return [];
   const reasons: string[] = [];
   if (outcome.responseCoefficient.status === 'NOT_CALIBRATED') {
-    reasons.push('响应系数还没标定');
+    reasons.push('响应系数尚未标定');
   }
   if (outcome.tenantStrategy.status === 'PENDING') {
-    reasons.push('共享租户策略还没确认');
+    reasons.push('平台统一策略尚未确认');
   }
   return reasons;
 }
@@ -256,7 +256,7 @@ export function isUnscheduledReady(outcome: PreparationOutcome | null): boolean 
 }
 
 const PREPARATION_REASON: Record<string, string> = {
-  SITE_NOT_VISIBLE: '优化服务读不到这个站点',
+  SITE_NOT_VISIBLE: '优化服务无法读取这个站点',
   POLICY_MISSING: '站点尚未启用优化策略（或存在多份冲突策略）',
   POLICY_UNSUPPORTED: '当前优化策略配置格式不受支持',
   MAINTENANCE_ACTIVE: '有设备在检修或被手动锁定',
@@ -265,10 +265,10 @@ const PREPARATION_REASON: Record<string, string> = {
   TARIFF_MISSING: '站点没有生效的电价',
   MODEL_DEPLOYMENT_MISSING: '站点没有启用优化模型',
   PRICED_DAY_MISSING: '最近一天的用电与电费还没有结算',
-  SUPPLY_TEMPERATURE_MISSING: '读不到可用的实时冷冻水供水温度',
-  ZONE_TEMPERATURE_MISSING: '读不到可用的实时室内温度',
+  SUPPLY_TEMPERATURE_MISSING: '无法读取可用的实时冷冻水供水温度',
+  ZONE_TEMPERATURE_MISSING: '无法读取可用的实时室内温度',
   BASELINE_OUTSIDE_LIMITS: '当前供水温度或室内温度已在策略的安全或舒适范围之外',
-  INPUTS_INVALID: '输入数据的单位或数值不对',
+  INPUTS_INVALID: '输入数据的单位或数值有误',
   INPUTS_UNREADABLE: '读取输入数据时出错，下次定时计算会再试',
 };
 
@@ -371,9 +371,9 @@ export function buildReadinessSummary({
         }
       : {
           status: 'NOT_CALIBRATED' as const,
-          label: '还没标定',
+          label: '尚未标定',
           calibratedAt: null,
-          detail: '响应系数还没标定，无法确认供水升温对冷站能耗和室温的影响',
+          detail: '响应系数尚未标定，无法确认供水升温对冷站能耗和室温的影响',
         }
     : null;
 
@@ -382,12 +382,12 @@ export function buildReadinessSummary({
       ? {
           status: 'CONFIRMED' as const,
           label: '已确认',
-          detail: '共享租户策略、必填点位映射与模型部署均已确认',
+          detail: '平台统一策略、必填点位映射与模型部署均已确认',
         }
       : {
           status: 'PENDING' as const,
-          label: '还没确认',
-          detail: '共享租户策略还没确认，需先确认适用策略、点位映射和模型部署',
+          label: '尚未确认',
+          detail: '平台统一策略尚未确认，需先确认适用策略、点位映射和模型部署',
         }
     : null;
 

@@ -98,14 +98,14 @@ function RevokeLeaseForm({
       queryClient.setQueryData(autoControlKeys.lease(siteId), next);
       void queryClient.invalidateQueries({ queryKey: autoControlKeys.lease(siteId) });
       void queryClient.invalidateQueries({ queryKey: autoControlKeys.monitors(siteId) });
-      notifySuccess('已撤回自动控制租约，恢复为人工确认下发');
+      notifySuccess('已撤回自动控制授权，恢复为人工确认下发');
       onClose();
     },
     onError: (error) => {
       if (error instanceof AutoControlRequestError && error.code === 'REGISTRY_REVISION_CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: autoControlKeys.lease(siteId) });
       }
-      setAlertMessage(error instanceof AutoControlRequestError ? error.message : '撤回自动控制租约失败，请稍后再试');
+      setAlertMessage(error instanceof AutoControlRequestError ? error.message : '撤回自动控制授权失败，请稍后再试');
     },
   });
 
@@ -120,14 +120,14 @@ function RevokeLeaseForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>撤回自动控制租约？</DialogTitle>
+        <DialogTitle>撤回自动控制授权？</DialogTitle>
         <DialogDescription>
           撤回后，站点立即恢复为「人工确认下发」模式，平台不再自动向冷机下发优化建议。
         </DialogDescription>
       </DialogHeader>
 
       <div className="rounded-lg border border-divider bg-muted px-3.5 py-2.5 text-xs text-secondary-foreground">
-        当前{resolveAutoControlExecutionMode(activeLease) === 'SHADOW' ? '影子跟跑' : '自动控制'}租约有效期至{' '}
+        当前{resolveAutoControlExecutionMode(activeLease) === 'SHADOW' ? '只记录模式' : '自动控制'}授权有效期至{' '}
         <span className="font-mono font-medium text-foreground">{formatTime(activeLease.expiresAt, timeZone)}</span>，
         供水范围 {formatDecimal(activeLease.supplyTempMinC, 1)} 至 {formatDecimal(activeLease.supplyTempMaxC, 1)} °C。
       </div>
@@ -144,7 +144,7 @@ function RevokeLeaseForm({
 
       {alertMessage ? (
         <Alert variant="destructive">
-          <AlertTitle>未能撤回租约</AlertTitle>
+          <AlertTitle>未能撤回授权</AlertTitle>
           <AlertDescription>{alertMessage}</AlertDescription>
         </Alert>
       ) : null}
@@ -155,7 +155,7 @@ function RevokeLeaseForm({
         </Button>
         <Button type="submit" variant="destructive" disabled={mutation.isPending || !ready}>
           {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          {mutation.isPending ? '正在撤回' : '确认撤回租约'}
+          {mutation.isPending ? '正在撤回' : '确认撤回'}
         </Button>
       </DialogFooter>
     </form>

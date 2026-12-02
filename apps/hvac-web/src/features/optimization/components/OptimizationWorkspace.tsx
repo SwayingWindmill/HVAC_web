@@ -282,7 +282,7 @@ export function OptimizationWorkspace() {
       ) : latest.isError ? (
         <Panel aria-label="当前建议">
           <div className="flex flex-col items-start gap-2 px-5 py-8">
-            <h2 className="text-sm font-semibold">优化建议暂时读不到</h2>
+            <h2 className="text-sm font-semibold">优化建议暂时无法读取</h2>
             <Button variant="outline" size="sm" onClick={() => void latest.refetch()}>重试</Button>
           </div>
         </Panel>
@@ -304,10 +304,10 @@ export function OptimizationWorkspace() {
                   <span className="font-semibold text-foreground">当前站点暂未启用供水温度优化，原因如下：</span>
                   <ul className="list-inside list-disc space-y-1">
                     {preparation.data?.responseCoefficient.status === 'NOT_CALIBRATED' ? (
-                      <li>响应系数还没标定：尚未完成供水温度变化对能耗与室温影响的站点标定</li>
+                      <li>响应系数尚未标定：尚未完成供水温度变化对能耗与室温影响的站点标定</li>
                     ) : null}
                     {preparation.data?.tenantStrategy.status === 'PENDING' ? (
-                      <li>共享租户策略还没确认：适用策略、必填点位映射或模型部署尚未确认启用</li>
+                      <li>平台统一策略尚未确认：适用策略、必填点位映射或模型部署尚未确认启用</li>
                     ) : null}
                   </ul>
                   <span className="text-muted-foreground">

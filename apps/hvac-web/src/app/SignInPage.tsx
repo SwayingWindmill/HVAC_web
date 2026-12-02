@@ -17,8 +17,8 @@ const USERNAME_KEY = 'hvac.sign-in.username';
 const REMEMBERED_USERNAME_KEY = 'hvac.sign-in.remembered-username';
 
 const OUTCOME_MESSAGES: Record<string, string> = {
-  invalid_credentials: '用户名或密码不对，请重新输入。',
-  totp_invalid: '验证码不对或已经用过，请输入认证器上新的验证码。',
+  invalid_credentials: '用户名或密码不正确，请重新输入。',
+  totp_invalid: '验证码不正确或已使用，请输入认证器上新的验证码。',
   mfa_enrollment_required: '这个账号需要先开通两步验证，请联系管理员。',
   unavailable: '登录服务暂时不可用，请稍后再试。',
 };

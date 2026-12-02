@@ -57,7 +57,7 @@ interface NumericFieldSpec {
 }
 
 const LEASE_LIMIT_FIELDS: readonly NumericFieldSpec[] = [
-  { name: 'expiresInHours', suffix: 'hours', label: '租约有效期', unit: '小时 (1 至 24)', step: '1' },
+  { name: 'expiresInHours', suffix: 'hours', label: '授权有效期', unit: '小时 (1 至 24)', step: '1' },
   { name: 'maxCommandsPerHour', suffix: 'max-per-hour', label: '每小时最多下发次数', unit: '次 (1 至 6)', step: '1' },
 ];
 
@@ -248,8 +248,8 @@ function ArmLeaseForm({
       const armedMode = resolveAutoControlExecutionMode(next.activeLease ?? { executionMode: submitted.executionMode });
       notifySuccess(
         armedMode === 'SHADOW'
-          ? (isUpdate ? '已更新影子跟跑租约' : '已开启影子跟跑租约')
-          : (isUpdate ? '已更新限时自动控制租约' : '已开启限时自动控制租约'),
+          ? (isUpdate ? '已更新只记录模式' : '已开启只记录模式')
+          : (isUpdate ? '已更新限时自动控制' : '已开启限时自动控制'),
       );
       onClose();
     },
@@ -262,7 +262,7 @@ function ArmLeaseForm({
       if (error instanceof AutoControlRequestError && error.code === 'REGISTRY_REVISION_CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: autoControlKeys.lease(siteId) });
       }
-      setFormAlert(error instanceof AutoControlRequestError ? error.message : '开启自动控制租约失败，请稍后再试');
+      setFormAlert(error instanceof AutoControlRequestError ? error.message : '开启自动控制授权失败，请稍后再试');
     },
   });
 
@@ -372,7 +372,7 @@ function ArmLeaseForm({
       }}
     >
       <DialogHeader className="gap-1">
-        <DialogTitle>{isUpdate ? '调整自动控制租约边界' : '开启限时自动控制租约'}</DialogTitle>
+        <DialogTitle>{isUpdate ? '调整自动控制授权范围' : '开启限时自动控制'}</DialogTitle>
         <DialogDescription>设置自动执行模式、物理安全边界与授权时长，校验动态口令后生效。</DialogDescription>
       </DialogHeader>
 
@@ -559,7 +559,7 @@ function ArmLeaseForm({
 
       {formAlert ? (
         <Alert variant="destructive">
-          <AlertTitle>未能保存自动控制租约</AlertTitle>
+          <AlertTitle>未能保存自动控制授权</AlertTitle>
           <AlertDescription>{formAlert}</AlertDescription>
         </Alert>
       ) : null}
@@ -570,7 +570,7 @@ function ArmLeaseForm({
         </Button>
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-          {mutation.isPending ? '正在提交' : isUpdate ? '确认更新租约' : '确认开启租约'}
+          {mutation.isPending ? '正在提交' : isUpdate ? '确认更新授权' : '确认开启'}
         </Button>
       </DialogFooter>
     </form>

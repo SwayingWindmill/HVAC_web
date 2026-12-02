@@ -205,12 +205,12 @@ export function evaluateDeviceGates(input: EvaluateDeviceGatesInput): DeviceGate
 
   const sampleClock = device?.latestSampleAt ? formatCompactTime(device.latestSampleAt, timeZone, nowMs) : null;
   const gate4: ControlGateCheck = !device
-    ? { index: 4, name: '通信与指令态', status: 'fail', detail: '读不到运行状态，不能远程启停' }
+    ? { index: 4, name: '通信与指令状态', status: 'fail', detail: '无法读取运行状态，不能远程启停' }
     : device.connection === 'OFFLINE'
-      ? { index: 4, name: '通信与指令态', status: 'fail', detail: '设备离线，不能远程启停' }
+      ? { index: 4, name: '通信与指令状态', status: 'fail', detail: '设备离线，不能远程启停' }
       : openCommand
-        ? { index: 4, name: '通信与指令态', status: 'warn', detail: `已有「${STATUS_PRESENTATION[openCommand.status].label}」指令` }
-        : { index: 4, name: '通信与指令态', status: 'pass', detail: sampleClock ? `在线 · ${sampleClock}` : '在线新鲜' };
+        ? { index: 4, name: '通信与指令状态', status: 'warn', detail: `已有「${STATUS_PRESENTATION[openCommand.status].label}」指令` }
+        : { index: 4, name: '通信与指令状态', status: 'pass', detail: sampleClock ? `在线 · ${sampleClock}` : '在线新鲜' };
 
   const firstBlocked = blockedInterlocks[0];
   const jumpDeviceId = firstBlocked ? deviceIdByCode.get(firstBlocked.deviceCode) : undefined;
@@ -234,7 +234,7 @@ export function evaluateDeviceGates(input: EvaluateDeviceGatesInput): DeviceGate
     gate2.status === 'fail' ? { idx: 1, text: activeAssetLock ? '已锁定，先解锁' : gate2.detail } : null,
     maintenanceBlocksAction ? { idx: 2, text: MAINTENANCE_BLOCKED } : null,
     !device || device.connection === 'OFFLINE' || openCommand
-      ? { idx: 3, text: openCommand ? '已有指令还没结束' : gate4.detail }
+      ? { idx: 3, text: openCommand ? '已有指令尚未结束' : gate4.detail }
       : null,
     blockedInterlocks.length > 0
       ? {
@@ -242,7 +242,7 @@ export function evaluateDeviceGates(input: EvaluateDeviceGatesInput): DeviceGate
           text: `水路联锁：${blockedInterlocks.map((item) => item.reason).filter(Boolean).join('；') || interlockHintText || '前置条件未满足'}`,
         }
       : null,
-    !action ? { idx: 3, text: '读不到运行状态，不能远程启停' } : null,
+    !action ? { idx: 3, text: '无法读取运行状态，不能远程启停' } : null,
   ].filter((entry): entry is { idx: number; text: string } => entry !== null);
 
   const canAct = Boolean(action) && actionBlockers.length === 0;
@@ -349,13 +349,13 @@ export function evaluateUnitSequence(input: {
       : safetyLocked
         ? '这组有设备处于安全联锁锁定，不能整组启停'
         : !device
-          ? '读不到主机状态，不能整组启停'
+          ? '无法读取主机状态，不能整组启停'
           : device.connection === 'OFFLINE'
             ? '主机离线，不能整组启停'
             : openSeq
-              ? '这组已有一键启停指令还没结束'
+              ? '这组已有一键启停指令尚未结束'
               : openMember
-                ? '这组已有设备指令还没结束'
+                ? '这组已有设备指令尚未结束'
                 : '';
 
   return {

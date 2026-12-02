@@ -409,7 +409,7 @@ function GatewayDetail({ gateway, siteName, csrfToken, canWrite, onWorkingChange
         {status.isError ? (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>证书状态暂时读不到，请确认权限和服务状态后重试。</span>
+              <span>证书状态暂时无法读取，请确认权限和服务状态后重试。</span>
               <Button variant="outline" size="sm" disabled={status.isFetching || credentials.isFetching} onClick={refreshAll}>
                 <RefreshCw data-icon="inline-start" />
                 刷新状态
@@ -425,7 +425,7 @@ function GatewayDetail({ gateway, siteName, csrfToken, canWrite, onWorkingChange
           ) : credentials.isError ? (
             <Alert variant="destructive">
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>已签发证书列表暂时读不到，请确认权限和服务状态后重试。</span>
+                <span>已签发证书列表暂时无法读取，请确认权限和服务状态后重试。</span>
                 <Button variant="outline" size="sm" disabled={credentials.isFetching} onClick={() => void credentials.refetch()}>
                   重试
                 </Button>

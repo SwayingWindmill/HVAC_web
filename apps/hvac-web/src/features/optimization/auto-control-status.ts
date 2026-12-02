@@ -28,16 +28,16 @@ export const EXECUTION_MODE_PRESENTATION: Readonly<Record<
   }
 >> = {
   CLOSED_LOOP: {
-    optionTitle: '闭环自动控制',
+    optionTitle: '自动执行',
     optionDescription: '按护栏校验通过后直接向网关下发控制设定点，并持续 30 分钟巡检与异常回退。',
-    tileLabel: '闭环下发',
-    monitorBadge: '闭环',
+    tileLabel: '自动下发',
+    monitorBadge: '自动执行',
   },
   SHADOW: {
-    optionTitle: '影子跟跑（只记录不下发）',
+    optionTitle: '只记录模式（只记录不下发）',
     optionDescription: '完整执行实时遥测与物理护栏计算并留痕对比，在最后一跳拦截，绝不下发设备指令。',
-    tileLabel: '影子跟跑',
-    monitorBadge: '影子',
+    tileLabel: '只记录模式',
+    monitorBadge: '只记录',
   },
 };
 
@@ -122,7 +122,7 @@ export function formatMonitorDecisionTrace(
   if (!decisionId && !traceId) return null;
   const parts: string[] = [];
   if (decisionId) parts.push(`决策编号：${decisionId}`);
-  if (traceId) parts.push(`链路追踪：${traceId}`);
+  if (traceId) parts.push(`追踪编号：${traceId}`);
   return {
     label: '已记录决策轨迹',
     title: parts.join(' · '),
@@ -160,7 +160,7 @@ export const LEASE_STATUS_PRESENTATION: Readonly<Record<
   AutoControlLeaseStatus,
   { readonly label: string; readonly tone: 'success' | 'destructive' | 'neutral' }
 >> = {
-  ACTIVE: { label: '租约生效中', tone: 'success' },
+  ACTIVE: { label: '自动控制生效中', tone: 'success' },
   TRIPPED: { label: '已触发保护退出', tone: 'destructive' },
   REVOKED: { label: '已人工撤回', tone: 'neutral' },
   EXPIRED: { label: '已到期', tone: 'neutral' },
@@ -177,7 +177,7 @@ export const MONITOR_STATUS_PRESENTATION: Readonly<Record<
   TRIPPED: { label: '已触发保护退出', tone: 'destructive' },
   TRIPPED_ROLLED_BACK: { label: '已自动回退', tone: 'warning' },
   ROLLBACK_FAILED: { label: '回退失败退出', tone: 'destructive' },
-  SHADOW_RECORDED: { label: '影子跟跑记录', tone: 'in-progress' },
+  SHADOW_RECORDED: { label: '只记录模式的记录', tone: 'in-progress' },
   SUBMIT_FAILED: { label: '下发失败', tone: 'destructive' },
   MANUAL_OVERRIDE: { label: '人工接管退出', tone: 'warning' },
 };
@@ -194,7 +194,7 @@ function formatUnitsInMetrics(raw: string): string {
 
 const EXACT_TRIP_REASONS: Readonly<Record<string, string>> = {
   telemetry_unhealthy_over_5m: '关键遥测连续异常超过 5 分钟，已触发保护退出',
-  'superseded by new operator lease': '已被操作员重新开通的新租约替换',
+  'superseded by new operator lease': '已被操作员重新开启的新授权替换',
   supply_temperature_below_min: '供水温度低于防冻下限，已触发保护退回',
   stale_or_bad_telemetry: '实时传感器数据过期或质量异常，已暂停自动调节',
   device_fault_or_local_manual: '设备存在故障报警或处于现场就地手动，自动调节已锁定',
@@ -202,7 +202,7 @@ const EXACT_TRIP_REASONS: Readonly<Record<string, string>> = {
   manual_override_backoff: '检测到人工干预设定值，AI 自动调节已进入退避保护窗口',
   cabinet_setpoint_manual_override: '检测到人工干预设定值，AI 自动调节已进入退避保护窗口',
   within_deadband: '目标差值在调节死区内，跳过下发以保护设备动作寿命',
-  setpoint_tracking_deviation: '设定值超时未收敛，已自动回退并退出租约',
+  setpoint_tracking_deviation: '设定值超时未收敛，已自动回退并退出自动控制',
 };
 
 const GUARDRAIL_VERDICT_LABELS: Readonly<Record<string, string>> = {
@@ -262,14 +262,14 @@ export function formatAutoControlTripReason(reason: string | null | undefined): 
     return `冷冻水供水温度超出上限（${formatUnitsInMetrics(supplyMatch[1])}）`;
   }
   if (trimmed.startsWith('supply_temperature_exceeded_max')) {
-    return '冷冻水供水温度超出租约上限';
+    return '冷冻水供水温度超出授权上限';
   }
   const zoneMatch = /^zone_temperature_exceeded_max\s+\S+\s*\(([^)]+)\)$/.exec(trimmed);
   if (zoneMatch) {
     return `室内温度超出上限（${formatUnitsInMetrics(zoneMatch[1])}）`;
   }
   if (trimmed.startsWith('zone_temperature_exceeded_max')) {
-    return '室内温度超出租约上限';
+    return '室内温度超出授权上限';
   }
   const powerMatch = /^chiller_power_exceeded_90pct\s+\S+\s*\(([^)]+)\)$/.exec(trimmed);
   if (powerMatch) {

@@ -134,7 +134,7 @@ test('integrations workspace supports gateway chain, hourly meter reconciliation
   await page.goto(`/settings/integrations?site=${SITE_ID}`);
   await expect(page.getByRole('heading', { name: '集成管理' })).toBeVisible();
   await expect(page.getByRole('tab', { name: '现场网关', selected: true })).toBeVisible();
-  await expect(page.getByLabel('数据链路')).toContainText('现场设备');
+  await expect(page.getByLabel('数据通道')).toContainText('现场设备');
   await expect(page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' })).toBeVisible();
 
   const overflowGateways = await page.evaluate(

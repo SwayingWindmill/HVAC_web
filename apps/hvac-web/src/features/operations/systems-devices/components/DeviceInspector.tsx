@@ -32,7 +32,7 @@ const siteRoute = getRouteApi('/_app/_site');
 const CONNECTION_LABELS = { ONLINE: '在线', SLEEPING: '休眠中', OFFLINE: '离线', UNKNOWN: '未知' } as const;
 
 /** What 解释 asks the assistant about a device: how it ran over the last day and whether its readings look wrong now. */
-const explainDeviceQuestion = (name: string) => `「${name}」最近 24 小时运行得怎么样？现在的读数有没有异常？`;
+const explainDeviceQuestion = (name: string) => `「${name}」最近 24 小时的运行情况如何？当前读数是否有异常？`;
 
 interface TrendTarget {
   readonly id: string;
@@ -80,7 +80,7 @@ function ControlLockSummary({ siteId, assetId, myId, timeZone }: { readonly site
       <div className="grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg bg-warning-soft px-3 py-2.5">
         <Lock className="size-[15px] text-warning-text" aria-hidden="true" />
         <span className="text-sm font-semibold">{LOCK_PRESENTATION[lock.lockMode].label} · 平台不下发指令</span>
-        <Link to="/operations/control" search={{ site: siteId }} className="text-xs font-medium text-primary hover:underline">去运行控制 ›</Link>
+        <Link to="/operations/control" search={{ site: siteId }} className="text-xs font-medium text-primary hover:underline">前往运行控制 ›</Link>
         <span className="col-span-2 col-start-2 text-xs text-secondary-foreground">
           {controlActorLabel(lock, myId)}{lock.updatedAt ? ` ${formatCompactTime(lock.updatedAt, timeZone)}` : ''}{lock.reason ? ` · ${lock.reason}` : ''}
         </span>

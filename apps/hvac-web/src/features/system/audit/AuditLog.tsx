@@ -75,7 +75,7 @@ export function AuditLog({ viewer, canRead, active }: AuditLogProps) {
         </div>
       );
     }
-    if (query.isError) return <Notice>操作记录暂时读不到，请稍后重试</Notice>;
+    if (query.isError) return <Notice>操作记录暂时无法读取，请稍后重试</Notice>;
     if (rows.length === 0) return <Notice>{search ? '没有匹配的操作记录' : '本组织还没有操作记录'}</Notice>;
     return (
       <Table aria-label="操作记录">

@@ -32,7 +32,7 @@ const FILTER_OPTIONS: readonly { readonly value: ExecutionMonitorFilter; readonl
   { value: 'all', label: '全部' },
   { value: 'active', label: '观察中' },
   { value: 'tripped', label: '异常回退' },
-  { value: 'shadow', label: '影子' },
+  { value: 'shadow', label: '只记录' },
 ];
 
 const FILTER_VALUES = ['all', 'active', 'tripped', 'shadow'] as const satisfies readonly ExecutionMonitorFilter[];
@@ -141,7 +141,7 @@ export function ExecutionMonitorsTable({
     },
     {
       id: 'limits',
-      header: '租约安全边界',
+      header: '授权安全范围',
       cell: ({ row }) => {
         const unit = resolveMonitorUnit(row.original);
         const loopSubject = unit === 'Hz' ? '频率' : unit === '%' ? '转速' : '供水';
@@ -161,7 +161,7 @@ export function ExecutionMonitorsTable({
     },
     {
       id: 'status',
-      header: '监护状态',
+      header: '跟踪状态',
       cell: ({ row }) => {
         const presentation = MONITOR_STATUS_PRESENTATION[row.original.status];
         const mode = resolveMonitorExecutionMode(row.original);
@@ -188,7 +188,7 @@ export function ExecutionMonitorsTable({
         ) : row.original.status === 'PENDING_SUBMIT' ? (
           <span className="text-xs text-muted-foreground">等待写入控制指令</span>
         ) : row.original.status === 'SHADOW_RECORDED' ? (
-          <span className="text-xs text-muted-foreground">影子模式仅记录推荐轨迹，不下发设备</span>
+          <span className="text-xs text-muted-foreground">只记录模式：仅记录建议，不下发到设备</span>
         ) : row.original.status === 'OBSERVING' ? (
           <span className="text-xs text-muted-foreground">
             {row.original.lastCheckedAt
@@ -258,7 +258,7 @@ export function ExecutionMonitorsTable({
 
   return (
     <DataTableBlock
-      title="30 分钟执行监护"
+      title="执行后 30 分钟跟踪"
       actions={
         monitors.length > 0 ? (
           <ToggleGroup
@@ -267,7 +267,7 @@ export function ExecutionMonitorsTable({
             onValueChange={(next) => {
               if (isOneOf(FILTER_VALUES, next)) setFilter(next);
             }}
-            aria-label="监护记录筛选"
+            aria-label="跟踪记录筛选"
             className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-secondary p-0.5"
           >
             {FILTER_OPTIONS.map((option) => {
@@ -292,9 +292,9 @@ export function ExecutionMonitorsTable({
       }
     >
       {isError ? (
-        <Panel aria-label="30 分钟执行监护">
+        <Panel aria-label="执行后 30 分钟跟踪">
           <div className="flex flex-col items-start gap-2 px-5 py-6">
-            <p className="text-sm font-semibold">执行监护记录暂时读不到</p>
+            <p className="text-sm font-semibold">执行跟踪记录暂时无法读取</p>
             <Button variant="outline" size="sm" onClick={onRetry}>
               重试
             </Button>
@@ -305,8 +305,8 @@ export function ExecutionMonitorsTable({
       ) : (
         <DataTable
           table={table}
-          tableAriaLabel="30 分钟执行监护"
-          empty={monitors.length === 0 ? '暂无执行监护记录' : '当前筛选条件下没有执行监护记录'}
+          tableAriaLabel="执行后 30 分钟跟踪"
+          empty={monitors.length === 0 ? '暂无执行跟踪记录' : '当前筛选条件下没有执行跟踪记录'}
           getHeaderCellProps={(header) => ({
             className:
               header.id === 'window'

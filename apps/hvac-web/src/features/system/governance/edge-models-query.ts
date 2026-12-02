@@ -79,7 +79,7 @@ export async function recordEdgeModelEvaluation(
 }
 
 export function formatDomainLabel(domain: EdgeModelDomain): string {
-  return domain === 'EDGE_FDD' ? '端侧故障诊断' : '端侧节能优化';
+  return domain === 'EDGE_FDD' ? '网关故障诊断' : '网关节能优化';
 }
 
 export function formatApprovalStatusLabel(status: string): string {
@@ -94,7 +94,7 @@ export function formatApprovalStatusLabel(status: string): string {
 }
 
 export function formatDeployEnvironmentLabel(env: string): string {
-  return env === 'PRODUCTION' ? '正式运行' : '影子试运行';
+  return env === 'PRODUCTION' ? '正式运行' : '并行试算';
 }
 
 export function formatDeployStatusLabel(status: string): string {

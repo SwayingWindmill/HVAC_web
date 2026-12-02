@@ -369,7 +369,7 @@ export function validateAutonomyPolicy(
     draftPolicy.snapshotIntervalSeconds,
     AUTONOMY_POLICY_BOUNDS.snapshotIntervalSeconds.min,
     AUTONOMY_POLICY_BOUNDS.snapshotIntervalSeconds.max,
-    '全量快照周期',
+    '完整上报周期',
   );
   if (!snapshotRes.ok) return snapshotRes;
 

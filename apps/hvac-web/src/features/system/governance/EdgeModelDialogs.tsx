@@ -57,8 +57,8 @@ function parseNumList(raw: string): number[] | undefined {
 }
 
 const APPROVE_DEFAULT_REASON = '离线基准与物理安全护栏检查均已达标';
-const SHADOW_DEFAULT_REASON = '开启端侧并行影子试运行验证';
-const PRODUCTION_DEFAULT_REASON = '提升为端侧正式运行版本';
+const SHADOW_DEFAULT_REASON = '开启在网关上并行试算验证（不参与控制）';
+const PRODUCTION_DEFAULT_REASON = '提升为网关正式运行版本';
 const ROLLBACK_DEFAULT_REASON = '人工评估异常，一键回退上一稳定版本';
 
 function lockedDialogProps(busy: boolean) {
@@ -153,7 +153,7 @@ export function RegisterEdgeModelDialog({
       onOpenChange(false);
     },
     onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : '登记端侧模型版本失败');
+      setErrorMsg(err instanceof Error ? err.message : '登记网关模型版本失败');
     },
   });
 
@@ -177,7 +177,7 @@ export function RegisterEdgeModelDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="size-4 text-primary" aria-hidden="true" />
-            登记端侧模型与控制超参版本
+            登记网关模型与控制参数版本
           </DialogTitle>
           <DialogDescription>
             服务端强制校验物理设备安全边界（供水 4–18°C、水泵 15–50Hz、加减机滞回 ≥ 10%）并禁止接管硬实时联锁点位。
@@ -197,15 +197,15 @@ export function RegisterEdgeModelDialog({
             <Select value={domain} disabled={mutation.isPending} onValueChange={handleDomainChange}>
               <SelectTrigger id="em-domain"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="EDGE_CONTROL">端侧节能优化</SelectItem>
-                <SelectItem value="EDGE_FDD">端侧故障诊断</SelectItem>
+                <SelectItem value="EDGE_CONTROL">网关节能优化</SelectItem>
+                <SelectItem value="EDGE_FDD">网关故障诊断</SelectItem>
               </SelectContent>
             </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor="em-gateway">默认目标网关</FieldLabel>
             <Select value={gatewayId} disabled={mutation.isPending} onValueChange={setGatewayId}>
-              <SelectTrigger id="em-gateway"><SelectValue placeholder="站点全量网关" /></SelectTrigger>
+              <SelectTrigger id="em-gateway"><SelectValue placeholder="站点全部网关" /></SelectTrigger>
               <SelectContent>
                 {gateways.map((gw) => (
                   <SelectItem key={gw.id} value={gw.id}>{gw.name}</SelectItem>
@@ -226,7 +226,7 @@ export function RegisterEdgeModelDialog({
             <Input id="em-name" disabled={mutation.isPending} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="em-dev">影子偏差熔断阈值</FieldLabel>
+            <FieldLabel htmlFor="em-dev">试算偏差自动回退阈值</FieldLabel>
             <Input id="em-dev" type="number" step="0.1" disabled={mutation.isPending} value={maxDeviation} onChange={(e) => setMaxDeviation(e.target.value)} onKeyDown={handleKeyDown} />
           </Field>
           <Field>
@@ -254,7 +254,7 @@ export function RegisterEdgeModelDialog({
             <Input id="em-down" type="number" disabled={mutation.isPending} value={stageDown} onChange={(e) => setStageDown(e.target.value)} onKeyDown={handleKeyDown} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="em-cop">COP 拟合系数（逗号分隔）</FieldLabel>
+            <FieldLabel htmlFor="em-cop">COP 模型系数（逗号分隔）</FieldLabel>
             <Input id="em-cop" disabled={mutation.isPending} value={copCoeffs} onChange={(e) => setCopCoeffs(e.target.value)} onKeyDown={handleKeyDown} />
           </Field>
           <Field>
@@ -264,7 +264,7 @@ export function RegisterEdgeModelDialog({
           <Field className="sm:col-span-2">
             <FieldLabel htmlFor="em-pts">目标调控点位（逗号分隔）</FieldLabel>
             <Input id="em-pts" disabled={mutation.isPending} value={targetPoints} onChange={(e) => setTargetPoints(e.target.value)} onKeyDown={handleKeyDown} />
-            <FieldDescription>禁止包含高压保护、水流联锁、急停等硬实时安全点位。</FieldDescription>
+            <FieldDescription>禁止包含高压保护、水流联锁、急停等实时安全保护点位。</FieldDescription>
           </Field>
         </div>
 
@@ -338,7 +338,7 @@ export function ApproveEdgeModelDialog({
             模型上线审批
           </DialogTitle>
           <DialogDescription>
-            版本 {artifact?.name ?? ''}（{artifact?.version ?? ''}）仅在审批通过后才允许下发至端侧网关。
+            版本 {artifact?.name ?? ''}（{artifact?.version ?? ''}）仅在审批通过后才允许下发至网关网关。
           </DialogDescription>
         </DialogHeader>
         {errorMsg ? <Alert variant="destructive"><AlertTitle>审批失败</AlertTitle><AlertDescription>{errorMsg}</AlertDescription></Alert> : null}
@@ -432,8 +432,8 @@ export function DeployEdgeModelDialog({
     },
     onSuccess: (res) => {
       setErrorMsg(null);
-      const syncHint = res.shadowSyncStatus === 'SYNCED' ? '，配置影子已同步' : '';
-      notifySuccess(`已下发至${environment === 'PRODUCTION' ? '正式运行' : '影子试运行'}${syncHint}`);
+      const syncHint = res.shadowSyncStatus === 'SYNCED' ? '，目标配置已同步' : '';
+      notifySuccess(`已下发至${environment === 'PRODUCTION' ? '正式运行' : '并行试算'}${syncHint}`);
       void queryClient.invalidateQueries({ queryKey: edgeModelKeys.workspace(siteId) });
       onOpenChange(false);
     },
@@ -457,7 +457,7 @@ export function DeployEdgeModelDialog({
             下发与热更新部署
           </DialogTitle>
           <DialogDescription>
-            向指定现场网关推送 {artifact?.name ?? ''}（{artifact?.version ?? ''}）配置影子，热替换或并行验证不影响采集链路。
+            向指定现场网关推送 {artifact?.name ?? ''}（{artifact?.version ?? ''}）目标配置，热替换或并行验证不影响采集链路。
           </DialogDescription>
         </DialogHeader>
         {errorMsg ? <Alert variant="destructive"><AlertTitle>下发受阻</AlertTitle><AlertDescription>{errorMsg}</AlertDescription></Alert> : null}
@@ -467,7 +467,7 @@ export function DeployEdgeModelDialog({
             <Select value={environment} disabled={mutation.isPending} onValueChange={handleEnvChange}>
               <SelectTrigger id="deploy-env"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="SHADOW">影子试运行（并行对照不上控制总线）</SelectItem>
+                <SelectItem value="SHADOW">并行试算（只对比，不参与控制）</SelectItem>
                 <SelectItem value="PRODUCTION">正式运行（原子切换生效）</SelectItem>
               </SelectContent>
             </Select>
@@ -485,7 +485,7 @@ export function DeployEdgeModelDialog({
                     className="mt-0.5"
                   />
                   <Label htmlFor="deploy-production-confirm" className="cursor-pointer text-xs font-normal text-foreground">
-                    我已确认影子验证结果，确认切换为正式运行版本
+                    我已确认并行试算验证结果，确认切换为正式运行版本
                   </Label>
                 </div>
               </AlertDescription>
@@ -569,7 +569,7 @@ export function RollbackEdgeModelDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RotateCcw className="size-4 text-destructive" aria-hidden="true" />
-            回退当前端侧版本？
+            回退当前网关版本？
           </DialogTitle>
           <DialogDescription>
             立即停用当前版本 {deployment?.version ?? ''}，并自动恢复上一个已审批历史版本或站点内置规则基线。

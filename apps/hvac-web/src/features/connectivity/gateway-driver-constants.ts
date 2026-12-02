@@ -131,7 +131,7 @@ export const SAFETY_BOUNDARY_LABELS: Readonly<
   Record<(typeof SAFETY_BOUNDARY_OPTIONS)[number], string>
 > = {
   SOFT_REALTIME: '软实时可控点位',
-  HARD_REALTIME_SAFETY: '硬实时安全保护点（只读）',
+  HARD_REALTIME_SAFETY: '实时安全保护点（只读）',
 };
 
 export const OPCUA_SECURITY_POLICY_LABELS: Readonly<Record<OPCUASecurityPolicy, string>> = {

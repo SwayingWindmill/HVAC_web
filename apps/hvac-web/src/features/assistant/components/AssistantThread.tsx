@@ -66,7 +66,7 @@ export function AssistantThread(surface: ThreadSurface) {
 }
 
 const WELCOME_PROMPTS = [
-  '今天冷站用电和昨天比怎么样？',
+  '今天冷站用电与昨天相比如何？',
   '现在哪台设备用电最多？',
   '最近 24 小时冷站能效有没有异常？',
 ] as const;
@@ -173,7 +173,7 @@ const AssistantMessage: FC = () => {
       ) : null}
       {failed ? (
         <div className="flex items-center gap-2 text-xs text-destructive-text">
-          <span>这次没有答完，可以重新提问或换个问法。</span>
+          <span>本次回答未完成，请重新提问或调整问法。</span>
           {retryPrompt && onRetry && !isRunning ? (
             <Button type="button" variant="outline" size="sm" onClick={() => onRetry(retryPrompt)} className="h-6 gap-1 px-2 text-xs">
               <RotateCcw className="size-3" aria-hidden="true" />
@@ -230,7 +230,7 @@ const Composer: FC = () => {
         placeholder={
           answering
             ? (answeringKind === 'SINGLE_SELECT' ? '请点击上方选项回答，或输入新问题' : '回答助手的问题')
-            : '问问这个站点的用电、负荷或设备'
+            : '询问本站点的用电、负荷或设备'
         }
         aria-label="向助手提问"
         className="max-h-40 min-h-6 w-full resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-subtle-foreground"

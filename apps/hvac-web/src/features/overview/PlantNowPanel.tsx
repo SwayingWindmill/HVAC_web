@@ -80,7 +80,7 @@ export function PlantNowPanel({ plant, registryState, siteId, timeZone }: {
           <LoopReading label="冷冻水回水" reading={schematic.chilled.returnTemp} />
           <LoopReading label="供回温差" reading={schematic.chilled.deltaT} />
           {schematic.hasCondenserLoop ? <LoopReading label="冷却塔出水" reading={schematic.condenser.leavingTowerTemp} /> : null}
-          {lowDeltaT ? <p className="text-xs font-medium text-warning-text">大流量小温差：流量大但温差小，水泵多耗电</p> : null}
+          {lowDeltaT ? <p className="text-xs font-medium text-warning-text">大流量小温差：流量大但温差小，水泵耗电增加</p> : null}
         </section>
       </div>
     </Panel>

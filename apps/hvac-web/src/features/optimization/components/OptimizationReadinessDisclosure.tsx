@@ -121,7 +121,7 @@ export function ReadinessDisclosure({
                   )}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">共享租户策略</span>
+                      <span className="text-sm font-medium">平台统一策略</span>
                       <span className={cn(
                         'rounded px-1.5 py-0.5 text-[11px] leading-4 font-medium',
                         readiness.tenantStrategy.status === 'CONFIRMED'
@@ -144,7 +144,7 @@ export function ReadinessDisclosure({
               <div className="flex flex-col gap-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   策略响应与基线依据
-                  <InfoTip>标「人工设定」的响应系数由人在优化策略里填写，不是从站点运行数据拟合的</InfoTip>
+                  <InfoTip>标「人工设定」的响应系数由人在优化策略里填写，不是从站点运行数据算出的</InfoTip>
                 </span>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5">
                   {([

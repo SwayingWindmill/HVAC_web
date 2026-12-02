@@ -344,7 +344,7 @@ test('Lane 11: offline gateway stages concentrator params into config shadow whe
   await expect(dialog.getByRole('alert')).toContainText('现场网关远程连接通道暂未就绪');
 
   // Checking stageIfOffline stages the delta into the gateway Config Shadow instead.
-  await dialog.getByRole('checkbox', { name: /若网关离线，暂存至配置影子/ }).check();
+  await dialog.getByRole('checkbox', { name: /若网关离线，暂存至目标配置/ }).check();
   await dialog.getByRole('button', { name: '确认写入或离线暂存' }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -358,8 +358,8 @@ test('Lane 11: offline gateway stages concentrator params into config shadow whe
   await page.getByRole('tab', { name: '现场网关' }).click();
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('region', { name: '配置影子' })).toContainText('待同步下发');
-  await expect(sheet.getByRole('region', { name: '配置影子' })).toContainText('UID 1 · 参数');
+  await expect(sheet.getByRole('region', { name: '目标配置' })).toContainText('待同步下发');
+  await expect(sheet.getByRole('region', { name: '目标配置' })).toContainText('UID 1 · 参数');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await captureVerifyScreenshot(page, 'p1-web-governance/p1-concentrator-staged-shadow-dark.png');
 });

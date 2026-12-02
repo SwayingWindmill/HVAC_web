@@ -125,7 +125,7 @@ export function EdgeModelsGovernancePanel({
     },
     {
       id: 'evaluation',
-      header: '离线 / 影子验证',
+      header: '离线 / 并行试算验证',
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
           {row.original.latestEvaluation ? formatEvalOutcomeLabel(row.original.latestEvaluation) : '未记录评估'}
@@ -174,10 +174,10 @@ export function EdgeModelsGovernancePanel({
 
   return (
     <div className="space-y-4">
-      <Panel aria-label="端侧模型与超参治理概览">
+      <Panel aria-label="网关模型与参数概览">
         <PanelHeader
-          title="端侧 AI 模型与控制超参托管"
-          caption="托管端侧节能优化与故障诊断模型参数；校验硬件物理边界与硬实时安全点位，经审批后通过配置影子热更新并监测影子偏差。"
+          title="网关 AI 模型与控制参数托管"
+          caption="托管网关节能优化与故障诊断模型参数；校验硬件物理边界与实时安全保护点位，经审批后通过目标配置在线更新，并监测试算偏差。"
           action={
             <div className="flex items-center gap-2">
               {canManage ? (
@@ -195,7 +195,7 @@ export function EdgeModelsGovernancePanel({
         ) : workspaceQuery.isError ? (
           <div className="p-5">
             <Alert variant="destructive">
-              <AlertTitle>加载端侧模型列表失败</AlertTitle>
+              <AlertTitle>加载网关模型列表失败</AlertTitle>
               <AlertDescription>{workspaceQuery.error instanceof Error ? workspaceQuery.error.message : '服务暂不可用'}</AlertDescription>
             </Alert>
           </div>
@@ -204,16 +204,16 @@ export function EdgeModelsGovernancePanel({
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               <FactTile label="已登记候选版本">{artifacts.length} 个</FactTile>
               <FactTile label="已审批可执行">{approvedCount} 个</FactTile>
-              <FactTile label="当前端侧生效">{activeDeployCount} 个</FactTile>
-              <FactTile label="影子偏差告警" valueClassName={breachedCount > 0 ? 'font-semibold text-destructive' : undefined}>
+              <FactTile label="当前网关生效">{activeDeployCount} 个</FactTile>
+              <FactTile label="试算偏差告警" valueClassName={breachedCount > 0 ? 'font-semibold text-destructive' : undefined}>
                 {breachedCount > 0 ? `${breachedCount} 次超限` : '无超限'}
               </FactTile>
             </dl>
 
-            <DataTableBlock title="模型与超参版本清单" description="候选版本登记后需经审批通过方可下发；任意物理越界或受保护联锁点位将被服务端拦截。">
+            <DataTableBlock title="模型与参数版本清单" description="候选版本登记后需经审批通过方可下发；任意物理越界或受保护联锁点位将被服务端拦截。">
               <DataTable
                 table={artifactTable}
-                empty="当前站点尚未登记端侧模型或超参版本"
+                empty="当前站点尚未登记网关模型或参数版本"
                 footer={<DataTablePagination table={artifactTable} totalRows={artifacts.length} />}
               />
             </DataTableBlock>
@@ -222,9 +222,9 @@ export function EdgeModelsGovernancePanel({
       </Panel>
 
       {artifacts.length > 0 ? (
-        <Panel aria-label="结构化超参差异对比">
+        <Panel aria-label="结构化参数差异对比">
           <PanelHeader
-            title="结构化超参差异对比"
+            title="结构化参数差异对比"
             caption="在审批与热更新之前，逐项核对基准版本与候选版本的物理限值与调控点位变化。"
             action={
               <div className="flex flex-wrap items-center gap-2">
@@ -249,10 +249,10 @@ export function EdgeModelsGovernancePanel({
               </div>
             }
           />
-          <Table aria-label="超参差异明细">
+          <Table aria-label="参数差异明细">
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-5">超参项目</TableHead>
+                <TableHead className="pl-5">参数项目</TableHead>
                 <TableHead>基准版本（{resolvedBase?.version ?? '未选'}）</TableHead>
                 <TableHead>目标版本（{resolvedTarget?.version ?? '未选'}）</TableHead>
                 <TableHead className="pr-5">变更状态</TableHead>
@@ -274,15 +274,15 @@ export function EdgeModelsGovernancePanel({
         </Panel>
       ) : null}
 
-      <Panel aria-label="端侧热更新部署与回退审计">
-        <PanelHeader title="端侧热更新部署与影子偏差审计" caption="监测端侧影子并行输出与实际控制之间的最大偏差；超出允许阈值时自动或手动一键回退上一版本。" />
+      <Panel aria-label="网关模型更新与回退记录">
+        <PanelHeader title="网关模型更新与试算偏差" caption="监测网关并行试算结果与实际控制之间的最大偏差；超出允许阈值时自动或手动一键回退上一版本。" />
         {deployments.length === 0 ? (
           <div className="flex items-center gap-2 px-5 py-6 text-sm text-muted-foreground">
             <ShieldCheck className="size-4" aria-hidden="true" />
-            暂无端侧部署记录，请先审批候选版本后下发。
+            暂无网关部署记录，请先审批候选版本后下发。
           </div>
         ) : (
-          <Table aria-label="端侧部署记录">
+          <Table aria-label="网关部署记录">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">模型版本</TableHead>
@@ -321,7 +321,7 @@ export function EdgeModelsGovernancePanel({
 
         {driftObservations.length > 0 ? (
           <div className="border-t border-divider px-5 py-3">
-            <div className="mb-2 text-xs font-medium text-muted-foreground">最近影子偏差观测</div>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">最近试算偏差</div>
             <div className="flex flex-wrap gap-2">
               {driftObservations.slice(0, 6).map((dr) => (
                 <StatusBadge key={dr.id} tone={dr.driftStatus === 'BREACHED' ? 'destructive' : dr.driftStatus === 'WARNING' ? 'warning' : 'success'}>
@@ -334,7 +334,7 @@ export function EdgeModelsGovernancePanel({
 
         {rollbacks.length > 0 ? (
           <div className="border-t border-divider px-5 py-3 text-xs text-muted-foreground">
-            最近回退审计：{rollbacks[0]!.fromVersion || '当前版'} 回退至 {rollbacks[0]!.toVersion || '规则基线'}（原因：{rollbacks[0]!.reason} · {formatTime(rollbacks[0]!.requestedAt, timeZone)}）
+            最近回退记录：{rollbacks[0]!.fromVersion || '当前版'} 回退至 {rollbacks[0]!.toVersion || '规则基线'}（原因：{rollbacks[0]!.reason} · {formatTime(rollbacks[0]!.requestedAt, timeZone)}）
           </div>
         ) : null}
       </Panel>

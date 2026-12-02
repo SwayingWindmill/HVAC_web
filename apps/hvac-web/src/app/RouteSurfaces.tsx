@@ -147,7 +147,7 @@ export function SiteDiscoveryUnavailableSurface() {
         tone="danger"
         data-testid="real-site-discovery-unavailable"
         data-route-state="UNAVAILABLE"
-        title={<Heading>授权站点暂时读不到</Heading>}
+        title={<Heading>授权站点暂时无法读取</Heading>}
         description="登录仍然有效，但当前组织的站点目录无法确认。"
       >
         <Button size="sm" onClick={() => { void runtime.retry(); }}>重试</Button>
@@ -208,7 +208,7 @@ export function RouteErrorSurface({ error, reset }: { error: unknown; reset?: ()
         description={
           chunkError
             ? '系统版本刚刚更新或网络波动导致页面资源未完整加载，刷新页面即可恢复。'
-            : '刚才在加载或显示这个页面时遇到异常，你可以重试当前操作或刷新页面。'
+            : '加载或显示页面时出现异常，请重试当前操作或刷新页面。'
         }
       >
         {!chunkError && reset ? (

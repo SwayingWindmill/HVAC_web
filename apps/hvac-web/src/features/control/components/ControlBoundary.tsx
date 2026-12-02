@@ -225,7 +225,7 @@ function ModeForm({ siteId, csrfToken, state, initial, commands, describe, onBus
       ) : null}
       {withdrawn.length > 0 ? (
         <div className="flex flex-col gap-1.5 rounded-lg border border-divider bg-muted p-3">
-          <span className="text-xs font-medium text-secondary-foreground">切换后会撤回 {withdrawn.length} 条还没下发的指令</span>
+          <span className="text-xs font-medium text-secondary-foreground">切换后会撤回 {withdrawn.length} 条还未下发的指令</span>
           <ul className="flex flex-col gap-1 text-sm">
             {withdrawn.map((command) => <li key={command.commandId}>{describe(command)}（{STATUS_PRESENTATION[command.status].label}）</li>)}
           </ul>
@@ -236,7 +236,7 @@ function ModeForm({ siteId, csrfToken, state, initial, commands, describe, onBus
           <AlertTitle>还有 {unsettled.length} 条指令在下发或等现场确认，现在不能安全退出</AlertTitle>
           <AlertDescription>
             <span>{unsettled.map(describe).join('、')}。处理完再退出。</span>
-            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onShowUnsettled}>去处理 ›</Button>
+            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onShowUnsettled}>前往处理 ›</Button>
           </AlertDescription>
         </Alert>
       ) : refusal ? (
@@ -345,7 +345,7 @@ function LockForm({ siteId, csrfToken, subject, myId, timeZone, onBusyChange, on
       <ReasonField id={reasonId} value={reason} onChange={setReason} placeholder="例如：轴承异响，等维保" />
       {mode !== 'UNLOCKED' && subject.withdrawable.length > 0 ? (
         <div className="flex flex-col gap-1.5 rounded-lg border border-divider bg-muted p-3">
-          <span className="text-xs font-medium text-secondary-foreground">锁定后会撤回这台设备 {subject.withdrawable.length} 条还没下发的指令</span>
+          <span className="text-xs font-medium text-secondary-foreground">锁定后会撤回这台设备 {subject.withdrawable.length} 条还未下发的指令</span>
           <ul className="flex flex-col gap-1 text-sm">{subject.withdrawable.map((item) => <li key={item.commandId}>{item.text}</li>)}</ul>
         </div>
       ) : null}

@@ -186,7 +186,7 @@ export function RealtimeWorkspace() {
               <StateCard
                 icon={AlertCircle}
                 tone="danger"
-                title={<h2 className="text-title font-semibold">设备清单暂时读不到</h2>}
+                title={<h2 className="text-title font-semibold">设备清单暂时无法读取</h2>}
                 description={registry.error.message}
               >
                 <Button variant="outline" size="sm" onClick={() => void registry.refetch()}>重试</Button>
@@ -194,7 +194,7 @@ export function RealtimeWorkspace() {
             </Panel>
           ) : null}
           {currentUnavailable ? (
-            <p className="rounded-lg border border-warning-soft bg-warning-soft/50 px-4 py-3 text-sm text-warning-text">当前读数暂时读不到，恢复连接后会自动更新。</p>
+            <p className="rounded-lg border border-warning-soft bg-warning-soft/50 px-4 py-3 text-sm text-warning-text">当前读数暂时无法读取，恢复连接后会自动更新。</p>
           ) : null}
           {loading ? <Skeleton className="h-96 rounded-xl" /> : null}
           {!loading && registry.isSuccess && plant.devices.length === 0 ? (

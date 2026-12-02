@@ -193,11 +193,11 @@ test('unitActivePower reads fresh or low-confidence unit power and returns null 
 test('stepUpErrorPresentation distinguishes all four TOTP reasons and flags enrollment only on MFA_NOT_CONFIGURED', () => {
   const invalid = stepUpErrorPresentation('CODE_INVALID', true);
   assert.equal(invalid.showEnrollLink, false);
-  assert.match(invalid.message, /动态口令不对/);
+  assert.match(invalid.message, /动态口令不正确/);
 
   const replayed = stepUpErrorPresentation('CODE_REPLAYED', true);
   assert.equal(replayed.showEnrollLink, false);
-  assert.match(replayed.message, /已经用过/);
+  assert.match(replayed.message, /已使用/);
 
   const notConfigured = stepUpErrorPresentation('MFA_NOT_CONFIGURED', true);
   assert.equal(notConfigured.showEnrollLink, true);
@@ -219,7 +219,7 @@ test('controlErrorMessage translates DEVICE_PRIORITY_LOCKED and COMMAND_PRIORITY
 
 test('controlErrorMessage tells a maintenance-window refusal apart from a lock under the same COMMAND_CONTROL_LOCKED code', () => {
   assert.match(controlErrorMessage('COMMAND_CONTROL_LOCKED', 'fallback', 'Site maintenance window active'), /检修窗口，只能停机和复位/);
-  assert.match(controlErrorMessage('COMMAND_CONTROL_LOCKED', 'fallback', 'Asset control locked'), /人工接管或安全退出，或这台设备被锁定/);
+  assert.match(controlErrorMessage('COMMAND_CONTROL_LOCKED', 'fallback', 'Asset control locked'), /人工接管或安全退出，或这台设备已锁定/);
 });
 
 test('controlActorLabel names an unnamed person 其他人员 and keeps 系统 for records no person set', () => {

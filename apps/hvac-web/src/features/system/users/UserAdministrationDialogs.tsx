@@ -231,7 +231,7 @@ export function CreateUserDialog({
         <form noValidate onSubmit={submitCreate} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>新建用户</DialogTitle>
-            <DialogDescription>由你设定登录密码，创建后告诉对方；对方登录后可以在右上角菜单里改成自己的密码。</DialogDescription>
+            <DialogDescription>由管理员设定初始密码，创建后告知对方；对方登录后可在右上角菜单中修改密码。</DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-4">
             <div className="grid grid-cols-2 gap-3">

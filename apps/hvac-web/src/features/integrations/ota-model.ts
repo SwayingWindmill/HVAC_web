@@ -48,13 +48,13 @@ export const OTA_CAMPAIGN_STATUS_PRESENTATION: Readonly<
     level: 'WARNING',
     shape: '▲',
     tone: 'warning',
-    label: '灰度进行中',
+    label: '首批升级中',
   },
   ROLLOUT_RUNNING: {
     level: 'WARNING',
     shape: '▲',
     tone: 'warning',
-    label: '全量进行中',
+    label: '其余批次升级中',
   },
   PAUSED: {
     level: 'WARNING',
@@ -84,13 +84,13 @@ export const OTA_CAMPAIGN_STATUS_PRESENTATION: Readonly<
 
 export const OTA_PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
   MANUAL_PAUSE: '人工暂停',
-  FAILURE_RATE_THRESHOLD_EXCEEDED: '失败率达到熔断阈值，已自动暂停',
-  CANARY_AWAITING_PROMOTION: '灰度批已完成，等待手动确认放量',
+  FAILURE_RATE_THRESHOLD_EXCEEDED: '失败率达到暂停阈值，已自动暂停',
+  CANARY_AWAITING_PROMOTION: '首批已完成，等待手动确认继续升级',
 };
 
 export const OTA_TASK_WAVE_LABELS: Readonly<Record<OTADeviceTask['wave'], string>> = {
-  CANARY: '灰度批',
-  ROLLOUT: '全量批',
+  CANARY: '首批',
+  ROLLOUT: '其余批次',
 };
 
 export const OTA_TASK_ACTION_LABELS: Readonly<Record<OTADeviceTask['desiredAction'], string>> = {

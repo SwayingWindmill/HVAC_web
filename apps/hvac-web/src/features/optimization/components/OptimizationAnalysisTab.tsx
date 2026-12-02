@@ -82,9 +82,9 @@ export function OptimizationAnalysisTab({
             <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <FlaskConical className="size-[18px]" aria-hidden="true" />
             </span>
-            <p className="text-sm font-semibold">尚无影子评估记录</p>
+            <p className="text-sm font-semibold">尚无对比评估记录</p>
             <p className="max-w-lg text-xs text-muted-foreground">
-              当前站点尚未生成优化建议；生成优化建议时后台会同步记录冷机 COP 模型的影子评估结果。
+              当前站点尚未生成优化建议；生成优化建议时后台会同步记录冷机 COP 模型的对比评估结果。
             </p>
           </div>
         </Panel>
@@ -93,7 +93,7 @@ export function OptimizationAnalysisTab({
       ) : shadowQuery.isError ? (
         <Panel aria-label="求解器对照与候选步长">
           <div className="flex flex-col items-start gap-2 px-5 py-8">
-            <p className="text-sm font-semibold">影子评估暂时读不到</p>
+            <p className="text-sm font-semibold">对比评估暂时无法读取</p>
             <Button variant="outline" size="sm" onClick={() => void shadowQuery.refetch()}>
               重试
             </Button>
@@ -105,9 +105,9 @@ export function OptimizationAnalysisTab({
             <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <FlaskConical className="size-[18px]" aria-hidden="true" />
             </span>
-            <p className="text-sm font-semibold">当前建议尚无影子评估记录</p>
+            <p className="text-sm font-semibold">当前建议尚无对比评估记录</p>
             <p className="max-w-lg text-xs text-muted-foreground">
-              可能影子求解器已关闭，或本次优化运行未写出影子评估记录。
+              可能对比计算已关闭，或本次优化运行未写出对比评估记录。
             </p>
           </div>
         </Panel>
@@ -154,11 +154,11 @@ function EffectComparisonPanel({
   const headerAction = (
     <div className="flex flex-wrap items-center gap-3">
       <InfoTip>
-        按室外湿球温度与冷负荷同步分箱对比 AI 闭环与规则基准能效，仅展示统计周期内的客观对照结果。
+        按室外湿球温度与冷负荷同步分箱对比 AI 自动控制与规则基准能效，仅展示统计周期内的客观对照结果。
       </InfoTip>
       {canManageControl ? (
         <PanelLink to="/system" search={{ tab: 'governance', site: siteId, section: 'optimization' }}>
-          灰度与负样本
+          分批与拦截记录
         </PanelLink>
       ) : null}
     </div>
@@ -173,7 +173,7 @@ function EffectComparisonPanel({
       <Panel aria-label="运行效果对照">
         <PanelHeader title="运行效果对照" action={headerAction} />
         <div className="flex flex-col items-start gap-2 px-5 py-8">
-          <p className="text-sm font-semibold">运行效果对照统计暂时读不到</p>
+          <p className="text-sm font-semibold">运行效果对照统计暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>
             重试
           </Button>
@@ -221,7 +221,7 @@ function EffectComparisonPanel({
             {summary.activeSolver.hasDeploymentBinding ? ' · 已绑定站点版本' : ''}
           </span>
         </FactTile>
-        <FactTile label="AI 闭环加权 COP" valueClassName="text-lg font-semibold text-foreground">
+        <FactTile label="AI 自动控制时段加权 COP" valueClassName="text-lg font-semibold text-foreground">
           {summary.copComparison.weightedAiCOPLabel}
         </FactTile>
         <FactTile label="规则基准加权 COP" valueClassName="text-lg font-semibold text-muted-foreground">
@@ -258,10 +258,10 @@ function EffectComparisonPanel({
           </span>
         </div>
         <dl className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
-          <FactTile label="AI 闭环周期" valueClassName="text-base font-semibold text-primary">
+          <FactTile label="AI 自动控制时段" valueClassName="text-base font-semibold text-primary">
             {summary.tickCounts.aiClosedLoop}
           </FactTile>
-          <FactTile label="AI 影子跟跑" valueClassName="text-base font-semibold text-foreground">
+          <FactTile label="AI 只记录模式" valueClassName="text-base font-semibold text-foreground">
             {summary.tickCounts.aiShadow}
           </FactTile>
           <FactTile label="规则基准周期" valueClassName="text-base font-semibold text-foreground">
@@ -282,7 +282,7 @@ function EffectComparisonPanel({
 
       <div className="flex flex-wrap items-center gap-1.5 border-b border-divider bg-muted/20 px-5 py-2.5">
         <h3 className="text-xs font-semibold text-foreground">同湿球温度与冷负荷分箱 COP 对照</h3>
-        <InfoTip>仅展示同时覆盖 AI 闭环与规则基准周期的天气负荷分箱。</InfoTip>
+        <InfoTip>仅展示同时覆盖 AI 自动控制与规则基准周期的天气与负荷分组。</InfoTip>
       </div>
 
       <Table aria-label="同湿球与冷负荷分箱 COP 对照">
@@ -291,10 +291,10 @@ function EffectComparisonPanel({
             <TableHead className="pl-5">室外湿球区间</TableHead>
             <TableHead>冷负荷区间</TableHead>
             <TableHead className="text-right">基准 COP</TableHead>
-            <TableHead className="text-right">AI 闭环 COP</TableHead>
+            <TableHead className="text-right">AI 自动控制 COP</TableHead>
             <TableHead className="text-right">COP 变化</TableHead>
             <TableHead className="text-right">估算节电</TableHead>
-            <TableHead className="pr-5 text-right">对照周期（闭环 / 基准）</TableHead>
+            <TableHead className="pr-5 text-right">对照时段（自动控制 / 基准）</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

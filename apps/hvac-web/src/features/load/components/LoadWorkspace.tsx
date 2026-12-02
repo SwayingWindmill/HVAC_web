@@ -179,7 +179,7 @@ export function LoadWorkspace() {
   const view: LoadView = search.view === 'charge' && !headroom ? 'hours' : search.view ?? 'hours';
   const clock = (at: string) => formatTime(at, timeZone).slice(-5);
   const forecastState = forecast.isPending ? '正在读取预测'
-    : forecast.isError ? '预测暂时读不到'
+    : forecast.isError ? '预测暂时无法读取'
       : forecast.data === null || ahead.length === 0 ? '还没有负荷预测' : null;
 
   return (
@@ -226,7 +226,7 @@ export function LoadWorkspace() {
       ) : demand.isError || !summary ? (
         <Panel aria-label="负荷概况">
           <div className="flex flex-col items-start gap-2 px-5 py-8">
-            <p className="text-sm font-semibold">负荷数据暂时读不到</p>
+            <p className="text-sm font-semibold">负荷数据暂时无法读取</p>
             <Button variant="outline" size="sm" onClick={() => void demand.refetch()}>重试</Button>
           </div>
         </Panel>
@@ -265,7 +265,7 @@ export function LoadWorkspace() {
                       </span>
                     ) : null}
                   </>
-                ) : forecastState ?? '预测还没覆盖明天'}
+                ) : forecastState ?? '预测尚未覆盖明天'}
               </Figure>
             </div>
             <LoadCurve rows={rows} days={days} now={now} monthPeakKW={monthPeak?.demandKW ?? null} spans={spans} timeZone={timeZone} forecastNote={forecastState} />

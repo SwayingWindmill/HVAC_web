@@ -85,7 +85,7 @@ export function TrendsEventRail({
           <span className="text-muted-foreground">正在加载关联事件…</span>
         ) : !collapsed && isError && overlays.railItems.length === 0 ? (
           <span className="flex items-center gap-2 text-destructive-text">
-            <span>关联事件暂时读不到</span>
+            <span>关联事件暂时无法读取</span>
             {onRetry ? (
               <button type="button" onClick={onRetry} className="font-medium text-primary hover:underline">
                 重试

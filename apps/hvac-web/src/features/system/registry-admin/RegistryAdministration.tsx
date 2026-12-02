@@ -213,7 +213,7 @@ export function RegistryAdministration({ capabilities: capabilityList, initialSi
           if (!open) setPendingAction(null);
         }}
         title="切换前先丢弃未保存修改？"
-        description="当前登记页有还没保存的修改，切换站点或标签页会丢失这些未提交内容。"
+        description="当前登记页有未保存的修改，切换站点或标签页将丢失这些修改。"
         keepLabel="留在本页"
         discardLabel="丢弃并切换"
         onConfirmDiscard={() => {

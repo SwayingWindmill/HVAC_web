@@ -28,7 +28,7 @@ export function ConfirmDiscardDialog({
   onOpenChange,
   busy = false,
   title = '放弃未保存的修改吗？',
-  description = '当前有还没保存的修改，放弃后将恢复到修改前的状态。',
+  description = '当前有未保存的修改，放弃后将恢复到修改前的状态。',
   keepLabel = '继续编辑',
   discardLabel = '放弃修改',
   busyLabel,
