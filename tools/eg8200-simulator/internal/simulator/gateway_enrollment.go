@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/quanlaihe/hvac-web/libs/edgecontrol"
+	"github.com/quanlaihe/hvac-web/libs/edgepop"
 )
 
 // MaintainGatewayCredential ensures the Gateway Credential before the transport
@@ -119,7 +119,7 @@ func EnsureGatewayCredential(ctx context.Context, config *MQTTGatewayConfig, cod
 	request.Header.Set("Content-Type", "application/json")
 	if renew && len(identity.Certificate) > 0 {
 		if signer, ok := identity.PrivateKey.(crypto.Signer); ok {
-			if err := edgecontrol.SignGatewayRequestPoP(request, identity.Certificate[0], signer, time.Now().UTC()); err != nil {
+			if err := edgepop.SignGatewayRequestPoP(request, identity.Certificate[0], signer, time.Now().UTC()); err != nil {
 				return fmt.Errorf("sign gateway renewal PoP: %w", err)
 			}
 		}

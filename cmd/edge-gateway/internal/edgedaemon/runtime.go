@@ -121,7 +121,7 @@ type Daemon struct {
 	tunnelClient        *TunnelClient
 	healthSrv           *http.Server
 	healthAddr          string
-	mqttSession         *mqttclient.SharedSession
+	mqttSession         atomic.Pointer[mqttclient.SharedSession]
 	onOTASwitch         func()
 	cmdSem              chan struct{}
 	cmdWG               sync.WaitGroup
@@ -132,6 +132,7 @@ type Daemon struct {
 	mqttNotifyCh        chan struct{}
 	connectedSessionGen atomic.Uint64
 	ready               atomic.Bool
+	lastCycleProgress   atomic.Int64
 	now                 func() time.Time
 	waveformSyncMu      sync.Mutex
 	sessionMu           sync.Mutex
@@ -238,13 +239,13 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 		return nil, fmt.Errorf("start edgecontrol scheduler: %w", err)
 	}
 
-	spool, err := OpenGradedSpool(filepath.Join(cfg.StateDir, "spool"), cfg.SpoolMaxBytes)
+	spool, err := openSpoolResilient(cfg.StateDir, cfg.SpoolMaxBytes, nowFn(), logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open graded spool: %w", err)
 	}
 
-	timedata, err := edgecontrol.OpenFileTimedata(filepath.Join(cfg.StateDir, "timedata"), edgecontrol.PriorityLow)
+	timedata, err := openTimedataResilient(cfg.StateDir, nowFn(), logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open timedata store: %w", err)
@@ -263,30 +264,12 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 	}
 
 	var d *Daemon
-	timedataReplay, err := NewTimedataReplayManager(TimedataReplayConfig{
-		GatewayID: cfg.GatewayID,
-		StateDir:  cfg.StateDir,
-		Timedata:  timedata,
-		PointMetadata: func(address string) TimedataReplayPointMeta {
-			desc, ok := host.ChannelDescriptor(address)
-			if !ok {
-				return TimedataReplayPointMeta{Priority: edgecontrol.PriorityMedium}
-			}
-			return TimedataReplayPointMeta{
-				DeviceID:  desc.ComponentID,
-				PointCode: desc.ChannelID,
-				Unit:      desc.Unit,
-				Priority:  normalizeTelemetryPriority(desc),
-			}
-		},
-		NextSequence: func() uint64 {
-			if d == nil {
-				return 1
-			}
-			return d.sequence.Add(1)
-		},
-		Now: nowFn,
-	})
+	timedataReplay, err := openTimedataReplayResilient(cfg, host, timedata, func() uint64 {
+		if d == nil {
+			return 1
+		}
+		return d.sequence.Add(1)
+	}, nowFn, logger)
 	if err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("open timedata replay manager: %w", err)
@@ -299,7 +282,7 @@ func NewDaemon(cfg Config, opts DaemonOptions) (*Daemon, error) {
 	shadow.AttachPlantControllers(aggregator, scheduleController, clusterController)
 	shadow.AttachModelManager(modelManager)
 	shadow.now = nowFn
-	if err := shadow.LoadOrBootstrap(cfg); err != nil {
+	if err := bootstrapShadowResilient(shadow, cfg, nowFn(), logger); err != nil {
 		_ = registry.Close()
 		return nil, fmt.Errorf("bootstrap config shadow: %w", err)
 	}
@@ -841,6 +824,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 			d.logger.Warn("edge_mqtt_startup_failed", "error", err.Error())
 		}
 	}
+	d.lastCycleProgress.Store(d.now().UTC().UnixNano())
 	d.ready.Store(true)
 	d.obs.MarkReady()
 	_ = systemdNotifyReady()
@@ -857,12 +841,17 @@ func (d *Daemon) Run(ctx context.Context) error {
 		defer wg.Done()
 		d.runCycleLoop(ctx)
 	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		d.runWatchdogLoop(ctx)
+	}()
 
-	if d.mqttSession != nil {
+	if strings.TrimSpace(d.cfg.MQTTBrokerURL) != "" {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			d.runMQTTMaintenanceLoop(ctx)
+			d.runMQTTStartupAndMaintenanceLoop(ctx)
 		}()
 	}
 
@@ -880,11 +869,13 @@ func (d *Daemon) Run(ctx context.Context) error {
 			defer wg.Done()
 			d.runShadowLoop(ctx)
 		}()
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			d.runCertRenewLoop(ctx)
-		}()
+		if d.cfg.IsCertRenewEnabled() {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				d.runCertRenewLoop(ctx)
+			}()
+		}
 		if d.cfg.OTA.Enabled && d.ota != nil {
 			wg.Add(1)
 			go func() {
@@ -929,13 +920,13 @@ func (d *Daemon) Close() error {
 		}
 		cancel()
 	}
-	if d.mqttSession != nil {
+	if sess := d.swapMQTTSession(nil); sess != nil {
 		if d.mqttConnected.Load() {
 			sid, _ := d.currentSession()
 			if sid != "" {
 				if wire, err := d.buildGatewayLifecycleEventPayload("GATEWAY_DISCONNECTED", sid, d.now().UTC(), map[string]any{"clean": true}); err == nil {
 					pubCtx, pubCancel := context.WithTimeout(context.Background(), 2*time.Second)
-					_, _ = d.mqttSession.Publish(pubCtx, &paho.Publish{
+					_, _ = sess.Publish(pubCtx, &paho.Publish{
 						Topic:   "hvac/v1/" + d.cfg.GatewayID + "/up/event",
 						QoS:     1,
 						Payload: wire,
@@ -945,7 +936,7 @@ func (d *Daemon) Close() error {
 			}
 		}
 		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = d.mqttSession.Close(shutCtx)
+		_ = sess.Close(shutCtx)
 		cancel()
 	}
 	if d.lifecycleCancel != nil {
@@ -1018,8 +1009,10 @@ func (d *Daemon) runCycleLoop(ctx context.Context) {
 			if _, err := d.StepCycle(ctx); err != nil && ctx.Err() == nil {
 				d.logger.Warn("edge_cycle_error", "error", err.Error())
 			}
+			now := d.now().UTC()
+			d.lastCycleProgress.Store(now.UnixNano())
 			_ = systemdNotifyWatchdog()
-			if d.now().UTC().Sub(d.lastMetricsSent) >= 30*time.Second {
+			if now.Sub(d.lastMetricsSent) >= 30*time.Second {
 				_ = d.PublishHostMetricsOnce(ctx)
 			}
 		}
@@ -1044,43 +1037,6 @@ func (d *Daemon) runShadowLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			syncOnce()
-		}
-	}
-}
-
-func (d *Daemon) runCertRenewLoop(ctx context.Context) {
-	ticker := time.NewTicker(time.Duration(d.cfg.CertRenewCheckIntervalSec) * time.Second)
-	defer ticker.Stop()
-	checkOnce := func() {
-		res, err := CheckAndRenewCertificate(ctx, CertRenewOptions{
-			PlatformBaseURL: d.cfg.PlatformBaseURL,
-			GatewayID:       d.cfg.GatewayID,
-			ServerName:      d.cfg.ServerName,
-			CertFile:        d.cfg.CertFile,
-			KeyFile:         d.cfg.KeyFile,
-			CAFile:          d.cfg.CAFile,
-			ThresholdDays:   d.cfg.CertRenewThresholdDays,
-			OnRenewed: func(CertRenewResult) {
-				if d.tunnelClient != nil {
-					d.tunnelClient.ReloadCredentials()
-				}
-			},
-		})
-		if err != nil && ctx.Err() == nil {
-			d.logger.Warn("edge_cert_renew_check_failed", "error", err.Error())
-			return
-		}
-		if res.Renewed {
-			d.logger.Info("edge_cert_renewed", "expires_at", res.ExpiresAt.Format(time.RFC3339))
-		}
-	}
-	checkOnce()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			checkOnce()
 		}
 	}
 }
@@ -1293,7 +1249,12 @@ func (d *Daemon) startMQTTSession(ctx context.Context) error {
 	session.AddObserver(func(state mqttclient.SessionState) {
 		d.handleMQTTSessionState(state)
 	})
-	d.mqttSession = session
+	if !d.storeMQTTSessionIfOpen(session) {
+		shutCtx, shutCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = session.Close(shutCtx)
+		shutCancel()
+		return net.ErrClosed
+	}
 	return nil
 }
 
@@ -1349,11 +1310,12 @@ func (d *Daemon) runMQTTMaintenanceLoop(ctx context.Context) {
 }
 
 func (d *Daemon) maintainMQTTOnce(ctx context.Context) {
-	if d == nil || d.mqttSession == nil || !d.mqttConnected.Load() {
+	sess := d.getMQTTSession()
+	if d == nil || sess == nil || !d.mqttConnected.Load() {
 		return
 	}
 	d.maintainMQTTWithPublisher(ctx, func(pubCtx context.Context, msg *paho.Publish) error {
-		_, err := d.mqttSession.Publish(pubCtx, msg)
+		_, err := sess.Publish(pubCtx, msg)
 		return err
 	})
 }
@@ -1752,10 +1714,10 @@ func valueTypeForDescriptor(desc edgecontrol.ChannelDescriptor) string {
 }
 
 func (d *Daemon) publishOrSpool(ctx context.Context, topic string, qos byte, class EvidenceClass, payload []byte) {
-	if d.mqttSession != nil && d.mqttConnected.Load() {
+	if sess := d.getMQTTSession(); sess != nil && d.mqttConnected.Load() {
 		pubCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		started := time.Now()
-		_, err := d.mqttSession.Publish(pubCtx, &paho.Publish{
+		_, err := sess.Publish(pubCtx, &paho.Publish{
 			Topic:   topic,
 			QoS:     qos,
 			Payload: payload,

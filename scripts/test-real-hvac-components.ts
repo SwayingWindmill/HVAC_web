@@ -35,17 +35,17 @@ test('equipment state precedence: fault, then lock, then run state; a pending co
   assert.equal(resolveEquipmentStatus({ runState: 'GARBAGE' }).state, 'unknown');
 });
 
-test('every equipment state is readable without colour: surface, border, badge and word differ', () => {
+test('every equipment state is readable without colour: border, badge and word still differ', () => {
   const signatures = new Set(STATES.map((state) => {
     const style = equipmentTileStyle(state);
     return `${style.surface}|${style.border}|${style.badge}`;
   }));
   assert.equal(signatures.size, STATES.length, 'surface + border + badge must be unique per state');
   assert.equal(new Set(STATES.map((state) => EQUIPMENT_STATE_LABELS[state])).size, STATES.length);
-  // Running vs stopped differ by surface and border, never by colour (DESIGN.md §5.4).
-  assert.equal(equipmentTileStyle('running').tone, 'neutral');
+  // Running is green and stopped stays grey: a standby unit never takes a problem colour (DESIGN.md §5.4).
+  assert.equal(equipmentTileStyle('running').tone, 'running');
   assert.equal(equipmentTileStyle('stopped').tone, 'neutral');
-  assert.notEqual(equipmentTileStyle('running').surface, equipmentTileStyle('stopped').surface);
+  assert.notEqual(equipmentTileStyle('running').border, equipmentTileStyle('stopped').border);
   assert.deepEqual(STATES.filter((state) => equipmentTileStyle(state).tone === 'fault'), ['fault']);
   // The command clock never covers the fault or lock badge.
   assert.equal(commandBadgeCorner('running'), 'top-right');

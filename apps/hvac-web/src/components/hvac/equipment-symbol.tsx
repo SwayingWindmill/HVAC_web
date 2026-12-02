@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Clock3, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -32,22 +32,28 @@ const GLYPHS: Readonly<Record<EquipmentKind, string>> = {
   pipe: 'M1 9h22M1 15h22M8 12h8M13.5 9.8 16 12l-2.5 2.2',
 };
 
-// Running is a lit tile: secondary-foreground (zinc-700 in light) with a near-white glyph; in dark mode the same
-// tokens give a light tile with a dark glyph, so a running unit is always the brightest thing against the canvas.
-const SURFACE: Readonly<Record<EquipmentSurface, { readonly className: string; readonly style?: CSSProperties }>> = {
-  solid: { className: 'bg-secondary-foreground text-secondary shadow-[inset_0_1px_0_color-mix(in_oklab,var(--secondary)_22%,transparent)]' },
-  muted: { className: 'bg-muted text-muted-foreground' },
-  soft: { className: 'bg-destructive-soft text-destructive-text' },
-  hatch: { className: 'text-muted-foreground', style: { background: 'repeating-linear-gradient(135deg, var(--divider) 0 3px, var(--card) 3px 6px)' } },
-  none: { className: 'text-subtle-foreground' },
+// Soft fill, a solid border and the glyph in the same colour family: running green, fault red, locked amber.
+// Stopped is a grey dashed tile with a faded glyph; unknown is a dotted outline.
+const SURFACE: Readonly<Record<EquipmentSurface, string>> = {
+  running: 'bg-success-soft text-success-text',
+  muted: 'bg-muted text-muted-foreground',
+  fault: 'bg-destructive-soft text-destructive-text',
+  locked: 'bg-warning-soft text-warning-text',
+  none: 'text-subtle-foreground',
+};
+
+const SOLID_BORDER: Readonly<Record<EquipmentTileStyle['tone'], string>> = {
+  neutral: 'border-input-hover',
+  running: 'border-success',
+  fault: 'border-destructive',
+  locked: 'border-warning',
 };
 
 function borderClass(style: EquipmentTileStyle): string {
   if (style.border === 'none') return 'border-[1.5px] border-transparent';
-  if (style.tone === 'fault') return 'border-[1.5px] border-destructive';
   if (style.border === 'dashed') return 'border-[1.5px] border-dashed border-input-hover';
   if (style.border === 'dotted') return 'border-[1.5px] border-dotted border-input';
-  return 'border-[1.5px] border-input-hover';
+  return cn('border-[1.5px]', SOLID_BORDER[style.tone]);
 }
 
 const BADGE_BASE = 'absolute flex items-center justify-center rounded-full border-2 border-card';
@@ -73,11 +79,11 @@ export function EquipmentTile({ kind, status, size = 'md', title }: EquipmentTil
       data-commanding={status.commanding || undefined}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center rounded-xl',
-        surface.className,
+        surface,
         borderClass(style),
         status.commanding && 'ring-2 ring-primary ring-offset-2 ring-offset-card',
       )}
-      style={{ width: px, height: px, ...surface.style }}
+      style={{ width: px, height: px }}
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}
     >
       <svg viewBox="0 0 24 24" width={glyphPx} height={glyphPx} fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -87,7 +93,7 @@ export function EquipmentTile({ kind, status, size = 'md', title }: EquipmentTil
         <span className={cn(BADGE_BASE, BADGE_SIZE[size], '-top-1 -right-1 bg-destructive text-[10px] leading-none font-bold text-destructive-foreground')}>!</span>
       ) : null}
       {style.badge === 'lock' ? (
-        <span className={cn(BADGE_BASE, BADGE_SIZE[size], '-top-1 -right-1 bg-muted-foreground text-card')}>
+        <span className={cn(BADGE_BASE, BADGE_SIZE[size], '-top-1 -right-1 bg-warning text-card')}>
           <Lock strokeWidth={2.5} />
         </span>
       ) : null}
@@ -102,7 +108,9 @@ export function EquipmentTile({ kind, status, size = 'md', title }: EquipmentTil
 
 const STATE_TEXT: Readonly<Record<EquipmentTileStyle['tone'], string>> = {
   neutral: 'text-muted-foreground',
+  running: 'font-medium text-success-text',
   fault: 'font-medium text-destructive-text',
+  locked: 'font-medium text-warning-text',
 };
 
 export interface EquipmentSymbolProps {
@@ -130,7 +138,7 @@ export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel,
       <EquipmentTile kind={kind} status={status} size={size} />
       <span className="flex min-w-0 flex-col">
         {name ? <span className="truncate text-sm leading-5 font-medium text-foreground">{name}</span> : null}
-        <span className={cn('text-xs', status.state === 'running' ? 'font-medium text-foreground' : STATE_TEXT[style.tone])}>
+        <span className={cn('text-xs', STATE_TEXT[style.tone])}>
           {equipmentStatusText({ state: status.state, commanding: false })}
           {status.commanding ? <span className="font-medium text-primary"> · {commandLabel ?? EQUIPMENT_COMMANDING_LABEL}</span> : null}
         </span>
@@ -155,7 +163,7 @@ export function EquipmentStateLegend({ states = LEGEND_STATES }: EquipmentStateL
         const surface = SURFACE[style.surface];
         return (
           <li key={state} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={cn('size-3 rounded-sm', surface.className, borderClass(style))} style={surface.style} />
+            <span aria-hidden="true" className={cn('size-3 rounded-sm', surface, borderClass(style))} />
             {EQUIPMENT_STATE_LABELS[state]}
           </li>
         );

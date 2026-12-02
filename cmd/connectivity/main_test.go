@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -42,6 +43,101 @@ func TestCredentialServerRejectsNonLoopbackSSHTunnelAddressFailClosed(t *testing
 	_, _, err := credentialServer(nil)
 	if !errors.Is(err, edgetunnel.ErrNonLoopbackAddress) {
 		t.Fatalf("expected ErrNonLoopbackAddress for 0.0.0.0:18822, got %v", err)
+	}
+}
+
+func TestCredentialServerRejectsNonLoopbackSSHControlAddressFailClosed(t *testing.T) {
+	t.Setenv("CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR", "0.0.0.0:18823")
+	_, _, err := credentialServer(nil)
+	if !errors.Is(err, edgetunnel.ErrNonLoopbackAddress) {
+		t.Fatalf("expected ErrNonLoopbackAddress for 0.0.0.0:18823, got %v", err)
+	}
+}
+
+func writeTestSelfSignedCAAndPair(t *testing.T, dir, prefix, cn string, isCA bool) (certPath, keyPath string) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	ku := x509.KeyUsageDigitalSignature
+	if isCA {
+		ku |= x509.KeyUsageCertSign | x509.KeyUsageCRLSign
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: cn},
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              ku,
+		BasicConstraintsValid: true,
+		IsCA:                  isCA,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPath = filepath.Join(dir, prefix+".crt")
+	keyPath = filepath.Join(dir, prefix+".key")
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return certPath, keyPath
+}
+
+func freeLoopbackAddrForTest(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	return addr
+}
+
+func TestCredentialServerSSHOnlyForbidsPort1880AndEnablesSSHControl(t *testing.T) {
+	dir := t.TempDir()
+	caCert, caKey := writeTestSelfSignedCAAndPair(t, dir, "ca", "test-ca", true)
+	srvCert, srvKey := writeTestSelfSignedCAAndPair(t, dir, "srv", "connectivity", false)
+
+	sshLoopback := freeLoopbackAddrForTest(t)
+	sshControl := freeLoopbackAddrForTest(t)
+	t.Setenv("CONNECTIVITY_SERVER_CERT", srvCert)
+	t.Setenv("CONNECTIVITY_SERVER_KEY", srvKey)
+	t.Setenv("CONNECTIVITY_TLS_CERT", srvCert)
+	t.Setenv("CONNECTIVITY_TLS_KEY", srvKey)
+	t.Setenv("CONNECTIVITY_CA", caCert)
+	t.Setenv("GATEWAY_CA_CERT", caCert)
+	t.Setenv("GATEWAY_CA_KEY", caKey)
+	t.Setenv("CONNECTIVITY_IAM_CERT", caCert)
+	t.Setenv("CONNECTIVITY_TUNNEL_LOOPBACK_ADDR", "")
+	t.Setenv("CONNECTIVITY_TUNNEL_SSH_LOOPBACK_ADDR", sshLoopback)
+	t.Setenv("CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR", sshControl)
+
+	_, hub, err := credentialServer(nil)
+	if err != nil {
+		t.Fatalf("credentialServer: %v", err)
+	}
+	defer hub.Close()
+
+	if _, err := hub.OpenStream(context.Background(), "", edgetunnel.AllowedTargetPort); !errors.Is(err, edgetunnel.ErrPortForbidden) {
+		t.Fatalf("port 1880 must be forbidden when CONNECTIVITY_TUNNEL_LOOPBACK_ADDR is empty, got %v", err)
+	}
+	sessions, err := edgetunnel.ListTunnelSessions(context.Background(), sshControl)
+	if err != nil {
+		t.Fatalf("ListTunnelSessions(%s): %v", sshControl, err)
+	}
+	if len(sessions) != 0 {
+		t.Fatalf("expected 0 sessions initially, got %+v", sessions)
 	}
 }
 
@@ -436,6 +532,15 @@ func TestSharedSessionConfigAndOutOfOrderLWTKeepsGatewayOnline(t *testing.T) {
 	}
 	if !presence.IsOnline(gwID) || presence.Count() != 1 {
 		t.Fatal("delayed old-session LWT must not flip reconnected gateway offline")
+	}
+
+	// Active session's own pre-baked LWT (lower sequence than GATEWAY_CONNECTED) MUST flip presence offline.
+	activeLWTPayload := `{"schemaVersion":"2.0","messageId":"0194f000-4000-7000-8000-000000000003","gatewayId":"` + gwID + `","timestamp":1730000002000,"sequence":0,"payload":{"eventType":"LWT","sourceType":"GATEWAY","sourceId":"` + gwID + `","eventTime":1730000002000,"severity":"WARNING","data":{"sessionId":"0194f000-5000-7000-8000-000000000002","reason":"broker_connection_lost"}}}`
+	if _, err := processor.Process(context.Background(), "hvac/v1/"+gwID+"/up/event", []byte(activeLWTPayload)); err != nil {
+		t.Fatalf("active session LWT event failed: %v", err)
+	}
+	if presence.IsOnline(gwID) || presence.Count() != 0 {
+		t.Fatal("active session pre-baked LWT must mark gateway offline and decrement online count to 0")
 	}
 }
 

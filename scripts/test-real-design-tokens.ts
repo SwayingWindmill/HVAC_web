@@ -316,6 +316,19 @@ test('design system check passes on the repository and rejects violations across
       join(sandbox, 'apps/hvac-web/src/features/integrations/RegisterCodes.tsx'),
       'export const RegisterCodes = ({ r }: { r: { pointCode: string } }) => <span>{r.pointCode}</span>;\n',
     );
+    // The two layouts that shipped on the realtime and control pages and ended one column above the other.
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/control/BadLayout.tsx'),
+      'export const Rail = () => <div className="grid items-start gap-4 @4xl/main:grid-cols-[minmax(0,1fr)_352px]" />;\n'
+        + 'export const Flow = () => <div className="grid items-start @6xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]" />;\n'
+        + 'export const Units = () => <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]" />;\n'
+        + 'export const Cards = () => <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] grid-cols-[120px_minmax(0,1fr)]" />;\n',
+    );
+    mkdirSync(join(sandbox, 'apps/hvac-web/src/components/hvac'), { recursive: true });
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/components/hvac/page-skeleton.tsx'),
+      'export const MainWithAside = () => <div className="grid @4xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]" />;\n',
+    );
     mkdirSync(join(sandbox, 'apps/hvac-web/src/blocks/page-header'), { recursive: true });
     writeFileSync(
       join(sandbox, 'apps/hvac-web/src/blocks/page-header/page-header.tsx'),
@@ -400,6 +413,11 @@ test('design system check passes on the repository and rejects violations across
     assert.equal(errors.some((entry: string) => entry.includes('size="sm" is below')), false);
     assert.equal(errors.some((entry: string) => entry.includes('features/integrations/RegisterCodes.tsx')), false);
     assert.equal(errors.some((entry: string) => entry.includes('blocks/page-header/page-header.tsx')), false);
+    assert.ok(errors.some((entry: string) => entry.includes('BadLayout.tsx:1 `grid-cols-[minmax(0,1fr)_352px]` hand-writes the main view + right column; use `MainWithAside`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadLayout.tsx:2 `grid-cols-[minmax(0,1fr)_var(--aside-width)]` hand-writes the main view + right column')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadLayout.tsx:3 `grid-cols-[repeat(auto-fit,minmax(200px,1fr))]` stretches a lone item across the row')));
+    assert.equal(errors.some((entry: string) => entry.includes('BadLayout.tsx:4')), false);
+    assert.equal(errors.some((entry: string) => entry.includes('components/hvac/page-skeleton.tsx')), false);
 
     writeFileSync(
       join(sandbox, 'scripts/web-as-cast-baseline.json'),

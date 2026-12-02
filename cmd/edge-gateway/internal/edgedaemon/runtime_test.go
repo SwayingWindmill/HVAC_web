@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -1051,5 +1052,70 @@ func TestDaemonMQTTMaintenanceDrainsSpoolWithoutObserverRecursion(t *testing.T) 
 	}
 	if len(daemon.Spool().Pending()) != 0 {
 		t.Fatalf("expected spool empty after maintenance drain, got %d", len(daemon.Spool().Pending()))
+	}
+}
+
+func TestNewDaemonQuarantinesCorruptAuxiliaryStateAndStartsOnline(t *testing.T) {
+	stateDir := t.TempDir()
+	now := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
+
+	if err := os.MkdirAll(filepath.Join(stateDir, "timedata"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stateDir, "timedata", "meta.json"), []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(stateDir, "spool"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Corrupt line before EOF must fail WAL recovery and trigger quarantine self-healing.
+	if err := os.WriteFile(filepath.Join(stateDir, "spool", "mqtt-spool.wal"), []byte("{corrupt-line\n{\"op\":\"admit\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stateDir, "timedata-resend-cursor.json"), []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stateDir, "config-shadow.json"), []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, ts := range []string{"1000000000001", "1000000000002", "1000000000003", "1000000000004"} {
+		if err := os.WriteFile(filepath.Join(stateDir, "config-shadow.json.corrupt-"+ts), []byte("{old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cfg := Config{
+		GatewayID: "01a14000-4000-7000-8000-000000000100",
+		StateDir:  stateDir,
+	}
+	cfg.ApplyDefaults("0.1.6")
+
+	daemon, err := NewDaemon(cfg, DaemonOptions{Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("NewDaemon failed despite auxiliary state quarantine: %v", err)
+	}
+	defer func() { _ = daemon.Close() }()
+
+	if _, err := daemon.StepCycle(t.Context()); err != nil {
+		t.Fatalf("StepCycle after quarantine recovery failed: %v", err)
+	}
+
+	for _, prefix := range []string{"timedata.corrupt-", "spool.corrupt-", "timedata-resend-cursor.json.corrupt-"} {
+		matches, globErr := filepath.Glob(filepath.Join(stateDir, prefix+"*"))
+		if globErr != nil || len(matches) != 1 {
+			t.Fatalf("expected 1 backup matching %s*, got %v (err=%v)", prefix, matches, globErr)
+		}
+	}
+
+	shadowBackups, globErr := filepath.Glob(filepath.Join(stateDir, "config-shadow.json.corrupt-*"))
+	if globErr != nil {
+		t.Fatal(globErr)
+	}
+	slices.Sort(shadowBackups)
+	if len(shadowBackups) != maxCorruptStateBackups {
+		t.Fatalf("shadow corrupt backups = %v (len=%d), want capped at %d", shadowBackups, len(shadowBackups), maxCorruptStateBackups)
+	}
+	if strings.HasSuffix(shadowBackups[0], "1000000000001") || strings.HasSuffix(shadowBackups[0], "1000000000002") {
+		t.Fatalf("expected oldest corrupt backups pruned, got %v", shadowBackups)
 	}
 }

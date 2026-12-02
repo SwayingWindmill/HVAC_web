@@ -17,15 +17,19 @@ test('the overview compares today with yesterday, shows the live plant and open 
   await expect(page).toHaveURL(/metric=cop/);
   await expect(energy.getByRole('tab', { name: /今日综合能效/ })).toHaveAttribute('aria-selected', 'true');
 
-  const plant = page.getByRole('region', { name: '冷站实时' });
-  await expect(plant).toContainText('211.9kW');
-  await expect(plant).toContainText('瞬时制冷量864kW');
-  await expect(plant.getByRole('region', { name: '主要设备' })).toContainText('4 / 4 台运行');
+  // The answer comes first: what waits, then four numbers on how the plant and today's energy stand.
+  await expect(page.locator('[data-slot="page-status"]')).toContainText('项需要处理');
+  const numbers = page.locator('[data-slot="page-metrics"]');
+  await expect(numbers).toContainText('冷站功率 · 此刻211.9kW');
+  await expect(numbers).toContainText('瞬时制冷量 · 此刻864kW');
+  await expect(numbers).toContainText('今日用电 918.9 kWh');
+  await expect(numbers).toContainText('主要设备运行4 / 4');
   // The gateway is how the plant reaches the platform, not plant equipment.
-  await expect(plant).toContainText('8 / 8 在线');
-  await expect(plant).toContainText('24.1°C');
+  await expect(numbers).toContainText('8 / 8 在线');
 
-  await expect(page.getByRole('region', { name: '近 7 天逐时用电' })).toContainText('6,433kWh');
+  const plant = page.getByRole('region', { name: '冷站此刻' });
+  await expect(plant.getByRole('region', { name: '水路读数' })).toContainText('冷冻水供水');
+  await expect(plant.getByRole('region', { name: '主要设备' }).getByRole('group')).toHaveCount(4);
 
   // Alarms, findings and work orders wait in one list, most severe first.
   const queue = page.getByRole('region', { name: '需要处理' });

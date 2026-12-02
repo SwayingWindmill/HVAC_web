@@ -9,17 +9,18 @@ description: "Establish, operate, and troubleshoot SSH Linux access to EG8200 ed
 
 ## 1. 架构与代码定位
 
-EG8200 侧 `hvac-edge-gateway` 守护进程（或在未退场网关上的 Node-RED `tab-platform-tunnel`）主动向平台 `:443/gateway/v1/tunnel` 发起 `Upgrade: hvac-gateway-tunnel/v1` 双向 TLS 长连接 -> 平台 `nginx` 校验网关证书并通过 `X-Gateway-Client-Cert` 转发给 `connectivity:8448` -> 宿主机 `systemd` 回环套接字按需桥接至网关本机端口：
+EG8200 侧独立反向隧道底座 `hvac-edge-tunnel`（或未切流旧版本 `hvac-edge-gateway` / Node-RED `tab-platform-tunnel`）主动向平台 `:443/gateway/v1/tunnel` 发起 `Upgrade: hvac-gateway-tunnel/v1` 双向 TLS 长连接 -> 平台 `nginx` 校验网关证书并通过 `X-Gateway-Client-Cert` 转发给 `connectivity:8448` -> 宿主机 `systemd` 回环套接字按需桥接至网关本机端口：
 
 - `127.0.0.1:18800` -> 网关 `127.0.0.1:1880`（旧 Node-RED 管理端，服务端 `CONNECTIVITY_TUNNEL_LOOPBACK_ADDR` 默认关闭，仅在未切流网关引导时按需启用）
-- `127.0.0.1:18822` -> 网关 `127.0.0.1:22`（SSH，默认关闭，需双端同时放行后才可用）
+- `127.0.0.1:18822` -> 网关 `127.0.0.1:22`（默认/单网关 SSH 回环，默认关闭，需双端同时放行后才可用）
+- `CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR`（如容器内 `127.0.0.1:18823`）：容器回环专属多网关 SSH 控制面，支持免改端口列出在线隧道会话与按指定网关 ID 建连
 
 | 组件 | 仓库路径与关键符号 | 作用 |
 | --- | --- | --- |
-| 服务端隧道白名单与回环监听器 | `libs/edgetunnel/tunnel.go`（`AllowedTargetPort = 1880`、`SSHTargetPort = 22`、`IsSupportedTargetPort`、`WithAllowedTargetPorts`、`StartLoopbackListenerForPort`） | 仅允许 `{1880, 22}`；`OpenStream` 按允许集合 fail-closed 拦截其他端口 |
-| 运行时开关与回环地址校验 | `cmd/connectivity/credential_runtime.go`（`CONNECTIVITY_TUNNEL_SSH_LOOPBACK_ADDR`、`ValidateLoopbackAddr`） | 环境变量默认留空关闭；启用时拒绝 `0.0.0.0` 与 `:0` |
+| 服务端隧道白名单、多路复用与控制面 | `libs/edgetunnel/{tunnel.go,edge_mux.go,control_loopback.go}`（`AllowedTargetPort = 1880`、`SSHTargetPort = 22`、`WithAllowedTargetPorts`、`StartLoopbackListenerForPort`、`StartSSHControlLoopbackListener`、`RunGatewaySSHStdioBridge`、`ListTunnelSessions`） | 仅允许 `{1880, 22}`；`OpenStream` 按允许集合与证书有效期 fail-closed 拦截 |
+| 运行时开关、CLI 多网关路由与回环校验 | `cmd/connectivity/{credential_runtime.go,main.go}`（`CONNECTIVITY_TUNNEL_SSH_LOOPBACK_ADDR`、`CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR`、`-tunnel-list`、`-tunnel-gateway`） | 环境变量默认留空关闭；启用时拒绝 `0.0.0.0` 与 `:0` |
 | Compose 与主机 systemd 模板 | `deploy/platform/phase1/compose.yaml`、`deploy/platform/phase1/systemd/hvac-gateway-ssh-loopback.{socket,@.service}` | 透传环境变量并限定仅宿主机 `127.0.0.1:18822` 拉起 `-tunnel-stdio 127.0.0.1:18822` |
-| 网关侧隧道客户端 | `cmd/edge-gateway/internal/edgedaemon/tunnel_client.go`（`AllowedTargetPorts: [22]`） | 网关本机端口映射表，拒绝白名单外端口并避免发往本机无效建连 |
+| 独立极简隧道救生艇与底座 | `cmd/edge-tunnel/`、`libs/edgelifeline/`、`deploy/edge-tunnel/`（`/opt/hvac-edge-tunnel/hvac-edge-tunnel`、`hvac-edge-tunnel.service`） | 与 `edge-gateway` 业务和 OTA 周期完全解耦，单写负责 14 天双 CA 证书续签与 `[22]` SSH 隧道 |
 | SSH 建流审计表 | `infra/connectivity/postgres/init/gateway-tunnel-audit.sql`（`connectivity.gateway_tunnel_audit`） | 记录 `SESSION_OPENED`、`SESSION_CLOSED`、`STREAM_OPENED`、`STREAM_REJECTED`（含 `target_port` 与流量字节数） |
 
 ## 2. 已验证的 EG8200 硬件与系统基线（松雅轩现场）
@@ -37,12 +38,17 @@ EG8200 侧 `hvac-edge-gateway` 守护进程（或在未退场网关上的 Node-R
 
 ## 3. 已开通站点的日常连接、按需开关与核验
 
-1. **通过平台跳板机非交互 SSH 登录或执行命令**（从 Windows PowerShell 或 WSL 均可执行，网关和服务器公网均不暴露 `22` 端口通道）：
+1. **通过平台跳板机非交互 SSH 登录或执行命令**（单/默认网关从 Windows PowerShell 或 WSL 直接走 `18822`，网关和服务器公网均不暴露 `22` 端口通道）：
    ```bash
    ssh -n -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -J <运维账号>@<平台服务器> -p 18822 root@127.0.0.1 'uname -a'
    ```
    如需进入交互式终端，去掉 `-n` 和远端命令参数即可。
-2. **在平台服务器按需关闭或重新开启 SSH 通道**（不影响网关其他反向隧道通道）：
+2. **多网关场景下列出在线隧道并按网关 ID 免配置直连 SSH**（在平台启用 `CONNECTIVITY_TUNNEL_SSH_CONTROL_ADDR` 后可用，无需为每台网关分配固定宿主机端口或重启 `connectivity`）：
+   ```bash
+   docker exec hvac-platform-connectivity-1 /service -tunnel-list
+   ssh -o BatchMode=yes -o ConnectTimeout=8 -o ProxyCommand="ssh -i ~/.ssh/id_ed25519 <运维账号>@<平台服务器> docker exec -i hvac-platform-connectivity-1 /service -tunnel-gateway <GATEWAY_UUID>" root@eg8200 'uname -a'
+   ```
+3. **在平台服务器按需关闭或重新开启 SSH 通道**（不影响网关其他反向隧道通道）：
    ```bash
    sudo systemctl stop hvac-gateway-ssh-loopback.socket
    sudo systemctl start hvac-gateway-ssh-loopback.socket

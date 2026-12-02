@@ -14,9 +14,9 @@ export interface PageHeaderProps {
 /** The one page title of a route Surface, with its description and local actions. */
 export function PageHeader({ title, description, meta, actions }: PageHeaderProps) {
   return (
-    <header className="flex items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex items-center gap-2.5">
+    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h1 className="text-display font-bold text-foreground">{title}</h1>
           {meta}
         </div>

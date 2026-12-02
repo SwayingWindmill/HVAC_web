@@ -536,3 +536,93 @@ func TestFileTimedataBoundsMaxAgeAndPreservesNextSequenceWhenAllExpired(t *testi
 		t.Fatalf("unexpected Latest after post-expiry append: %+v ok=%v", latest, ok)
 	}
 }
+
+func TestFileTimedataOpenCleansOrphanTmpAndDefersSmallExcessCompact(t *testing.T) {
+	dir := t.TempDir()
+	const seedRecords = 2100
+	const reopenMaxRecords = 2050
+
+	store, err := OpenFileTimedataWithOptions(dir, PriorityLow, FileTimedataOptions{
+		MaxRecords:   5000,
+		MaxDiskBytes: 32 << 20,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := NewRuntime()
+	desc := timedataDescriptor("chiller01", "Power", "point-power", PriorityHigh, AccessReadOnly)
+	if err := rt.Register(desc); err != nil {
+		t.Fatal(err)
+	}
+
+	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for i := 1; i <= seedRecords; i++ {
+		at := base.Add(time.Duration(i) * time.Second)
+		_ = rt.PublishNext(desc.Address(), Sample{Value: DoubleValue(float64(i)), Quality: QualityGood, ObservedAt: at, Sequence: uint64(i)})
+		if _, err := store.RecordImage(rt.SwitchProcessImage(at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	orphanTmpPath := filepath.Join(dir, "history.jsonl.tmp")
+	if err := os.WriteFile(orphanTmpPath, []byte(`{"partial":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenFileTimedataWithOptions(dir, PriorityLow, FileTimedataOptions{
+		MaxRecords:   reopenMaxRecords,
+		MaxDiskBytes: 32 << 20,
+	})
+	if err != nil {
+		t.Fatalf("reopen FileTimedata: %v", err)
+	}
+	if _, statErr := os.Stat(orphanTmpPath); !os.IsNotExist(statErr) {
+		t.Fatalf("expected orphan %s to be removed on open, statErr=%v", orphanTmpPath, statErr)
+	}
+
+	memRecs, err := reopened.QueryAfterSequence(0, 5000, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(memRecs) != reopenMaxRecords || memRecs[0].Sequence != 51 || memRecs[len(memRecs)-1].Sequence != seedRecords {
+		t.Fatalf("in-memory retained count=%d range=[%d..%d], want %d [51..%d]",
+			len(memRecs), memRecs[0].Sequence, memRecs[len(memRecs)-1].Sequence, reopenMaxRecords, seedRecords)
+	}
+
+	// Small excess (50 < max(256, 2050/10)=256) should skip blocking disk compaction on cold start.
+	rawBeforeBatch, err := os.ReadFile(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(rawBeforeBatch)), "\n"); len(lines) != seedRecords {
+		t.Fatalf("expected cold-start to defer small excess disk rewrite (lines=%d, want %d)", len(lines), seedRecords)
+	}
+
+	// Appending 206 more records crosses evictedOnDisk=256 and triggers buffered compaction.
+	for i := seedRecords + 1; i <= seedRecords+206; i++ {
+		at := base.Add(time.Duration(i) * time.Second)
+		_ = rt.PublishNext(desc.Address(), Sample{Value: DoubleValue(float64(i)), Quality: QualityGood, ObservedAt: at, Sequence: uint64(i)})
+		if _, err := reopened.RecordImage(rt.SwitchProcessImage(at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rawCompacted, err := os.ReadFile(filepath.Join(dir, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSpace(string(rawCompacted)), "\n"); len(lines) != reopenMaxRecords {
+		t.Fatalf("compacted history.jsonl lines = %d, want %d", len(lines), reopenMaxRecords)
+	}
+
+	reopened2, err := OpenFileTimedataWithOptions(dir, PriorityLow, FileTimedataOptions{
+		MaxRecords:   reopenMaxRecords,
+		MaxDiskBytes: 32 << 20,
+	})
+	if err != nil {
+		t.Fatalf("second reopen after buffered compaction failed: %v", err)
+	}
+	if reopened2.LatestSequence() != seedRecords+206 {
+		t.Fatalf("LatestSequence after buffered compaction reopen = %d, want %d", reopened2.LatestSequence(), seedRecords+206)
+	}
+}

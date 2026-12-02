@@ -201,6 +201,21 @@ func TestCertificateAuthorityCreateCRLAndSerialHex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("authority.issue: %v", err)
 	}
+	wantNotBefore := now.Add(-5 * time.Minute)
+	if !cert.NotBefore.Equal(wantNotBefore) {
+		t.Fatalf("issued cert NotBefore = %s, want %s (5m clock-skew backdate)", cert.NotBefore, wantNotBefore)
+	}
+	testRoots := x509.NewCertPool()
+	if !testRoots.AppendCertsFromPEM(caPEM) {
+		t.Fatal("failed to parse CA PEM")
+	}
+	if _, verifyErr := cert.Verify(x509.VerifyOptions{
+		Roots:       testRoots,
+		CurrentTime: now.Add(-2 * time.Second),
+		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}); verifyErr != nil {
+		t.Fatalf("issued cert failed 2s behind verify: %v", verifyErr)
+	}
 	wantSerial := strings.ToLower(cert.SerialNumber.Text(16))
 	if issued.SerialNumber != wantSerial || issued.SerialNumber == "" {
 		t.Fatalf("issued.SerialNumber=%q, want %q", issued.SerialNumber, wantSerial)

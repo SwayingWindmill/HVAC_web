@@ -54,6 +54,7 @@ import {
   validateSiteBuildingPlan,
 } from './lib/site-building-plan.ts';
 import { tpl } from './lib/site-onboarding-templates.ts';
+import { normalRangeSqlValues, validatePointFields } from './lib/site-onboarding-points.ts';
 
 export { ASSET_RELATIONSHIP_ROLES, SEMANTIC_ROLES, SUBJECT_BINDING_LIFECYCLE };
 
@@ -428,7 +429,7 @@ export function buildOnboardingSql(profile, options = {}) {
     const interval = point.device.sampleSeconds * 1000;
     const writable = point.pointType === 'COMMAND' && point.writable !== false;
     const meta = enrichPowerPointMetadata(buildPointSourceMetadata(point, devicesByCode), point, platesByAssetId);
-    return `(${sqlLiteral(point.id)}, ${tenant}, ${siteId}, ${sqlLiteral(point.device.id)}, NULL, ${sqlLiteral(point.code)}, ${sqlLiteral(point.sourceKey ?? point.code)}, ${sqlLiteral(point.name)}, ${sqlLiteral(point.pointType)}, ${sqlLiteral(point.valueType)}, ${point.unit ? sqlLiteral(point.unit) : 'NULL'}, ${writable}, ${interval}, ${interval}, ${interval * 3}, ${sqlJson(meta)}, ${sqlLiteral(pointStatus(point))}, 1, clock_timestamp(), clock_timestamp(), NULL, NULL, ${point.pointType === 'COUNTER' ? "'RESET_TO_ZERO'" : 'NULL'}, NULL)`;
+    return `(${sqlLiteral(point.id)}, ${tenant}, ${siteId}, ${sqlLiteral(point.device.id)}, NULL, ${sqlLiteral(point.code)}, ${sqlLiteral(point.sourceKey ?? point.code)}, ${sqlLiteral(point.name)}, ${sqlLiteral(point.pointType)}, ${sqlLiteral(point.valueType)}, ${point.unit ? sqlLiteral(point.unit) : 'NULL'}, ${writable}, ${interval}, ${interval}, ${interval * 3}, ${sqlJson(meta)}, ${sqlLiteral(pointStatus(point))}, 1, clock_timestamp(), clock_timestamp(), NULL, NULL, ${point.pointType === 'COUNTER' ? "'RESET_TO_ZERO'" : 'NULL'}, NULL, ${normalRangeSqlValues(point)})`;
   }).join(',\n');
   // A point describes the machine it measures, else the Site. The binding carries the point's
   // status, so a point the site file marks INACTIVE (no probe wired) is not a current binding.
@@ -478,9 +479,9 @@ ${deviceBindingRows ? `INSERT INTO core_registry.device_bindings (id, site_id, d
 ${deviceBindingRows}
 ON CONFLICT (id) ${updateWhenChanged('device_bindings', [...fromFile('device_id', 'asset_id', 'binding_role'), ...CURRENT])};
 ` : ''}
-INSERT INTO core_registry.telemetry_points (id, tenant_id, site_id, reporting_device_id, sensor_id, point_code, source_key, display_name, point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, source_metadata, status, revision, created_at, updated_at, point_template_id, template_version_id, counter_decrease_mode, counter_rollover_modulus) VALUES
+INSERT INTO core_registry.telemetry_points (id, tenant_id, site_id, reporting_device_id, sensor_id, point_code, source_key, display_name, point_type, value_type, unit, writable, sample_interval_ms, publish_interval_ms, stale_after_ms, source_metadata, status, revision, created_at, updated_at, point_template_id, template_version_id, counter_decrease_mode, counter_rollover_modulus, normal_min, normal_max) VALUES
 ${pointRows}
-ON CONFLICT (id) ${updateWhenChanged('telemetry_points', fromFile('point_code', 'source_key', 'display_name', 'point_type', 'value_type', 'unit', 'writable', 'sample_interval_ms', 'publish_interval_ms', 'stale_after_ms', 'source_metadata', 'counter_decrease_mode', 'status'))};
+ON CONFLICT (id) ${updateWhenChanged('telemetry_points', fromFile('point_code', 'source_key', 'display_name', 'point_type', 'value_type', 'unit', 'writable', 'sample_interval_ms', 'publish_interval_ms', 'stale_after_ms', 'source_metadata', 'counter_decrease_mode', 'normal_min', 'normal_max', 'status'))};
 
 ${pointSubjectBindingsSql}
 
@@ -961,12 +962,7 @@ export function checkSiteFile(profile, alarmRules = null) {
   const devicesByCode = new Map(devices.map((device) => [device.code, device]));
   for (const device of devices) {
     for (const point of device.points) {
-      if (point.critical != null && typeof point.critical !== 'boolean') {
-        problems.push(`${device.code}/${point.code}: critical must be true or false`);
-      } else if (point.critical) {
-        if (pointStatus(point) !== 'ACTIVE') problems.push(`${device.code}/${point.code}: critical point must be ACTIVE`);
-        if (point.from) problems.push(`${device.code}/${point.code}: critical point cannot copy from another device`);
-      }
+      validatePointFields(device.code, point, pointStatus(point), problems);
       if (point.qualityProfile && pointStatus(point) === 'ACTIVE') {
         if (!profile.qualityProfiles?.[point.qualityProfile]) problems.push(`${device.code}/${point.code} names unknown quality profile ${point.qualityProfile}`);
         const named = profile.qualityProfiles?.[point.qualityProfile];

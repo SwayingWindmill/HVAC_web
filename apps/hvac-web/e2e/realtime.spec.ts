@@ -481,11 +481,12 @@ test('deduplicates dual-bound chiller assets and excludes PROVISIONAL_READINGS h
   await expect(inspector.getByRole('region', { name: '接入设备' })).toContainText('1# 螺杆主机控制器');
   await expect(inspector).toContainText('12 个点位');
 
-  // 2. Overview card: 4 physical machines running out of 4, while online count reflects all 11 endpoints.
+  // 2. Overview numbers: 4 physical machines running out of 4, while online count reflects all 11 endpoints.
   await page.goto(`/overview?site=${SITE_ID}`);
-  const overviewPlant = page.getByRole('region', { name: '冷站实时' });
-  await expect(overviewPlant.getByRole('region', { name: '主要设备' })).toContainText('4 / 4 台运行');
-  await expect(overviewPlant).toContainText('11 / 11 在线');
+  const overviewNumbers = page.locator('[data-slot="page-metrics"]');
+  await expect(overviewNumbers).toContainText('主要设备运行4 / 4');
+  await expect(overviewNumbers).toContainText('11 / 11 在线');
+  await expect(page.getByRole('region', { name: '冷站此刻' }).getByRole('group', { name: /^冷水机组 1 台运行，共 1 台$/ })).toBeVisible();
 
   // 3. Systems & Devices wall: single CHILLER-01 tile showing 2 bound devices under 冷站主设备.
   await page.goto(`/operations/systems-devices?site=${SITE_ID}`);

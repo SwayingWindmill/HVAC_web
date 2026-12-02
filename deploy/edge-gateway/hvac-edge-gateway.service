@@ -3,10 +3,14 @@ Description=HVAC Edge Gateway Daemon
 Documentation=https://github.com/SwayingWindmill/HVAC_web/tree/main/deploy/edge-gateway
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=notify
+TimeoutStartSec=120
+TimeoutStopSec=30
 WatchdogSec=30
+OOMScoreAdjust=-500
 User=root
 WorkingDirectory=/opt/hvac-edge-gateway
 ExecStartPre=/opt/hvac-edge-gateway/ota-boot-guard.sh pre-start

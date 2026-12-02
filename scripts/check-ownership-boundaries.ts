@@ -783,9 +783,16 @@ export const checkPeerModuleImportsInFile = (filePath: string, content: string):
   return violations;
 };
 
+const edgePopForbiddenReason = 'libs/edgepop must remain pure standard-library zero-dependency';
+const edgeLifelineAllowedUnits = new Set(['libs/edgetunnel', 'libs/edgepop', 'libs/uuidv7']);
+const edgeTunnelAllowedUnits = new Set(['libs/edgetunnel', 'libs/edgepop', 'libs/edgelifeline', 'libs/uuidv7']);
+
 /**
  * Enforces downward-only Go package layering:
  * - libs/* must not import modules/*, services/*, cmd/*, or tools/*
+ * - libs/edgepop (non-test) must not import any repository packages
+ * - libs/edgelifeline (non-test) may import only libs/{edgetunnel,edgepop,uuidv7}
+ * - cmd/edge-tunnel (non-test) may import only libs/{edgetunnel,edgepop,edgelifeline,uuidv7}
  * - modules/* and services/* must not import cmd/* or tools/*
  * - cmd/<A> must not import sibling cmd/<B> or tools/*
  * - cmd/edge-gateway (non-test) and tools/* must not import modules/* or services/*
@@ -812,10 +819,16 @@ export const checkGoLayerImportsInFile = (filePath: string, content: string): Bo
     let reason = '';
     if (callerLayer === 'libs' && (targetLayer === 'modules' || targetLayer === 'services' || targetLayer === 'cmd' || targetLayer === 'tools')) {
       reason = `libs/* must stay domain-foundational and cannot depend upward on ${targetLayer}/*`;
+    } else if (callerUnit === 'libs/edgepop' && isNonTestGoFile(normalizedPath)) {
+      reason = `${edgePopForbiddenReason} (cannot import ${targetUnit})`;
+    } else if (callerUnit === 'libs/edgelifeline' && isNonTestGoFile(normalizedPath) && !edgeLifelineAllowedUnits.has(targetUnit)) {
+      reason = `lifeline library ${callerUnit} cannot import ${targetUnit} (keep decoupled from edgecontrol/mqttclient/business packages)`;
     } else if ((callerLayer === 'modules' || callerLayer === 'services') && (targetLayer === 'cmd' || targetLayer === 'tools')) {
       reason = `${callerLayer}/* cannot depend upward on executable ${targetLayer}/*`;
     } else if (callerLayer === 'cmd' && ((targetLayer === 'cmd' && targetUnit !== callerUnit) || targetLayer === 'tools')) {
       reason = `executable ${callerUnit} cannot import ${targetLayer === 'tools' ? 'tools/*' : `sibling ${targetUnit}`}`;
+    } else if (callerUnit === 'cmd/edge-tunnel' && isNonTestGoFile(normalizedPath) && !edgeTunnelAllowedUnits.has(targetUnit)) {
+      reason = `minimal tunnel daemon ${callerUnit} cannot import ${targetUnit} (only libs/{edgetunnel,edgepop,edgelifeline,uuidv7} allowed)`;
     } else if (
       callerUnit === 'cmd/edge-gateway'
       && isNonTestGoFile(normalizedPath)

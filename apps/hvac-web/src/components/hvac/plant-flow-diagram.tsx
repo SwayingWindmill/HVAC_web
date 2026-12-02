@@ -147,9 +147,10 @@ const LAYOUT = {
 export function PlantLoopDiagram({ condenser, chilled, chillers, terminals }: PlantLoopDiagramProps) {
   const layout = condenser ? LAYOUT.withCondenser : LAYOUT.chilledOnly;
   return (
-    <div className="overflow-x-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
+      {/* The loop row takes the panel's spare height, so a panel stretched beside a taller aside draws longer loops instead of an empty strip. */}
       <div
-        className={cn('relative grid min-w-[744px] grid-rows-[48px_24px_minmax(184px,auto)_24px_76px] px-4 pt-3 pb-4', layout.grid)}
+        className={cn('relative grid min-w-[744px] flex-1 grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px] px-4 pt-3 pb-4', layout.grid)}
         style={{ backgroundImage: 'radial-gradient(var(--border) 1px, transparent 1.2px)', backgroundSize: '16px 16px', backgroundPosition: '8px 8px' }}
       >
         {condenser ? (

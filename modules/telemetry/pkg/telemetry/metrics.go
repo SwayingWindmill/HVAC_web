@@ -4,11 +4,14 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/quanlaihe/hvac-web/libs/observability"
 	"github.com/quanlaihe/hvac-web/modules/telemetry/pkg/telemetryapi"
 )
+
+const snapshotAgeOutcomeStaleTTL = 2 * time.Minute
 
 const (
 	HistoryOutboxStatePending    = "pending"
@@ -269,8 +272,10 @@ func normalizeColdArchiveOutcome(outcome string) (string, bool) {
 }
 
 type s2Metrics struct {
-	registry *observability.Registry
-	now      func() time.Time
+	registry              *observability.Registry
+	now                   func() time.Time
+	mu                    sync.Mutex
+	lastSnapshotOutcomeAt map[string]time.Time
 }
 
 type statusCaptureWriter struct {
@@ -385,17 +390,25 @@ func (metrics *s2Metrics) observeSnapshot(snapshot telemetryapi.DeviceObservatio
 	if metrics == nil || metrics.registry == nil {
 		return
 	}
+	nowFn := metrics.now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	now := nowFn().UTC()
 	evaluatedAt, err := time.Parse(time.RFC3339Nano, string(snapshot.EvaluatedAt))
 	if err == nil {
-		age := metrics.now().UTC().Sub(evaluatedAt)
+		age := now.Sub(evaluatedAt)
 		if age < 0 {
 			age = 0
 		}
 		outcome := "success"
+		otherOutcome := "unavailable"
 		if snapshot.EvaluationAvailability == telemetryapi.EvaluationAvailabilityUnavailable {
 			outcome = "unavailable"
+			otherOutcome = "success"
 		}
 		_ = metrics.registry.SetGauge("hvac_s2_snapshot_age_seconds", "Age of the authoritative S2 Snapshot at response time.", map[string]string{"cohort": "control", "outcome": outcome}, age.Seconds())
+		metrics.reapStaleSnapshotAgeOutcome(outcome, otherOutcome, now)
 	}
 	presenceOutcome := "success"
 	reason := "none"
@@ -412,11 +425,28 @@ func (metrics *s2Metrics) observeSnapshot(snapshot telemetryapi.DeviceObservatio
 	if err != nil {
 		return
 	}
-	lateness := metrics.now().UTC().Sub(observedAt)
+	lateness := now.Sub(observedAt)
 	if lateness < 0 {
 		lateness = 0
 	}
 	_ = metrics.registry.ObserveHistogram("hvac_s2_presence_lateness_seconds", "Age of the latest accepted Presence signal.", map[string]string{"outcome": presenceOutcome, "reason_family": reason}, lateness.Seconds(), nil)
+}
+
+func (metrics *s2Metrics) reapStaleSnapshotAgeOutcome(outcome, otherOutcome string, now time.Time) {
+	reapOther := false
+	metrics.mu.Lock()
+	if metrics.lastSnapshotOutcomeAt == nil {
+		metrics.lastSnapshotOutcomeAt = make(map[string]time.Time, 2)
+	}
+	metrics.lastSnapshotOutcomeAt[outcome] = now
+	if otherAt, ok := metrics.lastSnapshotOutcomeAt[otherOutcome]; ok && now.Sub(otherAt) >= snapshotAgeOutcomeStaleTTL {
+		delete(metrics.lastSnapshotOutcomeAt, otherOutcome)
+		reapOther = true
+	}
+	metrics.mu.Unlock()
+	if reapOther {
+		metrics.registry.DeleteGauge("hvac_s2_snapshot_age_seconds", map[string]string{"cohort": "control", "outcome": otherOutcome})
+	}
 }
 
 func (metrics *s2Metrics) observeDataQuality(receipt ObservationReceipt) {
@@ -431,7 +461,42 @@ func (metrics *s2Metrics) observeDataQuality(receipt ObservationReceipt) {
 	if outcome == "" {
 		outcome = "unknown"
 	}
-	_ = metrics.registry.AddCounter("hvac_s2_data_quality_records_total", "S2 observations by bounded quality and acceptance outcome.", map[string]string{"quality": quality, "outcome": outcome}, 1)
+	_ = metrics.registry.AddCounter("hvac_s2_data_quality_records_total", "S2 observations by bounded quality and acceptance outcome.", map[string]string{
+		"quality":       quality,
+		"outcome":       outcome,
+		"reason_family": dataQualityReasonFamily(receipt),
+	}, 1)
+}
+
+func dataQualityReasonFamily(receipt ObservationReceipt) string {
+	if receipt.Quality == QualityGood && (receipt.Status == ObservationAccepted || receipt.Status == ObservationOutOfOrder) {
+		return "none"
+	}
+	if receipt.Quality == QualityPartial && (receipt.Status == ObservationAccepted || receipt.Status == ObservationOutOfOrder) && len(receipt.QualityReasons) > 0 {
+		hasSourceUntrusted := false
+		hasLowConfidence := false
+		allExpected := true
+		for _, reason := range receipt.QualityReasons {
+			switch reason {
+			case QualityReasonSourceUntrusted:
+				hasSourceUntrusted = true
+			case QualityReasonLowConfidence:
+				hasLowConfidence = true
+			case QualityReasonOutOfOrder, QualityReasonReplayed:
+			default:
+				allExpected = false
+			}
+		}
+		if allExpected {
+			if hasSourceUntrusted {
+				return "source_untrusted"
+			}
+			if hasLowConfidence {
+				return "low_confidence"
+			}
+		}
+	}
+	return "anomaly"
 }
 
 func (metrics *s2Metrics) observeQuarantine(reason string) {

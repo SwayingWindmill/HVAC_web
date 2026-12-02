@@ -163,3 +163,84 @@ func TestGatewaySessionTrackerTelemetryRecencyAndLegacyCompatibility(t *testing.
 		t.Fatal("expected oldest gateway to be evicted when capacity=2 exceeded")
 	}
 }
+
+func TestGatewaySessionTrackerAcceptsPreBakedSameSessionLWTAndRestartedLWT(t *testing.T) {
+	t.Parallel()
+
+	t.Run("same session pre-baked LWT flips offline without sequence rollback and stays idempotent", func(t *testing.T) {
+		tracker := NewGatewaySessionTracker()
+		if !tracker.ApplyTransition(SessionTransition{
+			GatewayID:     testGatewayA,
+			SessionID:     "s1",
+			Sequence:      39,
+			HasSequence:   true,
+			EventTime:     1000,
+			HasEventTime:  true,
+			ServerTime:    1005,
+			HasServerTime: true,
+			Online:        true,
+		}) {
+			t.Fatal("expected GATEWAY_CONNECTED seq=39 to be accepted")
+		}
+
+		// Pre-baked LWT carries lower seq=38 and connect-time EventTime=1000, arriving later at ServerTime=60000.
+		if !tracker.ApplyTransition(SessionTransition{
+			GatewayID:     testGatewayA,
+			SessionID:     "s1",
+			Sequence:      38,
+			HasSequence:   true,
+			EventTime:     1000,
+			HasEventTime:  true,
+			ServerTime:    60000,
+			HasServerTime: true,
+			IsLWT:         true,
+			Online:        false,
+		}) {
+			t.Fatal("expected active session s1 pre-baked LWT to mark gateway offline")
+		}
+		snap, ok := tracker.Snapshot(testGatewayA)
+		if !ok || snap.Online || snap.LastSequence != 39 {
+			t.Fatalf("unexpected snapshot after LWT: %+v ok=%v", snap, ok)
+		}
+
+		// Duplicate LWT delivery for already-offline session s1 is idempotently ignored.
+		if tracker.ApplyTransition(SessionTransition{
+			GatewayID:     testGatewayA,
+			SessionID:     "s1",
+			Sequence:      38,
+			HasSequence:   true,
+			EventTime:     1000,
+			HasEventTime:  true,
+			ServerTime:    61000,
+			HasServerTime: true,
+			IsLWT:         true,
+			Online:        false,
+		}) {
+			t.Fatal("duplicate LWT on already-offline session must be ignored")
+		}
+	})
+
+	t.Run("restarted tracker accepts pre-baked LWT using server time against prior telemetry", func(t *testing.T) {
+		tracker := NewGatewaySessionTracker()
+		tracker.ObserveTelemetryAt(testGatewayA, "", 5000, 5010, true)
+
+		if !tracker.ApplyTransition(SessionTransition{
+			GatewayID:     testGatewayA,
+			SessionID:     "s1",
+			Sequence:      38,
+			HasSequence:   true,
+			EventTime:     1000, // connect time earlier than 5000
+			HasEventTime:  true,
+			ServerTime:    60000,
+			HasServerTime: true,
+			IsLWT:         true,
+			Online:        false,
+		}) {
+			t.Fatal("expected pre-baked LWT arriving after telemetry to mark gateway offline after restart")
+		}
+		snap, ok := tracker.Snapshot(testGatewayA)
+		if !ok || snap.Online {
+			t.Fatalf("expected gateway offline after LWT, got %+v ok=%v", snap, ok)
+		}
+	})
+}

@@ -291,6 +291,34 @@ test('the songyaxuan manifest and its alarm rules pass the file check', () => {
   assert.equal(meterPoints.find((point) => point.code === 'run_state')?.critical, undefined);
 });
 
+test('a normal range in the site file is written to its point and rerun from the file', () => {
+  const { registry } = buildOnboardingSql(songyaxuan);
+  const supply = pointRows(registry).filter((row) => row.includes("'t18'") || row.includes("'btu_meter.supply_water_temperature'"));
+  assert.equal(supply.length, 2);
+  for (const row of supply) assert.match(row, /, 5, 8\),?$/);
+  const unranged = pointRows(registry).find((row) => row.includes("'t15'"));
+  assert.match(unranged ?? '', /, NULL, NULL\),?$/);
+  assert.match(registry, /normal_min=EXCLUDED\.normal_min, normal_max=EXCLUDED\.normal_max/);
+});
+
+test('a normal range must sit on a numeric point, be finite, and run from low to high', () => {
+  const profile = copy(songyaxuan);
+  const temp = profile.devices.find((device) => device.code === 'temperature-uid20');
+  const t1 = temp?.points.find((point) => point.code === 't1');
+  const t2 = temp?.points.find((point) => point.code === 't2');
+  const t3 = temp?.points.find((point) => point.code === 't3');
+  if (!t1 || !t2 || !t3) throw new Error('expected points missing');
+  t1.normal = { min: 8, max: 5 };
+  t2.normal = {};
+  t3.normal = { max: 8 };
+  t3.valueType = 'BOOLEAN';
+  const problems = checkSiteFile(profile, songyaxuanAlarmRules).join('\n');
+  assert.match(problems, /temperature-uid20\/t1: normal range min must be below max/);
+  assert.match(problems, /temperature-uid20\/t2: normal range needs min or max/);
+  assert.match(problems, /temperature-uid20\/t3: only NUMBER points can have a normal range/);
+  assert.doesNotMatch(checkSiteFile(songyaxuan, songyaxuanAlarmRules).join('\n'), /normal range/);
+});
+
 test('critical points must be active own readings and readingGaps must have positive ageSeconds', () => {
   const profile = copy(songyaxuan);
   const meter = profile.devices.find((device) => device.code === 'meter-uid2');

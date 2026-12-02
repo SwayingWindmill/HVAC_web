@@ -177,8 +177,9 @@ export function RealtimeWorkspace() {
       }}
       status={ready ? statusRow(issues, handleInspect) : undefined}
       metrics={metrics}
+      asideFrom="6xl"
       main={(
-        <div className="flex flex-col gap-4">
+        <>
           <DataGapBanner siteId={site.id} timeZone={site.timezone} />
           {registry.isError ? (
             <Panel>
@@ -205,41 +206,16 @@ export function RealtimeWorkspace() {
               />
             </Panel>
           ) : null}
-          {ready ? (
-            <div className="grid items-start gap-4 @6xl/main:grid-cols-[minmax(0,1fr)_var(--aside-width)]">
-              <div className="flex min-w-0 flex-col gap-2">
-                {schematic.hasTopology ? (
-                  <PlantProcessFlow
-                    schematic={schematic}
-                    lockedAssetIds={lockedAssetIds}
-                    siteId={site.id}
-                    selectedDeviceId={search.inspect}
-                    onInspect={handleInspect}
-                  />
-                ) : null}
-                {probeNote ? <p className="px-1 text-xs text-muted-foreground">{probeNote}</p> : null}
-              </div>
-              <div className="grid min-w-0 content-start gap-4 @3xl/main:grid-cols-2 @4xl/main:grid-cols-3 @6xl/main:grid-cols-1">
-                {split ? <PowerSplitCard split={split} /> : null}
-                <OutdoorCard
-                  dryBulb={schematic.ambient.outdoorDryBulb}
-                  wetBulb={schematic.ambient.outdoorWetBulb}
-                  humidity={plantReading(plant, 'weather.relative_humidity')}
-                  weather={schematic.weather}
-                  onInspect={handleInspect}
-                />
-                <RecentEvents
-                  plant={plant}
-                  siteId={site.id}
-                  myId={principal.principalId}
-                  timeZone={site.timezone}
-                  assetModel={registry.data?.assetModel}
-                  canListAlarms={canListAlarms}
-                  onInspect={handleInspect}
-                />
-              </div>
-            </div>
+          {ready && schematic.hasTopology ? (
+            <PlantProcessFlow
+              schematic={schematic}
+              lockedAssetIds={lockedAssetIds}
+              siteId={site.id}
+              selectedDeviceId={search.inspect}
+              onInspect={handleInspect}
+            />
           ) : null}
+          {ready && probeNote ? <p className="-mt-2 px-1 text-xs text-muted-foreground">{probeNote}</p> : null}
           {inspectorMounted ? (
             <Suspense fallback={null}>
               <LazyDeviceInspector
@@ -249,8 +225,29 @@ export function RealtimeWorkspace() {
               />
             </Suspense>
           ) : null}
-        </div>
+        </>
       )}
+      aside={ready ? (
+        <>
+          {split ? <PowerSplitCard split={split} /> : null}
+          <OutdoorCard
+            dryBulb={schematic.ambient.outdoorDryBulb}
+            wetBulb={schematic.ambient.outdoorWetBulb}
+            humidity={plantReading(plant, 'weather.relative_humidity')}
+            weather={schematic.weather}
+            onInspect={handleInspect}
+          />
+          <RecentEvents
+            plant={plant}
+            siteId={site.id}
+            myId={principal.principalId}
+            timeZone={site.timezone}
+            assetModel={registry.data?.assetModel}
+            canListAlarms={canListAlarms}
+            onInspect={handleInspect}
+          />
+        </>
+      ) : undefined}
       breakdown={ready ? <PlantTrendPanel history={history} window={window} onWindow={handleWindow} siteId={site.id} timeZone={site.timezone} /> : undefined}
       detail={ready ? <ParallelBranchesPanel plant={plant} onInspect={handleInspect} /> : undefined}
     />
