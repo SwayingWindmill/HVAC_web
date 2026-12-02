@@ -154,8 +154,7 @@ export function PageSkeleton({ header, status, metrics, main, aside, asideFrom, 
       {aside ? (
         <MainWithAside main={main} aside={aside} asideFrom={asideFrom} />
       ) : (
-        // On a fixed-height page (a work queue whose list scrolls inside its panel) the main view takes the rest of the height.
-        <div data-slot="page-main" className={cn('min-w-0', fixed && 'flex min-h-0 flex-1 flex-col *:data-[slot=panel]:last-of-type:flex-1')}>{main}</div>
+        <div data-slot="page-main" className="min-w-0">{main}</div>
       )}
       {breakdown ? <div data-slot="page-breakdown" className="min-w-0">{breakdown}</div> : null}
       {detail ? <div data-slot="page-detail" className="min-w-0">{detail}</div> : null}

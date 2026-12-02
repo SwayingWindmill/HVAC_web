@@ -192,7 +192,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
 
   return (
     <section role="region" aria-label="告警详情" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-      <header className="flex flex-col gap-2 border-b border-divider px-6 pt-[18px] pb-4">
+      <header className="flex flex-col gap-2 border-b border-divider py-4 pr-14 pl-6">
         <div className="flex items-center gap-2.5 text-xs">
           <SeverityBadge severity={alarm.currentSeverity} />
           <span className="flex items-center gap-1.5 font-medium">

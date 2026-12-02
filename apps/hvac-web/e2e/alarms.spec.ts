@@ -8,14 +8,17 @@ const principalFixture = JSON.parse(
 
 const ACTIVE_ALARM = '01a0ec45-7ab5-7e9c-aa96-927ee5e050f2';
 
-const rows = (page: import('@playwright/test').Page) => page.getByRole('list', { name: '告警记录' }).getByRole('button');
+const rows = (page: import('@playwright/test').Page) => page.getByRole('table', { name: '告警记录' }).locator('tbody tr');
 
 test('the default view lists active alarms only', async ({ page }) => {
   await page.goto(`/operations/alarms?site=${SITE_ID}`);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('冷冻水回水温度过低');
   await expect(rows(page).first()).toContainText('未确认');
-  // The first alarm opens beside the list without a click.
+  // Nothing opens until the operator picks a row; the row opens in the side sheet.
+  await expect(page.getByRole('region', { name: '告警详情' })).toHaveCount(0);
+  await rows(page).first().click();
+  await expect(page).toHaveURL(new RegExp(`inspect=${ACTIVE_ALARM}`));
   await expect(page.getByRole('region', { name: '告警详情' })).toContainText('活动 · 未确认');
 
   await page.getByRole('radio', { name: '已恢复' }).click();
@@ -256,9 +259,11 @@ test('operators can unassign, suppress and unsuppress alarms, and review evaluat
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('已抑制');
 
+  await rows(page).first().click();
   await detail.getByRole('button', { name: '解除抑制' }).click();
   await expect(rows(page)).toHaveCount(0);
   await page.getByRole('radio', { name: /^活动/ }).click();
+  await rows(page).first().click();
   await expect(detail).toContainText('活动 · 未确认');
   await expect(detail).not.toContainText('已抑制通知至');
 
@@ -498,9 +503,23 @@ test('offline edge alarm replay projects cleared history, bundle metadata, and l
 test('the status row says what waits and narrows the list to it', async ({ page }) => {
   await page.goto(`/operations/alarms?site=${SITE_ID}&view=all`);
   await expect(page.getByText('1 条告警未确认')).toBeVisible();
-  await expect(page.locator('[data-slot="page-metrics"]')).toContainText('最久未确认');
+  await expect(page.getByRole('region', { name: '现在要处理' })).toContainText('冷冻水回水温度过低');
+  await expect(page.getByRole('region', { name: '告警时间轴' }).getByRole('button', { name: /冷冻水回水温度过低/ })).toBeVisible();
   await page.getByRole('link', { name: '只看未确认' }).click();
   await expect(page).toHaveURL(/view=unack/);
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByRole('link', { name: '只看未确认' })).toHaveCount(0);
+});
+
+test('the waiting list acknowledges in one click and the timeline opens an alarm', async ({ page, gateway }) => {
+  await page.goto(`/operations/alarms?site=${SITE_ID}`);
+  const now = page.getByRole('region', { name: '现在要处理' });
+  await now.getByRole('button', { name: /^确认：/ }).click();
+  await expect(now).toContainText('没有等你确认的告警');
+  expect(gateway.writes.find((write) => write.path === `/api/v1/alarms/${ACTIVE_ALARM}/ack`)?.body).toEqual({});
+
+  await page.getByRole('radio', { name: '7 天' }).click();
+  await expect(page).toHaveURL(/window=7d/);
+  await page.getByRole('region', { name: '告警时间轴' }).getByRole('button', { name: /冷冻水回水温度过低/ }).click();
+  await expect(page.getByRole('region', { name: '告警详情' })).toContainText('冷冻水回水温度过低');
 });

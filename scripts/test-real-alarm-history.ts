@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { alarmDailyCounts, alarmPageStatus, alarmsByDevice, alarmsInWindow, meanTimeToClear, oldestUnacknowledged } from '../apps/hvac-web/src/features/alarms/alarm-history.ts';
+import { buildAlarmTimeline, mergeAlarms, timelineTicks } from '../apps/hvac-web/src/features/alarms/alarm-timeline.ts';
 import { formatRelative } from '../apps/hvac-web/src/lib/operator-format.ts';
 
 type AlarmInput = Parameters<typeof alarmDailyCounts>[0][number];
@@ -80,4 +81,62 @@ test('the page status counts unacknowledged alarms, toned by the worst, and stay
   assert.deepEqual(alarmPageStatus([], { pending: false, failed: false })?.text, '当前没有活动告警');
   assert.equal(oldestUnacknowledged(active)?.firstOccurredAt, '2026-10-10T04:00:00Z');
   assert.equal(oldestUnacknowledged([active[2]!]), null);
+});
+
+test('the timeline keeps alarms that overlap the window, clipped to it, lanes with waiting alarms first', () => {
+  const at = (iso: string) => iso;
+  const alarms = [
+    alarm(at('2026-10-10T04:00:00Z'), 'MINOR', { alarmId: 'pump-old', deviceId: 'pump', condition: 'CLEARED', clearedAt: '2026-10-10T04:30:00Z', currentSeverity: 'MINOR' }),
+    alarm(at('2026-10-10T05:30:00Z'), 'CRITICAL', { alarmId: 'chiller-now', deviceId: 'chiller', condition: 'ACTIVE', currentSeverity: 'CRITICAL' }),
+    alarm(at('2026-10-09T20:00:00Z'), 'MAJOR', { alarmId: 'site-long', deviceId: undefined, condition: 'ACTIVE', currentSeverity: 'MAJOR' }),
+    alarm(at('2026-10-01T00:00:00Z'), 'MAJOR', { alarmId: 'gone', deviceId: 'tower', condition: 'CLEARED', clearedAt: '2026-10-01T01:00:00Z', currentSeverity: 'MAJOR' }),
+  ];
+  const timeline = buildAlarmTimeline(alarms, '6h', now);
+  assert.deepEqual(timeline.lanes.map((lane) => lane.deviceId), ['chiller', null, 'pump']);
+  const site = timeline.lanes[1]!.segments[0]!;
+  assert.equal(site.start, 0);
+  assert.equal(site.clippedStart, true);
+  assert.equal(site.end, 1);
+  assert.equal(site.open, true);
+  const pump = timeline.lanes[2]!.segments[0]!;
+  assert.deepEqual([pump.start, pump.end, pump.open], [4 / 6, 4.5 / 6, false]);
+  assert.deepEqual(timeline.bursts, []);
+  assert.equal(buildAlarmTimeline(alarms, '6h', now, 1).hiddenLanes, 2);
+});
+
+test('timeline ticks fall on Site-local hours and midnights', () => {
+  const from = now - 6 * 3_600_000; // 08:00 local
+  assert.deepEqual(timelineTicks('6h', from, now, 'Asia/Shanghai').map((tick) => tick.label), ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00']);
+  const day = timelineTicks('24h', now - 24 * 3_600_000, now, 'Asia/Shanghai').map((tick) => tick.label);
+  assert.deepEqual(day, ['15:00', '18:00', '21:00', '00:00', '03:00', '06:00', '09:00', '12:00']);
+  assert.deepEqual(timelineTicks('7d', now - 7 * 86_400_000, now, 'Asia/Shanghai').map((tick) => tick.label), ['10/4', '10/5', '10/6', '10/7', '10/8', '10/9', '10/10']);
+});
+
+test('merged alarm reads keep one row per alarm, the later read winning', () => {
+  const first = alarm('2026-10-10T05:00:00Z', 'MINOR', { alarmId: 'a', condition: 'ACTIVE' });
+  const later = { ...first, condition: 'CLEARED' } as AlarmInput;
+  assert.deepEqual(mergeAlarms([first], undefined, [later]).map((item) => item.condition), ['CLEARED']);
+});
+
+test('alarms on two devices starting within ten minutes of each other form one burst; one device alone does not', () => {
+  const started = (iso: string, deviceId: string, alarmId: string) => alarm(iso, 'MAJOR', { alarmId, deviceId, condition: 'ACTIVE', currentSeverity: 'MAJOR' });
+  const timeline = buildAlarmTimeline([
+    started('2026-10-10T05:00:00Z', 'chiller', 'a'),
+    started('2026-10-10T05:08:00Z', 'tower', 'b'),
+    started('2026-10-10T05:15:00Z', 'pump', 'c'),
+    started('2026-10-10T05:40:00Z', 'pump', 'd'),
+    started('2026-10-10T05:45:00Z', 'pump', 'e'),
+  ], '6h', now);
+  assert.deepEqual(timeline.bursts.map((burst) => [burst.key, burst.count, burst.start, burst.end]), [['a', 3, 5 / 6, 5.25 / 6]]);
+});
+
+test('alarms that overlap on one device stack into rows instead of hiding each other', () => {
+  const timeline = buildAlarmTimeline([
+    alarm('2026-10-10T01:00:00Z', 'MAJOR', { alarmId: 'a', deviceId: 'chiller', condition: 'ACTIVE', currentSeverity: 'MAJOR' }),
+    alarm('2026-10-10T02:00:00Z', 'CRITICAL', { alarmId: 'b', deviceId: 'chiller', condition: 'ACTIVE', currentSeverity: 'CRITICAL' }),
+    alarm('2026-10-10T00:30:00Z', 'MINOR', { alarmId: 'c', deviceId: 'chiller', condition: 'CLEARED', clearedAt: '2026-10-10T00:45:00Z', currentSeverity: 'MINOR' }),
+  ], '6h', now);
+  const [lane] = timeline.lanes;
+  assert.deepEqual(lane!.segments.map((segment) => [segment.alarm.alarmId, segment.row]), [['c', 0], ['a', 0], ['b', 1]]);
+  assert.equal(lane!.rows, 2);
 });
