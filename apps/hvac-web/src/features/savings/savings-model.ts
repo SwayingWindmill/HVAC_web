@@ -256,3 +256,51 @@ export function instantFromSiteInput(value: string, timeZone: string): Date {
   const first = wall - offsetAt(wall);
   return new Date(wall - offsetAt(first));
 }
+
+/** An implemented measure is counted only on a reliable baseline; that is the one thing on this page an operator fixes. */
+export const needsBaseline = (measure: Pick<Measure, 'status' | 'baseline'>) => measure.status === 'IMPLEMENTED' && !measure.baseline?.trusted;
+
+const LIST_RANK = (measure: Pick<Measure, 'status' | 'baseline'>) =>
+  needsBaseline(measure) ? 0 : measure.status === 'IMPLEMENTED' ? 1 : measure.status === 'PLANNED' ? 2 : 3;
+
+/** The list order: measures waiting on a baseline first, then counting, planned and ended, newest first within each. */
+export function sortMeasures<T extends Pick<Measure, 'status' | 'baseline' | 'plannedAt'>>(measures: readonly T[]): T[] {
+  return [...measures].sort((left, right) => LIST_RANK(left) - LIST_RANK(right) || right.plannedAt.localeCompare(left.plannedAt));
+}
+
+/** What a measure saved inside one Site-local date range, from its published days. */
+export function savedBetween(days: readonly Pick<VerifiedDay, 'day' | 'avoidedKWh' | 'avoidedCost'>[], from: string, to: string): { readonly kwh: number; readonly cost: number; readonly days: number } {
+  const inside = days.filter((day) => day.day >= from && day.day <= to);
+  return { kwh: inside.reduce((sum, day) => sum + day.avoidedKWh, 0), cost: inside.reduce((sum, day) => sum + day.avoidedCost, 0), days: inside.length };
+}
+
+/** The money a measure has saved, added up day by day, oldest first: the card's trend line. */
+export function cumulativeCost(days: readonly Pick<VerifiedDay, 'day' | 'avoidedCost'>[]): number[] {
+  let total = 0;
+  return [...days].sort((left, right) => left.day.localeCompare(right.day)).map((day) => (total += day.avoidedCost));
+}
+
+/** Saved energy against what was expected over the same counted days; null without an expectation or a counted day. */
+export function expectationRatio(measure: Pick<Measure, 'expectedAnnualKWh' | 'totals'>): number | null {
+  const expected = measure.expectedAnnualKWh;
+  if (expected === null || expected <= 0 || measure.totals.days === 0) return null;
+  return measure.totals.avoidedKWh / (expected * measure.totals.days / 365);
+}
+
+export interface Payback {
+  readonly share: number;
+  readonly saved: number;
+  readonly investment: number;
+  /** Whole months still to go at the pace so far; 0 once paid back, null when nothing has been saved yet. */
+  readonly monthsLeft: number | null;
+}
+
+/** How far the money saved has paid back what the measure cost; null when no investment was entered. */
+export function payback(measure: Pick<Measure, 'investmentCny' | 'totals'>): Payback | null {
+  const investment = measure.investmentCny;
+  if (investment === null || investment <= 0) return null;
+  const saved = Math.max(0, measure.totals.avoidedCost);
+  const perDay = measure.totals.days > 0 ? saved / measure.totals.days : 0;
+  const monthsLeft = saved >= investment ? 0 : perDay > 0 ? Math.ceil((investment - saved) / perDay / 30) : null;
+  return { share: Math.min(1, saved / investment), saved, investment, monthsLeft };
+}

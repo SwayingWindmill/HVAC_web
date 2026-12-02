@@ -7,7 +7,7 @@ const MEASURES = `/api/v1/sites/${SITE_ID}/savings/measures`;
 test('a measure is registered on the Site clock and implemented, and a baseline too thin to fit says so instead of verifying', async ({ page, gateway }) => {
   await page.goto(`/energy-analysis/savings?site=${SITE_ID}`);
   await expect(page.getByText('还没有节能措施')).toBeVisible();
-  await expect(page.getByRole('region', { name: '节能成效' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '本月节能成效' })).toHaveCount(0);
 
   await page.getByRole('button', { name: '登记措施' }).first().click();
   await page.getByLabel('名称').fill('冷冻水供水温度由 7 °C 提高到 8 °C');
@@ -43,9 +43,10 @@ test('a measure is registered on the Site clock and implemented, and a baseline 
   await expect(sheet.getByRole('button', { name: '重新拟合基线' })).toBeVisible();
 
   await page.keyboard.press('Escape');
-  const row = page.getByRole('table', { name: '节能措施列表' }).getByRole('row').filter({ hasText: '冷冻水供水温度' });
-  await expect(row).toContainText('对比基线不可靠');
-  await expect(page.getByRole('region', { name: '节能成效' })).toContainText('1 项对比基线不可靠，暂不统计');
+  const card = page.getByRole('list', { name: '节能措施' }).getByRole('listitem').filter({ hasText: '冷冻水供水温度' });
+  await expect(card).toContainText('对比基线不可靠，暂不统计');
+  await expect(card).toContainText('对比基线期完整小时不足 72 小时');
+  await expect(page.getByRole('region', { name: '本月节能成效' })).toContainText('本月还没有统计结果');
 });
 
 test('a measure on the plant meter reports alone, and the owner says so', async ({ page, gateway }) => {
@@ -59,7 +60,7 @@ test('a measure on the plant meter reports alone, and the owner says so', async 
     await page.getByRole('checkbox', { name: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线' }).check();
     await page.getByRole('button', { name: '确认实施并拟合基线' }).click();
     if (name === '冷却塔风机变频') {
-      await expect(page.getByRole('dialog', { name: '确认实施' })).toContainText('也不能和单台设备的措施同时统计');
+      await expect(page.getByRole('dialog', { name: '确认这项措施已经实施？' })).toContainText('也不能和单台设备的措施同时统计');
     } else {
       await expect(sheet).toContainText('对比基线不可靠');
       await page.keyboard.press('Escape');
@@ -106,10 +107,10 @@ test("measures on two machines' sub-meters report side by side", async ({ page, 
   expect(registered.every((id) => typeof id === 'string')).toBe(true);
   expect(new Set(registered).size).toBe(2);
   expect(gateway.measures.filter((measure) => measure.status === 'IMPLEMENTED')).toHaveLength(2);
-  const ledger = page.getByRole('table', { name: '节能措施列表' });
-  await expect(ledger.getByRole('row', { name: /冷冻泵降频/ })).toContainText('CHWP-01 电表');
-  await expect(ledger.getByRole('row', { name: /冷却塔风机变频/ })).toContainText('CT-01 电表');
-  await expect(page.getByRole('region', { name: '节能成效' })).toContainText('2 项措施');
+  const cards = page.getByRole('list', { name: '节能措施' }).getByRole('listitem');
+  await expect(cards.filter({ hasText: '冷冻泵降频' })).toContainText('CHWP-01 电表');
+  await expect(cards.filter({ hasText: '冷却塔风机变频' })).toContainText('CT-01 电表');
+  await expect(cards.filter({ hasText: '对比基线不可靠，暂不统计' })).toHaveCount(2);
 });
 
 test('a measure cites the setpoint command it came from, named as the control page names it', async ({ page, gateway }) => {
@@ -244,4 +245,21 @@ test('a bivariate cooling + wet-bulb measure shows R² fit check, bivariate equa
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('23.8 °C');
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('68%');
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('85%');
+});
+
+// A measure counting this month shows on its card what it saved this month, against what was expected, and its payback.
+test("a counting measure's card shows the month's saving, the expectation and the payback, and the month adds up its days", async ({ page, gateway }) => {
+  await page.clock.install({ time: new Date('2026-10-05T10:00:00+08:00') });
+  const verified = JSON.parse(readFileSync(new URL('./fixtures/savings-measure-verified.json', import.meta.url), 'utf8'));
+  gateway.measures.push({ ...verified, status: 'IMPLEMENTED', endedAt: null, expectedAnnualKWh: 21000, investmentCny: 1000 });
+  await page.goto(`/energy-analysis/savings?site=${SITE_ID}`);
+
+  const card = page.getByRole('list', { name: '节能措施' }).getByRole('listitem').filter({ hasText: verified.name });
+  await expect(card).toContainText('本月节省¥309');
+  await expect(card).toContainText('累计节电373 kWh');
+  await expect(card).toContainText('达成预期108.2%');
+  await expect(card.getByRole('meter', { name: '投资回本' })).toHaveAttribute('aria-valuenow', '35');
+  await expect(page.getByRole('region', { name: '本月节能成效' })).toContainText('¥309');
+  await card.getByRole('button', { name: verified.name }).click();
+  await expect(page.getByRole('dialog')).toContainText('累计节电373 kWh');
 });

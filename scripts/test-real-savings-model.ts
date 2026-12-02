@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, measureActions, monthToDate, savingsRate, siteInputValue, siteSavingsRate } from '../apps/hvac-web/src/features/savings/savings-model.ts';
+import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures } from '../apps/hvac-web/src/features/savings/savings-model.ts';
 
 type Measure = Parameters<typeof measureActions>[0];
 type DayList = Parameters<typeof dayRows>[0];
@@ -85,4 +85,42 @@ test('implementation times are entered on the Site clock whatever the browser zo
 test('avoided cost says when hours went unpriced for want of a tariff', () => {
   assert.equal(costBasis({ unpricedHours: 0 }), '按逐时分时电度电价，不含需量电费');
   assert.equal(costBasis({ unpricedHours: 24 }), '24 小时没有电价未计入；不含需量电费');
+});
+
+const listed = (id: string, status: 'PLANNED' | 'IMPLEMENTED' | 'ENDED', trusted: boolean | null, plannedAt = '2026-10-01T00:00:00Z') => ({
+  id, name: `措施 ${id}`, status, plannedAt,
+  baseline: trusted === null ? null : ({ trusted } as never),
+});
+
+test('measures waiting on a baseline lead the list, then counting, planned and ended, newest first', () => {
+  const order = sortMeasures([
+    listed('ended', 'ENDED', true),
+    listed('planned', 'PLANNED', null),
+    listed('counting-old', 'IMPLEMENTED', true, '2026-09-01T00:00:00Z'),
+    listed('counting-new', 'IMPLEMENTED', true, '2026-10-02T00:00:00Z'),
+    listed('blocked', 'IMPLEMENTED', false),
+  ]).map((measure) => measure.id);
+  assert.deepEqual(order, ['blocked', 'counting-new', 'counting-old', 'planned', 'ended']);
+});
+
+test("a measure's month is the days published inside it, and its trend adds the money up oldest first", () => {
+  const days = [{ day: '2026-10-02', avoidedKWh: 20, avoidedCost: 15 }, { day: '2026-09-30', avoidedKWh: 10, avoidedCost: 8 }, { day: '2026-10-01', avoidedKWh: 12, avoidedCost: 9 }];
+  assert.deepEqual(savedBetween(days, '2026-10-01', '2026-10-31'), { kwh: 32, cost: 24, days: 2 });
+  assert.deepEqual(cumulativeCost(days), [8, 17, 32]);
+});
+
+test('expectation is judged over the counted days only, and needs an expected figure', () => {
+  const counted = (avoidedKWh: number, days: number) => ({ ...totals(days), avoidedKWh });
+  assert.equal(expectationRatio({ expectedAnnualKWh: 36_500, totals: counted(1_200, 10) }), 1.2);
+  assert.equal(expectationRatio({ expectedAnnualKWh: null, totals: counted(1_200, 10) }), null);
+  assert.equal(expectationRatio({ expectedAnnualKWh: 36_500, totals: counted(0, 0) }), null);
+});
+
+test('payback runs on money saved so far and says how many months are left at that pace', () => {
+  const saved = (avoidedCost: number, days: number) => ({ ...totals(days), avoidedCost });
+  assert.deepEqual(payback({ investmentCny: 38_000, totals: saved(24_000, 60) }), { share: 24_000 / 38_000, saved: 24_000, investment: 38_000, monthsLeft: 2 });
+  assert.equal(payback({ investmentCny: 10_000, totals: saved(12_000, 60) })?.monthsLeft, 0);
+  assert.equal(payback({ investmentCny: 10_000, totals: saved(12_000, 60) })?.share, 1);
+  assert.equal(payback({ investmentCny: 10_000, totals: saved(0, 0) })?.monthsLeft, null);
+  assert.equal(payback({ investmentCny: null, totals: saved(100, 3) }), null);
 });

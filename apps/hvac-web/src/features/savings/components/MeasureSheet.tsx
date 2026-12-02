@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { CircleCheck, CircleDashed, CircleX, Flag, Link2, RefreshCcw, Rocket } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleX, Flag, Link2, RefreshCcw, Rocket, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { notifyError, notifySuccess, notifyWarning } from '@/lib/toast';
 import { FactTile } from '@/blocks/fact-list';
 import { InfoTip } from '@/components/info-tip';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,8 +48,8 @@ function BaselineSection({ measure, timeZone }: { readonly measure: Measure; rea
   return (
     <div className="flex flex-col gap-3">
       {baseline.trusted ? null : (
-        <Alert variant="destructive">
-          <CircleX />
+        <Alert>
+          <TriangleAlert className="text-warning-text" />
           <AlertTitle>对比基线不可靠，暂不统计</AlertTitle>
           <AlertDescription>{baseline.reason ? REASON_TEXT[baseline.reason] : '检验未通过'}。可换一段运行稳定、数据完整的时段重新计算。</AlertDescription>
         </Alert>
@@ -77,7 +78,7 @@ function BaselineSection({ measure, timeZone }: { readonly measure: Measure; rea
                 <span className="flex justify-center">
                   {check.pass === null ? <CircleDashed aria-label="未检验" className="size-4 text-muted-foreground" />
                     : check.pass ? <CircleCheck aria-label="通过" className="size-4 text-success" />
-                      : <CircleX aria-label="未通过" className="size-4 text-destructive" />}
+                      : <CircleX aria-label="未通过" className="size-4 text-warning-text" />}
                 </span>
               </TableCell>
             </TableRow>
@@ -136,7 +137,7 @@ function VerifiedDays({ measure }: { readonly measure: Measure }) {
           <ReferenceLine y={0} stroke="var(--border)" />
           <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator formatter={(value) => `节电 ${kwh(Number(value))}`} />} />
           <Bar dataKey="avoided" radius={[3, 3, 0, 0]} maxBarSize={28}>
-            {rows.map((row) => <Cell key={row.day} fill={row.avoided < 0 ? 'var(--destructive)' : 'var(--color-avoided)'} />)}
+            {rows.map((row) => <Cell key={row.day} fill={row.avoided < 0 ? 'var(--warning)' : 'var(--color-avoided)'} />)}
           </Bar>
         </BarChart>
       </ChartContainer>
@@ -163,7 +164,7 @@ function VerifiedDays({ measure }: { readonly measure: Measure }) {
               <TableCell className="font-mono text-xs">{row.day}</TableCell>
               <TableCell className="text-right tabular-nums">{formatDecimal(row.adjusted, 0)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatDecimal(row.actual, 0)}</TableCell>
-              <TableCell className={cn('text-right font-semibold tabular-nums', row.avoided < 0 && 'text-destructive-text')}>{formatDecimal(row.avoided, 0)}</TableCell>
+              <TableCell className={cn('text-right font-semibold tabular-nums', row.avoided < 0 && 'text-warning-text')}>{formatDecimal(row.avoided, 0)}</TableCell>
               <TableCell className={cn('text-right tabular-nums', row.coverage < 0.9 && 'text-warning-text')}>{formatDecimal(row.coverage * 100, 0)}%</TableCell>
               {hasConditionAnchors ? (
                 <>
@@ -253,14 +254,14 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
     fields: { id: string; label: string; initial: string }[];
   }> = {
     implement: {
-      title: '确认实施',
+      title: '确认这项措施已经实施？',
       description: '按站点当地时间填写措施实际生效的时间。系统用此前 14 天的逐时数据算出对比基线，之后不再变动；同一块电表同一时间只能统计一项措施。',
       confirm: '确认实施并拟合基线',
       acknowledgement: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线',
       fields: [{ id: 'at', label: '实施时间', initial: now }],
     },
     refit: {
-      title: '重新拟合基线',
+      title: '换一段时段重新拟合基线？',
       description: '换一段实施前、运行稳定且数据完整的时段，至少 72 个小时。发布第一天统计结果后对比基线固定，不能再改。',
       confirm: '重新拟合',
       validate: (values) => {
@@ -280,7 +281,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
       ],
     },
     end: {
-      title: '结束措施',
+      title: '结束这项措施？',
       description: '结束后不再统计节电，已发布的每日结果保留。之后可以实施下一项措施。',
       confirm: '结束措施',
       acknowledgement: '我确认停止本项节能措施的后续每日节电统计',
@@ -295,7 +296,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
 
   return (
     <Sheet open={Boolean(measureId)} onOpenChange={(open) => { if (!open && !step.isPending) onClose(); }}>
-      <SheetContent className="overflow-y-auto data-[side=right]:sm:max-w-[640px]">
+      <SheetContent className="overflow-y-auto data-[side=right]:sm:max-w-sheet-wide">
         {detail.isPending ? (
           <div className="flex flex-col gap-4 p-6"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-64" /></div>
         ) : detail.isError || !measure ? (
@@ -311,9 +312,9 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
                 <span className="text-muted-foreground">{KIND_LABEL[measure.kind]}</span>
                 <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label="复制链接" onClick={copyLink}><Link2 className="size-3.5" /></Button>
               </div>
-              <SheetTitle>{measure.name}</SheetTitle>
+              <SheetTitle className="wrap-anywhere">{measure.name}</SheetTitle>
               <SheetDescription className="flex flex-col gap-0.5">
-                {measure.description ? <span>{measure.description}</span> : null}
+                {measure.description ? <span className="wrap-anywhere">{measure.description}</span> : null}
                 <span className="text-xs">
                   按 {boundaryLabel(measure.boundaryDeviceId, names)} 统计 · {measure.implementedAt
                     ? <>实施于 <span className="font-mono">{formatTime(measure.implementedAt, tz)}</span></>
@@ -343,9 +344,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   对比基线是否可靠
                   {measure.baseline ? (
-                    <span className={cn('rounded-md px-1.5 text-xs leading-5 font-medium', measure.baseline.trusted ? 'bg-success-soft text-success-text' : 'bg-warning-soft text-warning-text')}>
-                      {measure.baseline.trusted ? '通过' : '未通过'}
-                    </span>
+                    <StatusBadge tone={measure.baseline.trusted ? 'success' : 'warning'} label={measure.baseline.trusted ? '通过' : '未通过'} />
                   ) : null}
                   <InfoTip>
                     实施后，系统用实施前 14 天的用电与供冷数据，算出「没做这项措施时会用多少电」作为对比基线（{ipmvpOption(measure.boundaryDeviceId)} 口径），之后不再变动
