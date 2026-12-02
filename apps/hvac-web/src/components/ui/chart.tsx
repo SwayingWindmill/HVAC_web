@@ -378,7 +378,20 @@ function ChartEmptySlotTooltip({ label }: { readonly label: React.ReactNode }) {
   )
 }
 
+const NO_VERTICAL_GRID_LINES: number[] = []
+
+/**
+ * Props for a grid of horizontal lines only. Recharts places vertical grid lines even when
+ * `vertical` is false, measuring every x tick label through the DOM to do it; the generator
+ * skips that forced layout.
+ */
+const HORIZONTAL_GRID = {
+  vertical: false,
+  verticalCoordinatesGenerator: () => NO_VERTICAL_GRID_LINES,
+} as const
+
 export {
+  HORIZONTAL_GRID,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,

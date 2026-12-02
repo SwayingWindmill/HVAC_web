@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { Panel, PanelHeader } from '@/blocks/panel';
 import {
+  HORIZONTAL_GRID,
   ChartContainer,
   ChartEmptySlotTooltip,
   ChartTooltip,
@@ -221,7 +222,7 @@ export function MeterHourlyReconciliationPanel({
                     <rect width={1.5} height={6} fill="var(--muted-foreground)" fillOpacity={0.35} />
                   </pattern>
                 </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <CartesianGrid {...HORIZONTAL_GRID} strokeDasharray="3 3" />
                 <XAxis
                   dataKey="hourLabel"
                   tickLine={false}

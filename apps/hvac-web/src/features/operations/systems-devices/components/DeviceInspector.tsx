@@ -7,7 +7,7 @@ import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts
 import { listWorkOrders } from '@/api/work-orders';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { ChartContainer, ChartEmptySlotTooltip, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartEmptySlotTooltip, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -347,7 +347,7 @@ function DayTrend({ device }: { readonly device: PlantUnit }) {
           }}
         >
           <ComposedChart accessibilityLayer data={data} margin={{ left: 4, right: 8 }}>
-            <CartesianGrid vertical={false} />
+            <CartesianGrid {...HORIZONTAL_GRID} />
             <XAxis
               dataKey="at"
               type="number"
