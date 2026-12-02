@@ -1,11 +1,16 @@
 import type { WorkOrderStatus } from '@/api/work-orders';
 import { cn } from '@/lib/utils';
 
-/** Status read by shape: ○ waiting, ◐ in progress, ▲ blocked, ● done, a dashed ring cancelled. */
+/** Status read by shape: ○ waiting, ◐ in progress, ⊖ blocked (a stop sign, so it never reads as the ▲ of high priority), ● done, a dashed ring cancelled. */
 export function StatusShape({ status, className }: { readonly status: WorkOrderStatus; readonly className?: string }) {
   return (
     <svg viewBox="0 0 10 10" className={cn('size-2.5 shrink-0', className)} aria-hidden="true">
-      {status === 'BLOCKED' ? <path d="M5 0.5 9.5 9H0.5z" className="fill-warning" />
+      {status === 'BLOCKED' ? (
+          <>
+            <circle cx="5" cy="5" r="5" className="fill-warning" />
+            <rect x="2.4" y="4.2" width="5.2" height="1.6" rx="0.5" className="fill-card" />
+          </>
+        )
         : status === 'COMPLETED' ? <circle cx="5" cy="5" r="5" className="fill-success" />
         : status === 'IN_PROGRESS' ? (
           <>

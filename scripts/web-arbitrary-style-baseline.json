@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 372,
+  "maxTotal": 364,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -78,8 +78,6 @@
     "apps/hvac-web/src/features/system/SystemManagement.tsx": 7,
     "apps/hvac-web/src/features/system/users/UserAdministration.tsx": 2,
     "apps/hvac-web/src/features/tariff/components/TouCostDetail.tsx": 3,
-    "apps/hvac-web/src/features/work-orders/components/WorkCenterWorkspace.tsx": 4,
-    "apps/hvac-web/src/features/work-orders/components/WorkOrderInspector.tsx": 5,
-    "apps/hvac-web/src/features/work-orders/work-order-presentation.tsx": 2
+    "apps/hvac-web/src/features/work-orders/components/WorkOrderDetail.tsx": 3
   }
 }

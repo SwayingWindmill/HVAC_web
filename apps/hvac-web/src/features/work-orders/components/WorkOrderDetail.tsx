@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ChevronRight, UserCheck } from 'lucide-react';
+import { UserCheck } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ConfirmDiscardDialog } from '@/components/confirm-discard-dialog';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Panel } from '@/blocks/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,7 +19,9 @@ import { useSiteEquipment } from '@/features/assets/use-device-names';
 import { isOptimizationRecommendationSource } from '@/features/optimization/optimization-model';
 import { formatTime, personLabel } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { PriorityBadge, STATUS_LABELS } from '../work-order-presentation';
+import { SeverityMark } from '@/components/severity-mark';
+import { PRIORITY_LABELS, STATUS_LABELS } from '../work-order-presentation';
+import { isOverdue, PRIORITY_LEVEL } from '../work-order-queue';
 import { workOrderKeys } from '../work-order-queries';
 import { StatusShape } from './StatusShape';
 
@@ -72,9 +74,14 @@ function InspectorFact({ label, children }: { readonly label: string; readonly c
   );
 }
 
-export function WorkOrderInspector({ workOrderId, onClose }: {
+/**
+ * The selected order in the right column (DESIGN.md §5.2 aside): what it is, the next step, its facts and history.
+ * The page keeps it open beside the list, so an operator works down the queue without a sheet covering it.
+ */
+export function WorkOrderDetail({ workOrderId, listed }: {
   readonly workOrderId: string | undefined;
-  readonly onClose: () => void;
+  /** The order as the list already holds it, shown at once while its full record loads. */
+  readonly listed?: WorkOrder | undefined;
 }) {
   const { site, principal } = siteRoute.useRouteContext();
   const queryClient = useQueryClient();
@@ -97,6 +104,7 @@ export function WorkOrderInspector({ workOrderId, onClose }: {
     queryKey: ['work-orders', site.id, 'detail', workOrderId],
     queryFn: ({ signal }) => getWorkOrder(workOrderId!, { siteId: site.id, signal }),
     enabled: Boolean(workOrderId),
+    ...(listed?.workOrderId === workOrderId ? { placeholderData: listed } : {}),
   });
   const applyUpdate = (workOrder: WorkOrder) => {
     queryClient.setQueryData(['work-orders', site.id, 'detail', workOrder.workOrderId], workOrder);
@@ -150,30 +158,47 @@ export function WorkOrderInspector({ workOrderId, onClose }: {
   };
 
   return (
-    <Sheet modal={false} open={Boolean(workOrderId)} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <SheetContent showOverlay={false} className="overflow-y-auto">
-        {!workOrder ? (
-          <div className="p-5">
-            {detail.isError ? <p className="text-sm text-destructive-text">{workOrderErrorMessage(detail.error)}</p> : <Skeleton className="h-64" />}
-          </div>
+    <Panel role="region" aria-label="工单详情">
+        {!workOrderId ? (
+          <p className="flex flex-1 items-center justify-center px-6 py-16 text-center text-sm text-muted-foreground">选中工单后在此显示详情</p>
+        ) : !workOrder ? (
+          detail.isError ? (
+            <div className="flex flex-col items-start gap-3 p-5">
+              <h2 className="text-sm font-semibold">工单暂时无法读取</h2>
+              <p className="text-sm text-muted-foreground">{workOrderErrorMessage(detail.error)}</p>
+              <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试</Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 p-5" aria-label="正在读取工单">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-6 w-3/4" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="mt-4 h-10 w-full" />
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="mt-4 h-32 w-full" />
+            </div>
+          )
         ) : (
           <>
-            <SheetHeader className="gap-1.5 border-b border-divider px-5 pt-4 pr-12 pb-3.5">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <PriorityBadge priority={workOrder.priority} />
+            <header className="flex flex-col gap-1.5 border-b border-divider px-5 pt-4 pb-4">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                {workOrder.priority === 'URGENT' || workOrder.priority === 'HIGH' ? <SeverityMark level={PRIORITY_LEVEL[workOrder.priority]} label="" /> : null}
+                {PRIORITY_LABELS[workOrder.priority]}优先
+                <span className="mx-1 h-3 w-px bg-divider" aria-hidden="true" />
                 <StatusShape status={workOrder.status} />
-                {STATUS_LABELS[workOrder.status]}
+                <span className="text-foreground">{STATUS_LABELS[workOrder.status]}</span>
+                {isOverdue(workOrder, Date.now()) ? <span className="ml-1 text-warning-text">已超期</span> : null}
               </div>
-              <SheetTitle className="text-lg leading-[26px] font-semibold tracking-[-0.01em]">{workOrder.title}</SheetTitle>
-              {workOrder.description ? <SheetDescription className="text-sm whitespace-pre-wrap text-secondary-foreground">{workOrder.description}</SheetDescription> : null}
-            </SheetHeader>
+              <h2 className="text-lg font-semibold break-words">{workOrder.title}</h2>
+              {workOrder.description ? <p className="">{workOrder.description}</p> : null}
+            </header>
 
             <section className="flex flex-col gap-3 border-b border-divider px-5 py-4">
               <h3 className="text-sm font-semibold">处理</h3>
-              <ol className="flex items-center gap-2.5 rounded-lg border border-divider bg-muted px-3 py-2.5 text-xs" aria-label="工单进度">
+              <ol className="grid grid-cols-3 gap-1 text-xs" aria-label="工单进度">
                 {['待处理', workOrder.status === 'BLOCKED' ? '受阻' : '处理中', workOrder.status === 'CANCELLED' ? '已取消' : '已完成'].map((label, index) => (
-                  <li key={label} className={cn('flex items-center gap-1.5', index === step ? 'font-semibold text-foreground' : 'text-muted-foreground')} aria-current={index === step ? 'step' : undefined}>
-                    {index > 0 ? <ChevronRight className="size-3 text-subtle-foreground" aria-hidden="true" /> : null}
+                  <li key={label} className={cn('flex flex-col gap-1.5', index === step ? 'font-semibold text-foreground' : 'text-muted-foreground')} aria-current={index === step ? 'step' : undefined}>
+                    <span className={cn('h-1 rounded-full', index > step ? 'bg-secondary' : workOrder.status === 'BLOCKED' && index === step ? 'bg-warning' : 'bg-primary')} aria-hidden="true" />
                     {label}
                   </li>
                 ))}
@@ -252,7 +277,7 @@ export function WorkOrderInspector({ workOrderId, onClose }: {
                   ) : '人工创建'}
                 </InspectorFact>
                 <InspectorFact label="计划开始"><span className="font-mono">{formatTime(workOrder.scheduledStart, site.timezone)}</span></InspectorFact>
-                <InspectorFact label="截止"><span className="font-mono">{formatTime(workOrder.dueAt, site.timezone)}</span></InspectorFact>
+                <InspectorFact label="截止"><span className={cn('font-mono', isOverdue(workOrder, Date.now()) && 'text-warning-text')}>{formatTime(workOrder.dueAt, site.timezone)}</span></InspectorFact>
                 <InspectorFact label="检查项">{workOrder.tasks.total > 0 ? `${workOrder.tasks.completed} / ${workOrder.tasks.total} 已完成` : '无'}</InspectorFact>
                 <InspectorFact label="创建"><span className="font-mono">{formatTime(workOrder.createdAt, site.timezone)}</span></InspectorFact>
                 {workOrder.completionEvidence.map((evidence) => (
@@ -284,7 +309,6 @@ export function WorkOrderInspector({ workOrderId, onClose }: {
             </section>
           </>
         )}
-      </SheetContent>
-    </Sheet>
+    </Panel>
   );
 }
