@@ -37,9 +37,9 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await expect(page.getByRole('heading', { name: '集成管理' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'OTA 升级', selected: true })).toBeVisible();
 
-  await expect(page.getByLabel('OTA 升级概览')).toContainText('其中 1 项触发失败率熔断');
-  await expect(page.getByText('1.4.0 稳定基线发布（失败熔断示例）')).toBeVisible();
-  await expect(page.getByText('失败率达到熔断阈值，已自动暂停')).toBeVisible();
+  await expect(page.getByLabel('OTA 升级概览')).toContainText('其中 1 项因失败率过高自动暂停');
+  await expect(page.getByText('1.4.0 稳定基线发布（失败自动暂停示例）')).toBeVisible();
+  await expect(page.getByText('失败率达到暂停阈值，已自动暂停')).toBeVisible();
   await expect(page.getByText('edge-gateway-1.4.0-linux-armv7l.tar.gz')).toBeVisible();
 
   const overflowLight = await page.evaluate(
@@ -93,16 +93,16 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
 
   // Create a canary campaign targeting current site + custom tag.
   await page.getByRole('button', { name: '发起发布任务' }).click();
-  const createDialog = page.getByRole('dialog', { name: '发起灰度发布任务？' });
+  const createDialog = page.getByRole('dialog', { name: '发起分批升级任务？' });
   await expect(createDialog).toBeVisible();
 
-  await createDialog.getByLabel('发布任务名称').fill('松雅轩 1.5.0 守护进程灰度');
+  await createDialog.getByLabel('发布任务名称').fill('松雅轩 1.5.0 守护进程分批升级');
   await createDialog.getByRole('button', { name: '添加标签条件' }).click();
   await createDialog.getByLabel('标签第 1 行键名').fill('env');
   await createDialog.getByLabel('标签第 1 行值').fill('pilot');
   await createDialog.getByLabel('发布变更原因').fill('验证边缘网关 1.5.0 串口心跳与健康检查');
 
-  await createDialog.getByRole('button', { name: '发起灰度发布' }).click();
+  await createDialog.getByRole('button', { name: '发起分批升级' }).click();
   await expect(createDialog).toBeHidden();
 
   const createWrite = gateway.writes.find((w) => w.method === 'POST' && w.path === '/api/v1/ota/campaigns');
@@ -113,8 +113,8 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await expect(page).toHaveURL(/view=ota/);
   await expect(page).toHaveURL(/inspect=/);
   const detailSheet = page.getByRole('dialog');
-  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程灰度');
-  await expect(detailSheet).toContainText('灰度进行中');
+  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程分批升级');
+  await expect(detailSheet).toContainText('首批升级中');
   await expect(detailSheet).toContainText('EG8200-COMMERCIAL-001');
   await expect(detailSheet).toContainText('在线');
   await expect(detailSheet).toContainText('离线');
@@ -133,7 +133,7 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await expect(detailSheet).toBeHidden();
   await switchTheme(page, '深色');
   await page.getByRole('button', { name: '查看详情' }).first().click();
-  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程灰度');
+  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程分批升级');
   await expect(detailSheet.getByRole('progressbar')).toHaveCount(2);
   await expect
     .poll(() =>
@@ -145,7 +145,7 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await expect(detailSheet).toBeHidden();
   await switchTheme(page, '浅色');
   await page.getByRole('button', { name: '查看详情' }).first().click();
-  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程灰度');
+  await expect(detailSheet).toContainText('松雅轩 1.5.0 守护进程分批升级');
 
   // Pause campaign via confirmation AlertDialog.
   await detailSheet.getByRole('button', { name: '暂停发布' }).click();
@@ -162,7 +162,7 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await expect(resumeAlert).toBeVisible();
   await resumeAlert.getByRole('button', { name: '恢复发布' }).click();
   await expect(resumeAlert).toBeHidden();
-  await expect(detailSheet).toContainText('全量进行中');
+  await expect(detailSheet).toContainText('其余批次升级中');
 
   // Emergency rollback requires explicit checkbox confirmation.
   await detailSheet.getByRole('button', { name: '紧急回滚…' }).click();
@@ -195,13 +195,13 @@ test('integrations OTA console enforces read-only device.write gating and missin
   };
 
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=ota`);
-  await expect(page.getByText('当前账号仅有查看权限，无法上传升级包或控制发布任务（暂停、放量与回滚）。')).toBeVisible();
+  await expect(page.getByText('当前账号仅有查看权限，无法上传升级包或控制发布任务（暂停、继续升级与回滚）。')).toBeVisible();
   await expect(page.getByRole('button', { name: '上传升级包' })).toBeDisabled();
   await expect(page.getByRole('button', { name: '发起发布任务' })).toBeDisabled();
 
   await page.getByRole('button', { name: '查看详情' }).first().click();
   const detailSheet = page.getByRole('dialog');
-  await expect(detailSheet).toContainText('已触发失败率自动熔断');
+  await expect(detailSheet).toContainText('因失败率过高已自动暂停');
   await expect(detailSheet.getByRole('button', { name: '恢复发布' })).toHaveCount(0);
   await expect(detailSheet.getByRole('button', { name: '紧急回滚…' })).toHaveCount(0);
 

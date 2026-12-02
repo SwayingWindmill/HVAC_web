@@ -62,13 +62,13 @@ export function GatewayHostMetricsSection({ gatewayId }: { readonly gatewayId: s
   const latest = metricsQuery.data?.latest ?? null;
 
   return (
-    <section aria-label="网关宿主及链路健康" className="border-b border-divider px-6 py-4">
+    <section aria-label="网关主机与通信状况" className="border-b border-divider px-6 py-4">
       <details open className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold outline-none select-none [&::-webkit-details-marker]:hidden">
           <span className="inline-flex items-center gap-1.5">
             <ChevronRight className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
             <Activity className="size-4 text-primary" aria-hidden="true" />
-            网关宿主及链路健康
+            网关主机与通信状况
           </span>
           {latest ? (
             <Badge variant="outline" className="font-mono text-[11px]">
@@ -79,7 +79,7 @@ export function GatewayHostMetricsSection({ gatewayId }: { readonly gatewayId: s
         <div className="mt-3 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
-              {latest ? `最近采样 ${formatDateTimeShort(latest.collectedAt)} · 连续运行 ${formatUptime(latest.uptimeSeconds)}` : '包含边缘宿主机资源、RS485 总线误码与 MQTT 链路延迟'}
+              {latest ? `最近采样 ${formatDateTimeShort(latest.collectedAt)} · 连续运行 ${formatUptime(latest.uptimeSeconds)}` : '包含网关主机资源、RS485 总线误码与 MQTT 通信延迟'}
             </span>
             <Button
               type="button"
@@ -127,7 +127,7 @@ export function GatewayHostMetricsSection({ gatewayId }: { readonly gatewayId: s
                 </div>
               </div>
               <div className="rounded-lg border bg-muted/40 px-3 py-2">
-                <div className="text-[11px] text-muted-foreground">MQTT 链路 RTT</div>
+                <div className="text-[11px] text-muted-foreground">MQTT 往返延迟</div>
                 <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                   {latest.mqttRttMs.toFixed(1)} ms
                 </div>
@@ -172,20 +172,20 @@ export function GatewayLogPullSection({
       notifySuccess(`已安全拉取 ${res.returnedBytes} B 脱敏日志（脱敏 ${res.redactedCount} 处）`);
     },
     onError: (err) => {
-      notifyError(describeRemoteDiagError(err, '端侧日志拉取失败，请检查权限或网关在线状态'));
+      notifyError(describeRemoteDiagError(err, '网关日志拉取失败，请检查权限或网关在线状态'));
     },
   });
 
   const bundle = pullMutation.data ?? null;
 
   return (
-    <section aria-label="端侧日志按需拉取" className="border-b border-divider px-6 py-4">
+    <section aria-label="网关日志按需拉取" className="border-b border-divider px-6 py-4">
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold outline-none select-none [&::-webkit-details-marker]:hidden">
           <span className="inline-flex items-center gap-1.5">
             <ChevronRight className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
             <FileText className="size-4 text-primary" aria-hidden="true" />
-            端侧日志按需拉取
+            网关日志按需拉取
           </span>
           <Badge variant="outline" className="text-[11px]">
             <ShieldCheck className="mr-1 size-3" aria-hidden="true" />
@@ -195,7 +195,7 @@ export function GatewayLogPullSection({
 
         <div className="mt-3 flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">
-            严格限定字节上限与回溯时间范围，并在端侧和平台双端剥离密钥与凭据后写入操作审计（禁止远程交互 Shell）。
+            严格限定字节上限与回溯时间范围，并在网关和平台双端剥离密钥与凭据后写入操作审计（禁止远程交互 Shell）。
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -239,7 +239,7 @@ export function GatewayLogPullSection({
 
           {pullMutation.isError ? (
             <Alert variant="destructive">
-              <AlertDescription>{describeRemoteDiagError(pullMutation.error, '端侧日志拉取失败。')}</AlertDescription>
+              <AlertDescription>{describeRemoteDiagError(pullMutation.error, '网关日志拉取失败。')}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -283,7 +283,7 @@ export function GatewayLogPullSection({
               </div>
               <pre
                 role="region"
-                aria-label="端侧脱敏日志内容"
+                aria-label="网关脱敏日志内容"
                 tabIndex={0}
                 className="max-h-52 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap"
               >

@@ -280,8 +280,8 @@ test('design system check passes on the repository and rejects violations across
         '      <DialogTitle>确认删除节假日</DialogTitle>',
         '      <DialogTitle>{open ? "重置密码？" : "终止倍率版本"}</DialogTitle>',
         '      <ConfirmDiscardDialog title={open ? `删除「${rule.pointCode}」` : ""} />',
-        '      <span>端侧节能寻优 · 冷站主计量 · 整栋总表</span>',
-        '      <DialogTitle><Icon />端侧版本一键回退</DialogTitle>',
+        '      <span>网关节能寻优 · 冷站主计量 · 整栋总表</span>',
+        '      <DialogTitle><Icon />网关版本一键回退</DialogTitle>',
         '      <span className="text-display">99</span>',
         '    </div>',
         '  );',
@@ -403,7 +403,7 @@ test('design system check passes on the repository and rejects violations across
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "寻优"')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "冷站主计量"')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:15 UI copy uses deprecated term "总表"')));
-    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:16 DialogTitle "端侧版本一键回退…" confirms an action')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:16 DialogTitle "网关版本一键回退…" confirms an action')));
     assert.ok(errors.some((entry: string) => entry.includes('BadOperatorCopy.tsx:17 `text-display` is the display size reserved for the page header title')));
     assert.equal(errors.some((entry: string) => entry.includes('GoodOperatorCopy.tsx')), false);
     assert.ok(errors.some((entry: string) => entry.includes('features/control/BadControl.tsx:1 `text-[26px]` is the display size reserved for the page header title')));

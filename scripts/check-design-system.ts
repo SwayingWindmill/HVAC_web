@@ -398,7 +398,7 @@ const FORBIDDEN_COPY_RULES: ReadonlyArray<{ label: string; pattern: RegExp; repl
   { label: '未分项', pattern: /未分项/u, replacement: '其他设备 / 其余设备' },
   { label: '基线检验', pattern: /基线检验/u, replacement: '对比结果' },
   { label: '回执', pattern: /(?<!返)回执/u, replacement: '执行结果' },
-  { label: '待核对', pattern: /待核对/u, replacement: '待确认 / 还没收到' },
+  { label: '待核对', pattern: /待核对/u, replacement: '待确认 / 尚未收到' },
   { label: '工况', pattern: /工况/u, replacement: '运行条件 / 天气条件' },
   { label: '计收', pattern: /计收/u, replacement: '计费' },
   { label: '认领', pattern: /认领/u, replacement: '分配 / 由我负责' },

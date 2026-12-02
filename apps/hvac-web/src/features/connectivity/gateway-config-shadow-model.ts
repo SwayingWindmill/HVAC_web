@@ -243,10 +243,10 @@ export function buildValidatedShadowUpdateRequestFromDesired(
   | { readonly ok: false; readonly error: string } {
   const reason = draft.reason.trim();
   if (!reason) {
-    return { ok: false, error: '请填写配置影子变更原因' };
+    return { ok: false, error: '请填写目标配置变更原因' };
   }
   if (reason.length > 1000) {
-    return { ok: false, error: '配置影子变更原因不能超过 1000 个字符' };
+    return { ok: false, error: '目标配置变更原因不能超过 1000 个字符' };
   }
 
   const pointMappings: GatewayPointMapping[] = [];

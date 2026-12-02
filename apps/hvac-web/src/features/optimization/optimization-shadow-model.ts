@@ -150,9 +150,9 @@ export interface OptimizationShadowEvaluation {
 }
 
 const SHADOW_OUTCOME_LABEL: Record<ShadowOutcome, string> = {
-  FEASIBLE: '已产出影子对照结果',
+  FEASIBLE: '已产出对比计算结果',
   INFEASIBLE: '约束内无可行候选步长',
-  NO_USABLE_MODEL: '暂无可用冷机拟合模型',
+  NO_USABLE_MODEL: '暂无可用的冷机 COP 模型',
   HISTORY_UNAVAILABLE: '历史运行数据暂不可读',
   INVALID_REQUEST: '运行输入校验未通过',
 };
@@ -176,7 +176,7 @@ const CANDIDATE_INFEASIBLE_LABEL: Record<string, string> = {
 };
 
 const CHILLER_STATUS_LABEL: Record<PublishedShadowChillerFit['status'], string> = {
-  FITTED: '已拟合',
+  FITTED: '已计算',
   INSUFFICIENT_DATA: '稳态样本不足',
   REJECTED: '校验未通过',
 };
@@ -185,11 +185,11 @@ function translateChillerReason(status: PublishedShadowChillerFit['status'], rea
   if (status === 'FITTED') return null;
   if (!reason) return status === 'INSUFFICIENT_DATA' ? '近 14 天稳态 15 分钟样本少于 96 个' : '回归模型未通过物理与误差校验';
   if (reason.includes('fewer than')) return '近 14 天稳态 15 分钟样本少于 96 个（约 24 小时运行数据）';
-  if (reason.includes('do not vary enough')) return '历史读数变化太小，无法拟合回归系数';
+  if (reason.includes('do not vary enough')) return '历史读数变化太小，无法计算模型系数';
   if (reason.includes('at or below 0.5')) return '历史读数下算出的 COP 低于 0.5，不满足物理范围';
-  if (reason.includes('warmer chilled-water supply lowers COP')) return '拟合结果违背物理规律（冷冻水供水升温反而降低 COP）';
-  if (reason.includes('warmer condenser return raises COP')) return '拟合结果违背物理规律（冷却水回水升温反而升高 COP）';
-  if (reason.includes('exceeds')) return '功率拟合误差 CV(RMSE) 超过 30% 上限';
+  if (reason.includes('warmer chilled-water supply lowers COP')) return '计算结果不符合物理规律（冷冻水供水升温反而降低 COP）';
+  if (reason.includes('warmer condenser return raises COP')) return '计算结果不符合物理规律（冷却水回水升温反而升高 COP）';
+  if (reason.includes('exceeds')) return '功率计算误差超过 30% 上限';
   return reason;
 }
 
@@ -198,7 +198,7 @@ function translateShadowOutcomeDetail(outcome: ShadowOutcome, reason?: string): 
   if (outcome === 'NO_USABLE_MODEL') return '近 14 天运行样本不足或回归未通过物理/统计校验，以下保留每台冷机被筛除的具体原因。';
   if (outcome === 'INFEASIBLE') return '所有候选供水温度步长均超出供水安全范围或室内舒适范围。';
   if (outcome === 'HISTORY_UNAVAILABLE') return '未能读取近 14 天冷站历史运行桶数据，本次仅保留已发布的策略求解结果。';
-  return reason ?? '影子评估未完成校验。';
+  return reason ?? '对比评估未完成校验。';
 }
 
 export function parseShadowEvaluation(

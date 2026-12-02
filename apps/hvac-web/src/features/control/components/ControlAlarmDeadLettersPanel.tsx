@@ -42,11 +42,11 @@ export function ControlAlarmDeadLettersPanel({
   const replay = useMutation({
     mutationFn: (outboxId: string) => replayControlAlarmDeadLetter(siteId, outboxId, csrfToken),
     onSuccess: (result) => {
-      notifySuccess(result.replayed ? '已重新提交到控制告警投递队列' : '该死信此前已重投，正在队列中处理');
+      notifySuccess(result.replayed ? '已重新发送' : '这条告警此前已重新发送，正在处理');
       void queryClient.invalidateQueries({ queryKey: controlAlarmDeadLetterKeys.site(siteId) });
     },
     onError: (error) => {
-      notifyError(error instanceof CommandRequestError ? error.message : '死信重投失败，请稍后重试');
+      notifyError(error instanceof CommandRequestError ? error.message : '重新发送失败，请稍后重试');
     },
   });
 
@@ -105,7 +105,7 @@ export function ControlAlarmDeadLettersPanel({
             ) : (
               <RotateCcw data-icon="inline-start" />
             )}
-            {isRowPending ? '重投中…' : '重新投递'}
+            {isRowPending ? '重新发送中…' : '重新发送'}
           </Button>
         );
       },
@@ -124,9 +124,9 @@ export function ControlAlarmDeadLettersPanel({
     <DataTableBlock
       title={(
         <span className="inline-flex items-center gap-1.5">
-          控制告警投递死信
+          控制告警投递发送失败记录
           <InfoTip>
-            执行结果未知、读回校验超时、安全下发拒收或设备锁定等安全事件若多次同步告警服务失败，会暂存于此队列供确认后重投。
+            执行结果未知、读回校验超时、安全下发拒收或设备锁定等安全事件若多次同步告警服务失败，会暂存于此队列供确认后重新发送。
           </InfoTip>
         </span>
       )}
@@ -148,7 +148,7 @@ export function ControlAlarmDeadLettersPanel({
     >
       {deadLetters.isError ? (
         <Alert variant="destructive">
-          <AlertTitle>控制告警死信队列暂时读取失败，请稍后刷新</AlertTitle>
+          <AlertTitle>发送失败的控制告警暂时无法读取，请稍后刷新</AlertTitle>
         </Alert>
       ) : deadLetters.isPending ? (
         <div className="flex flex-col gap-2">
@@ -158,8 +158,8 @@ export function ControlAlarmDeadLettersPanel({
       ) : (
         <DataTable
           table={table}
-          tableAriaLabel="控制告警投递死信列表"
-          empty="当前没有待重投的控制告警死信记录"
+          tableAriaLabel="发送失败的控制告警列表"
+          empty="没有发送失败的控制告警"
           getHeaderCellProps={(header) => ({
             className: header.id === 'device' || header.id === 'eventKind' || header.id === 'updatedAt' || header.id === 'action'
               ? 'whitespace-nowrap'

@@ -85,7 +85,7 @@ const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMe
         <PanelHeader title="今日用能" action={<PanelLink to="/energy-analysis/consumption" search={{ site: site.id }}>能耗分析</PanelLink>} />
         {comparison.isPending ? <Skeleton className="m-4 h-[260px]" /> : (
           <div className="flex h-[260px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-            今日能耗暂时读不到
+            今日能耗暂时无法读取
             <Button variant="outline" size="sm" onClick={() => void comparison.refetch()}><RefreshCw data-icon="inline-start" aria-hidden="true" />重试</Button>
           </div>
         )}

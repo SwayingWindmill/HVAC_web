@@ -409,7 +409,7 @@ export function DeviceFaceplate({
                     已生效
                   </Button>
                   <Button type="button" variant="outline" disabled={actions.busy} onClick={() => actions.onReconcile(openCommand.commandId, 'NOT_APPLIED')}>
-                    没生效
+                    未生效
                   </Button>
                 </>
               ) : (
@@ -484,7 +484,7 @@ export function DeviceFaceplate({
             size="sm"
             aria-label={activeLock ? `管理 ${target.assetName} 已锁定` : `管理 ${target.assetName} 锁定`}
             disabled={!canManage}
-            title={canManage ? undefined : '你没有锁定设备的权限'}
+            title={canManage ? undefined : '当前账号没有锁定设备的权限'}
             onClick={() => onLock(target)}
           >
             {activeLock ? '修改或解除…' : '挂牌上锁…'}
@@ -502,7 +502,7 @@ export function DeviceFaceplate({
             variant="outline"
             size="sm"
             disabled={!canManage}
-            title={canManage ? undefined : '你没有设置优先级锁定的权限'}
+            title={canManage ? undefined : '当前账号没有设置优先级锁定的权限'}
             onClick={() => onPriorityLock(target)}
           >
             {priorityLock ? '管理优先级锁…' : '设置优先级锁…'}

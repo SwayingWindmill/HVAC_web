@@ -372,9 +372,9 @@ export function ConcentratorParamsSection({
               className="mt-0.5"
             />
             <Label htmlFor={stageIfOfflineId} className="flex flex-col items-start gap-0.5 text-xs font-normal leading-relaxed">
-              <span className="font-medium text-foreground">若网关离线，暂存至配置影子（重连后自动同步）</span>
+              <span className="font-medium text-foreground">若网关离线，暂存至目标配置（重连后自动同步）</span>
               <span className="text-muted-foreground">
-                勾选后当网关通信通道不可达时不会直接报错，而是写入网关配置影子并在重连后下发到集中器 Flash。
+                勾选后当网关通信通道不可达时不会直接报错，而是写入网关目标配置并在重连后下发到集中器 Flash。
               </span>
             </Label>
           </div>

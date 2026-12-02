@@ -50,7 +50,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
       <div className="flex flex-col gap-1 px-4 pt-3 pb-3.5">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           本月已统计节省
-          <InfoTip>节电量 = 没做措施时的预计用电（按实际供冷量调整）− 实际用电；节电率相对冷站同期用电</InfoTip>
+          <InfoTip>节电量 = 未采取措施时的预计用电（按实际供冷量调整）− 实际用电；节电率相对冷站同期用电</InfoTip>
         </span>
         {summary.isPending || measures.isPending ? <Skeleton className="h-8 w-40" /> : summary.isError || measures.isError ? (
           <span className="text-sm text-muted-foreground">节能统计暂不可用</span>

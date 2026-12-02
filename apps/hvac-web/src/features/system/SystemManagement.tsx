@@ -26,7 +26,7 @@ import { UserAdministration } from './users/UserAdministration';
 const systemRouteApi = getRouteApi('/_app/system');
 
 const PLATFORM_STATE = { checking: '检查中', available: '正常', degraded: '部分不可用', unavailable: '不可用' } as const;
-const DIRECTORY_STATE = { checking: '读取中', available: '已同步', forbidden: '无权读取', unavailable: '暂时读不到' } as const;
+const DIRECTORY_STATE = { checking: '读取中', available: '已同步', forbidden: '无权读取', unavailable: '暂时无法读取' } as const;
 const SITE_STATUS = { ACTIVE: '已启用', INACTIVE: '已停用', RETIRED: '已退役' } as const;
 
 function Figure({ label, value, unit, children }: { readonly label: string; readonly value: ReactNode; readonly unit?: string; readonly children?: ReactNode }) {

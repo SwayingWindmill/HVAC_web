@@ -33,7 +33,7 @@ test('an administrator creates a user with a role on one site', async ({ page, g
   await dialog.getByRole('combobox', { name: '站点' }).click();
   await page.getByRole('option', { name: '中央机房', exact: true }).click();
   await dialog.getByRole('button', { name: '创建', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('这个密码太常见，容易被猜到，请换一个');
+  await expect(dialog.getByRole('alert')).toHaveText('密码过于常见，容易被猜到，请更换');
 
   await dialog.getByLabel('登录密码').fill('night-shift-chiller');
   await dialog.getByRole('button', { name: '创建', exact: true }).click();
@@ -68,7 +68,7 @@ test('a signed-in user changes their own password from the user menu', async ({ 
   await dialog.getByLabel('新密码', { exact: true }).fill('night-shift-chiller');
   await dialog.getByLabel('再输一次新密码').fill('night-shift-chiller');
   await dialog.getByRole('button', { name: '修改密码', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('当前密码不对。连续输错 5 次会锁定 15 分钟');
+  await expect(dialog.getByRole('alert')).toHaveText('当前密码不正确。连续输错 5 次会锁定 15 分钟');
 
   await dialog.getByLabel('当前密码').fill('current-secret');
   await dialog.getByRole('button', { name: '修改密码', exact: true }).click();

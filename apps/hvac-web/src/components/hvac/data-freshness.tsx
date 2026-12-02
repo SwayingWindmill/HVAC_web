@@ -47,7 +47,7 @@ export function DataFreshness({ observedAt, refreshIntervalMs, graceMs, timeZone
         数据 <time dateTime={verdict.state === 'missing' ? undefined : iso} className="font-mono">{clock}</time>
       </span>
       {verdict.state === 'stale' && verdict.ageMs !== null ? <span>· {formatFreshnessAge(verdict.ageMs)}</span> : null}
-      {verdict.state === 'missing' ? <span>· 还没收到</span> : null}
+      {verdict.state === 'missing' ? <span>· 尚未收到</span> : null}
     </span>
   );
 }

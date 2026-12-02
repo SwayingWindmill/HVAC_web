@@ -139,7 +139,7 @@ test('buildReadinessSummary surfaces exact missing preparation input without fab
   });
 
   assert.equal(summary.readyCount, 0);
-  assert.equal(summary.headline, '前置与安全条件：读不到可用的实时室内温度 · 仅人工调温工单');
+  assert.equal(summary.headline, '前置与安全条件：无法读取可用的实时室内温度 · 仅人工调温工单');
   const comfort = summary.items.find((item) => item.key === 'zone_comfort');
   const live = summary.items.find((item) => item.key === 'live_revalidation');
   assert.equal(comfort?.status, 'blocked');
@@ -204,7 +204,7 @@ test('parseShadowEvaluation resolves chiller asset names, marks selected step, a
   );
   assert.equal(shadow.fit?.chillers.length, 1);
   assert.equal(shadow.fit?.chillers[0]?.displayName, 'CHILLER-01');
-  assert.equal(shadow.fit?.chillers[0]?.statusLabel, '已拟合');
+  assert.equal(shadow.fit?.chillers[0]?.statusLabel, '已计算');
   assert.equal(shadow.fit?.chillers[0]?.samples, 874);
   assert.equal(shadow.fit?.chillers[0]?.capacityKW, 345.6);
   assert.equal(shadow.fit?.chillers[0]?.coefficients?.intercept, 2.84);
@@ -290,7 +290,7 @@ test('stagingView turns the service evaluation into cards, paused blockers and p
   assert.deepEqual(view.totals, { savingKW: 48.5, shiftKWh: 388, shiftHours: 8, powerBeforeKW: 507.5 });
   // A chiller still running for its pump is the plant's state, not a blocker.
   assert.deepEqual(view.paused.map((item) => [item.name, item.why, item.controlFix]), [
-    ['4 号冷却泵', '已锁定，解锁后才会给停机建议', true],
+    ['4 号冷却泵', '已锁定，解锁后才会给出停机建议', true],
     ['A 机组', '冷机电表读数不可用，不给减台建议', false],
   ]);
   assert.equal(stagingReason('SOMETHING_NEW'), '这次没有给出建议');
@@ -330,7 +330,7 @@ test('#861 readiness summary handles NOT_SCHEDULED with NOT_CALIBRATED and PENDI
     responseCoefficient: { status: 'NOT_CALIBRATED' as const, calibratedAt: null },
     tenantStrategy: { status: 'PENDING' as const },
   };
-  assert.deepEqual(preparationReadinessReasons(unready), ['响应系数还没标定', '共享租户策略还没确认']);
+  assert.deepEqual(preparationReadinessReasons(unready), ['响应系数尚未标定', '平台统一策略尚未确认']);
   assert.equal(isUnscheduledReady(unready), false);
 
   const unreadySummary = buildReadinessSummary({
@@ -338,7 +338,7 @@ test('#861 readiness summary handles NOT_SCHEDULED with NOT_CALIBRATED and PENDI
     preparation: unready,
     hasWritableSetpoint: false,
   });
-  assert.equal(unreadySummary.headline, '前置与安全条件：响应系数还没标定、共享租户策略还没确认 · 仅人工调温工单');
+  assert.equal(unreadySummary.headline, '前置与安全条件：响应系数尚未标定、平台统一策略尚未确认 · 仅人工调温工单');
   assert.equal(unreadySummary.items.find((item) => item.key === 'forecast_and_tariff')?.status, 'blocked');
   assert.equal(unreadySummary.responseCoefficient?.status, 'NOT_CALIBRATED');
   assert.equal(unreadySummary.tenantStrategy?.status, 'PENDING');
@@ -379,7 +379,7 @@ test('formatAutoControlTripReason translates backend trip reasons cleanly withou
     formatAutoControlTripReason('chiller_power_exceeded_90pct chiller-a (385.0kW > 0.90*400.0kW)'),
     '冷机运行功率超过额定 90%（385.0 kW > 0.90 × 400.0 kW）',
   );
-  assert.equal(formatAutoControlTripReason('superseded by new operator lease'), '已被操作员重新开通的新租约替换');
+  assert.equal(formatAutoControlTripReason('superseded by new operator lease'), '已被操作员重新开启的新授权替换');
   assert.equal(formatAutoControlTripReason('supply_temperature_below_min'), '供水温度低于防冻下限，已触发保护退回');
   assert.equal(
     formatAutoControlTripReason('supply_temperature_below_min (4.60C < 5.00C)'),
@@ -403,8 +403,8 @@ test('formatAutoControlTripReason translates backend trip reasons cleanly withou
     '检测到人工干预设定值，AI 自动调节已进入退避保护窗口',
   );
   assert.equal(formatAutoControlTripReason('within_deadband'), '目标差值在调节死区内，跳过下发以保护设备动作寿命');
-  assert.equal(formatAutoControlTripReason('setpoint_tracking_deviation'), '设定值超时未收敛，已自动回退并退出租约');
-  assert.equal(formatAutoControlTripReason('夜间巡检，暂时撤回自动租约'), '夜间巡检，暂时撤回自动租约');
+  assert.equal(formatAutoControlTripReason('setpoint_tracking_deviation'), '设定值超时未收敛，已自动回退并退出自动控制');
+  assert.equal(formatAutoControlTripReason('夜间巡检，暂时撤回自动授权'), '夜间巡检，暂时撤回自动授权');
   assert.equal(formatAutoControlTripReason('some_unknown_internal_code'), '触发安全边界保护退出');
   assert.equal(formatAutoControlCapability('SET_CHILLED_WATER_TEMPERATURE_SETPOINT'), '调整冷冻水供水温度设定');
   assert.equal(formatGuardrailVerdict('CLAMPED'), '已按安全边界限幅');
@@ -501,8 +501,8 @@ test('executionMode defaults to CLOSED_LOOP, supports SHADOW payload & prefill, 
   const defaults = initialArmLeaseValues();
   assert.equal(defaults.executionMode, 'CLOSED_LOOP');
   assert.equal(resolveAutoControlExecutionMode(null), 'CLOSED_LOOP');
-  assert.equal(formatAutoControlExecutionMode('CLOSED_LOOP'), '闭环下发');
-  assert.equal(formatAutoControlExecutionMode('SHADOW'), '影子跟跑');
+  assert.equal(formatAutoControlExecutionMode('CLOSED_LOOP'), '自动下发');
+  assert.equal(formatAutoControlExecutionMode('SHADOW'), '只记录模式');
 
   const shadowSeed = initialArmLeaseValues({
     id: '01990000-8800-7000-8000-000000000010',
@@ -538,12 +538,12 @@ test('executionMode defaults to CLOSED_LOOP, supports SHADOW payload & prefill, 
     assert.equal(shadowBuilt.payload.executionMode, 'SHADOW');
   }
 
-  assert.equal(MONITOR_STATUS_PRESENTATION.SHADOW_RECORDED.label, '影子跟跑记录');
+  assert.equal(MONITOR_STATUS_PRESENTATION.SHADOW_RECORDED.label, '只记录模式的记录');
   assert.equal(resolveMonitorExecutionMode({ status: 'SHADOW_RECORDED' }), 'SHADOW');
   assert.equal(resolveMonitorExecutionMode({ status: 'OBSERVING', executionMode: 'SHADOW' }), 'SHADOW');
   assert.equal(resolveMonitorExecutionMode({ status: 'VERIFIED', executionMode: 'CLOSED_LOOP' }), 'CLOSED_LOOP');
-  assert.equal(formatMonitorExecutionMode('SHADOW'), '影子');
-  assert.equal(formatMonitorExecutionMode('CLOSED_LOOP'), '闭环');
+  assert.equal(formatMonitorExecutionMode('SHADOW'), '只记录');
+  assert.equal(formatMonitorExecutionMode('CLOSED_LOOP'), '自动执行');
 
   assert.equal(formatMonitorDecisionTrace({}), null);
   assert.deepEqual(
@@ -553,14 +553,14 @@ test('executionMode defaults to CLOSED_LOOP, supports SHADOW payload & prefill, 
     }),
     {
       label: '已记录决策轨迹',
-      title: '决策编号：01990000-8800-7000-8000-000000000501 · 链路追踪：a1b2c3d4e5f60718293a4b5c6d7e8f90',
+      title: '决策编号：01990000-8800-7000-8000-000000000501 · 追踪编号：a1b2c3d4e5f60718293a4b5c6d7e8f90',
     },
   );
 });
 
 test('governance summary helpers map solver routing, M&V COP bins, and flywheel labels without leaking internal tokens', () => {
   assert.equal(formatSolverRef('builtin://hvac-recommendation-v1'), '内置稳态优化策略');
-  assert.equal(formatSolverRef('builtin://chiller-cop-model'), '冷机 COP 拟合策略');
+  assert.equal(formatSolverRef('builtin://chiller-cop-model'), '冷机 COP 计算方式');
   assert.equal(formatSolverRef('https://solver.internal.example/v2/recommend'), '外部协同优化服务');
   assert.equal(formatSolverRef('http://localhost:8090/solve'), '外部协同优化服务');
   assert.equal(formatSolverRef('http://ai-solver-service:19099/v1/solve'), '外部 Python 优化服务');
@@ -568,7 +568,7 @@ test('governance summary helpers map solver routing, M&V COP bins, and flywheel 
 
   assert.equal(formatSolverSource('DEFAULT'), '默认基线');
   assert.equal(formatSolverSource('DEPLOYMENT_BINDING'), '站点部署绑定');
-  assert.equal(formatSolverSource('SITE_LOOP_CANARY'), '回路灰度策略');
+  assert.equal(formatSolverSource('SITE_LOOP_CANARY'), '分回路策略');
 
   assert.equal(formatLoopKey('PLANT'), '全冷站主回路');
   assert.equal(formatLoopKey('chilled_water_supply_temp'), '冷冻水供水温度回路');
@@ -633,8 +633,8 @@ test('governance summary helpers map solver routing, M&V COP bins, and flywheel 
   };
 
   const view = parseOptimizationGovernanceSummary(populated);
-  assert.equal(view.activeSolver.solverLabel, '冷机 COP 拟合策略');
-  assert.equal(view.activeSolver.sourceLabel, '回路灰度策略');
+  assert.equal(view.activeSolver.solverLabel, '冷机 COP 计算方式');
+  assert.equal(view.activeSolver.sourceLabel, '分回路策略');
   assert.equal(view.activeSolver.loopLabel, '冷冻水供水温度回路');
   assert.equal(view.activeSolver.hasDeploymentBinding, true);
   assert.equal(view.tickCounts.totalTicks, 77);

@@ -221,7 +221,7 @@ function UnitColumn({
   const sequence = running ? stopSeq : startSeq;
   const sequenceLabel = running ? '一键停机' : '一键启动';
   const sequenceWhy = why
-    || (!running && !stopped ? '读不到主机启停状态，不能整组启停' : '')
+    || (!running && !stopped ? '无法读取主机启停状态，不能整组启停' : '')
     || (!running && shared.maintenance ? MAINTENANCE_BLOCKED : '');
   const pipeActive = device?.runState === 'RUNNING';
 
@@ -279,7 +279,7 @@ function UnitColumn({
             variant="outline"
             className="w-full border-destructive/40 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
             disabled={!shared.canManage}
-            title={shared.canManage ? '撤回这组没下发的指令，按顺序停机' : '你没有停机的权限'}
+            title={shared.canManage ? '撤回这组未下发的指令，按顺序停机' : '当前账号没有停机的权限'}
             onClick={() => shared.onAbort(unit)}
           >
             中止…

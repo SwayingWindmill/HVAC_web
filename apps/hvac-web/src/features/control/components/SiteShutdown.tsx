@@ -26,7 +26,7 @@ const SITE_MODES = ['PLANT_SAFE_SHUTDOWN', 'EMERGENCY_DO_RELEASE'] as const sati
 const MODE_COPY = {
   PLANT_SAFE_SHUTDOWN: {
     title: '安全停机',
-    hint: '先停所有没锁定的冷机，主机停稳后再停对应的水泵和冷却塔；站点切到安全退出',
+    hint: '先停所有未锁定的冷机，主机停稳后再停对应的水泵和冷却塔；站点切换为安全退出',
     submit: '执行安全停机',
     done: '已开始安全停机',
   },
@@ -152,7 +152,7 @@ function ShutdownForm({ siteId, csrfToken, state, subject, onBusyChange, onClose
         <div className="flex flex-col gap-1.5 rounded-lg border border-divider bg-muted p-3 text-sm">
           {subject.kind === 'unit' ? (
             <>
-              <span>撤回这组还没下发的指令，先停主机，主机停稳后再停{subject.members.length > 0 ? subject.members.join('、') : '对应的水泵和冷却塔'}。</span>
+              <span>撤回这组还未下发的指令，先停主机，主机停稳后再停{subject.members.length > 0 ? subject.members.join('、') : '对应的水泵和冷却塔'}。</span>
               <span className="text-xs text-muted-foreground">控制方式不变，其他机组照常运行。</span>
             </>
           ) : (
@@ -161,7 +161,7 @@ function ShutdownForm({ siteId, csrfToken, state, subject, onBusyChange, onClose
         </div>
       )}
       {subject.withdrawCount > 0 ? (
-        <span className="text-xs text-secondary-foreground">会撤回 {subject.withdrawCount} 条还没下发的指令</span>
+        <span className="text-xs text-secondary-foreground">会撤回 {subject.withdrawCount} 条还未下发的指令</span>
       ) : null}
       <ReasonField id={reasonId} value={reason} onChange={(value) => { setReason(value); setRefusal(null); }} placeholder="例如：冷冻水管漏水，停机检修" />
       <CodeField

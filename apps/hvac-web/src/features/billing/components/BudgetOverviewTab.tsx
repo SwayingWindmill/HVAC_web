@@ -237,7 +237,7 @@ export function BudgetOverviewTab({
           </AlertTitle>
           <AlertDescription className="tabular-nums">
             {summary.pricingState === 'UNPRICED'
-              ? `${monthText} 已计量冷站用电 ${formatDecimal(summary.totalEnergyKWh ?? 0, 0)} kWh，但因未配置分时电价无法折算估算电费；你仍可正常录入并核对供电局结算电费单电量。`
+              ? `${monthText} 已计量冷站用电 ${formatDecimal(summary.totalEnergyKWh ?? 0, 0)} kWh，但因未配置分时电价无法折算估算电费；仍可正常录入并核对供电局结算电费单电量。`
               : `${monthText} 共计量冷站用电 ${formatDecimal(summary.totalEnergyKWh ?? 0, 0)} kWh，其中 ${formatDecimal(summary.unpricedKWh, 0)} kWh 所在时段无电价（已定价部分电度电费 ¥${formatDecimal(summary.pricedPortionCny, 2)}）。为避免低估整月电费，累计估算总额暂不合算。`}
           </AlertDescription>
         </Alert>

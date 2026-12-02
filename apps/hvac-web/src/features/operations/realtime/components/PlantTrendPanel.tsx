@@ -76,7 +76,7 @@ export const PlantTrendPanel = memo(function PlantTrendPanel({ history, window, 
           <p className="flex h-56 items-center justify-center text-sm text-muted-foreground">当前账号没有历史读数查看权限</p>
         ) : history.isPending ? <Skeleton className="h-56" /> : history.isError ? (
           <div className="flex h-56 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-            <span>历史读数暂时读不到</span>
+            <span>历史读数暂时无法读取</span>
             <Button variant="outline" size="sm" onClick={history.refetch}>重试</Button>
           </div>
         ) : power.length < 2 && cooling.length < 2 ? (

@@ -90,7 +90,7 @@ const AUTONOMY_NUMERIC_FIELDS: readonly AutonomyNumericFieldDescriptor[] = [
   {
     key: 'snapshotIntervalSeconds',
     idSuffix: 'snapshot',
-    label: '全量快照周期',
+    label: '完整上报周期',
     unit: '秒',
     bounds: AUTONOMY_POLICY_BOUNDS.snapshotIntervalSeconds,
     inputMode: 'numeric',

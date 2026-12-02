@@ -160,7 +160,7 @@ export function mapLogoutError(
   if (problem && isAlreadyInvalidLogout(problem)) {
     return { alreadyInvalid: true };
   }
-  const failure = failureFrom(problem, 'LOGOUT_FAILED', '服务器还没确认退出登录，请重试。');
+  const failure = failureFrom(problem, 'LOGOUT_FAILED', '服务器尚未确认退出登录，请重试。');
   return {
     alreadyInvalid: false,
     view: { status: 'failed', code: failure.code, detail: failure.detail, traceId: failure.traceId, retryable: failure.retryable },
@@ -196,7 +196,7 @@ export function mapAuthorizedSitesError(
       failure: failureFrom(
         problem,
         invalid ? 'SITE_DISCOVERY_INVALID' : 'SITE_DISCOVERY_UNAVAILABLE',
-        invalid ? '读到的站点列表格式不对。' : '读不到你能看的站点。',
+        invalid ? '站点列表格式有误。' : '无法读取当前账号可访问的站点。',
       ),
     },
   };

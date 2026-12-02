@@ -114,7 +114,7 @@ export function NotificationCenter() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {failed ? (
               <div className="flex flex-col items-start gap-2 px-4 py-6">
-                <p className="text-sm text-destructive-text">告警暂时读不到</p>
+                <p className="text-sm text-destructive-text">告警暂时无法读取</p>
                 <Button variant="outline" size="sm" onClick={refresh}>重试</Button>
               </div>
             ) : pending ? (
@@ -142,7 +142,7 @@ export function NotificationCenter() {
                                 : `${formatCompactTime(clearedAt(alarm), site.timezone, now)} 恢复`}
                               facts={<>
                                 {alarm.deviceId ? deviceNames.get(alarm.deviceId) ?? '—' : '站点'}
-                                {' · '}{happeningNow ? '已经持续' : '持续了'} {formatDuration(alarm.firstOccurredAt, alarm.clearedAt, now)}
+                                {' · '}{happeningNow ? '已经持续' : '持续'} {formatDuration(alarm.firstOccurredAt, alarm.clearedAt, now)}
                                 {' · '}{alarm.acknowledgement ? '已确认' : '未确认'}
                                 {count > 1 ? ` · 同时恢复共 ${count} 条` : ''}
                               </>}

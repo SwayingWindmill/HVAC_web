@@ -126,7 +126,7 @@ export function GatewayQuarantineSection({ gatewayId }: { readonly gatewayId: st
             <span>
               {describeGatewayDiagnosticsError(
                 quarantineQuery.error,
-                '接收隔离记录暂时读不到，请确认权限和服务状态后重试。',
+                '接收隔离记录暂时无法读取，请确认权限和服务状态后重试。',
               )}
             </span>
             <Button

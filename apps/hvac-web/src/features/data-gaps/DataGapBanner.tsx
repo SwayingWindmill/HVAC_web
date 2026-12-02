@@ -38,7 +38,7 @@ export function DataGapBanner({
           className,
         )}
       >
-        <span>读数中断状态暂时读不到</span>
+        <span>读数中断状态暂时无法读取</span>
         <button
           type="button"
           onClick={() => void query.refetch()}

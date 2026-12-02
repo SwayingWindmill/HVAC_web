@@ -63,11 +63,11 @@ const QUIET = new Set([
 
 const EXACT: Readonly<Record<string, string>> = {
   SITE_CONTROL_EXIT_ACTIVE: '站点不在远程自动控制，停机建议已暂停',
-  ASSET_CONTROL_LOCKED: '已锁定，解锁后才会给停机建议',
+  ASSET_CONTROL_LOCKED: '已锁定，解锁后才会给出停机建议',
   MAINTENANCE_WINDOW_ACTIVE: '今天在运行计划的检修窗口内，停机建议已暂停',
   OFF_HOURS_WINDOW_ACTIVE: '现在是运行计划里的停机时段，改为给整台停机建议',
   INSUFFICIENT_CHILLERS: '登记的冷机不到 2 台，不需要减台',
-  COOLING_LOAD_MISSING: '读不到冷站制冷量，为安全起见不给减台建议',
+  COOLING_LOAD_MISSING: '无法读取冷站制冷量，为安全起见不给出减台建议',
   COOLING_LOAD_NON_POSITIVE: '现在没有供冷负荷',
   PLANT_CHILLER_STARTING: '有冷机正在开机，稳定后再算',
   ZERO_CHILLERS_RUNNING: '现在没有冷机在运行',
@@ -85,19 +85,19 @@ const EXACT: Readonly<Record<string, string>> = {
   STAGE_DOWN_DWELL_NOT_MET: '停一台后剩下的制冷能力撑不住最近的负荷高峰',
   SUPPLY_TEMP_TOO_HIGH_FOR_STAGE_DOWN: '冷冻水出水温度已经偏高，先不减台',
   CHILLER_THERMAL_DELTA_ACTIVE: '对应主机进出水还有温差，还在换热，不能停',
-  NO_SERVED_CHILLERS_MAPPED: '没登记它服务哪台冷机，判断不了是否空转',
-  PAIRED_CHILLER_STATE_MISSING: '读不到对应主机的运行状态',
+  NO_SERVED_CHILLERS_MAPPED: '未登记对应的冷机，无法判断是否空转',
+  PAIRED_CHILLER_STATE_MISSING: '无法读取对应主机的运行状态',
   PAIRED_CHILLER_DRAWING_POWER: '对应主机电表还有功率，确认不了已停机',
-  IDLE_DURATION_UNCONFIRMED: '空转时长的读数不全，确认不了',
+  IDLE_DURATION_UNCONFIRMED: '空转时长读数不全，无法确认',
 };
 
 const PREFIX: readonly (readonly [string, string])[] = [
   ['COOLING_LOAD_', '冷站制冷量读数不可信，暂停减台评估'],
   ['CHILLER_METER_', '冷机电表读数不可用，不给减台建议'],
-  ['CHILLER_STATE_', '读不到冷机运行状态，算不准开机台数'],
-  ['IDLE_HISTORY_', '空转时长的读数不全，确认不了'],
-  ['AUXILIARY_STATE_', '读不到这台设备的运行状态'],
-  ['STAGING_', '这次没算出来，下次评估会重试'],
+  ['CHILLER_STATE_', '无法读取冷机运行状态，无法准确计算开机台数'],
+  ['IDLE_HISTORY_', '空转时长读数不全，无法确认'],
+  ['AUXILIARY_STATE_', '无法读取这台设备的运行状态'],
+  ['STAGING_', '本次未能算出，下次评估时将重试'],
 ];
 
 /** The plain sentence for a diagnostic's reason code. */

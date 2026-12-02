@@ -28,7 +28,7 @@ export function overviewStatus(
   const [worst] = bySeverity(items);
   if (!worst) {
     return failed.length > 0
-      ? { tone: 'warning', text: `暂时读不到${failed.join('、')}，无法确认是否有事项要处理` }
+      ? { tone: 'warning', text: `暂时无法读取${failed.join('、')}，无法确认是否有事项要处理` }
       : { tone: 'normal', text: '没有需要处理的事项' };
   }
   const urgent = items.filter((item) => item.level === 'critical').length;

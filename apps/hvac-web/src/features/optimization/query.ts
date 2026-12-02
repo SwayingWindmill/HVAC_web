@@ -315,11 +315,11 @@ function canaryRefusal(problem: GatewayProblem): string {
     case 'OPTIMIZATION_SOLVER_HOST_NOT_ALLOWED':
       return '外部优化服务地址不在允许名单内，请联系平台管理员在服务配置中添加白名单主机';
     case 'CONTROL_EXIT_FORBIDDEN':
-      return '你没有管理优化策略灰度路由的权限';
+      return '当前账号没有管理分回路优化策略的权限';
     case 'OPTIMIZATION_CANARY_REQUEST_INVALID':
       return '回路标识或求解服务地址格式无效，请检查后重试';
     case 'RESOURCE_NOT_FOUND':
-      return '当前站点尚未配置该回路的灰度路由绑定';
+      return '当前站点尚未配置该回路的分回路策略';
     default:
       return UNAVAILABLE;
   }

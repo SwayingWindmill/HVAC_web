@@ -278,7 +278,7 @@ export function IntegrationsWorkspace() {
       {sitesError || devicesQuery.isError ? (
         <Alert variant="destructive">
           <AlertDescription>
-            登记信息暂时读不到，请确认当前站点权限和服务状态。
+            登记信息暂时无法读取，请确认当前站点权限和服务状态。
           </AlertDescription>
         </Alert>
       ) : null}

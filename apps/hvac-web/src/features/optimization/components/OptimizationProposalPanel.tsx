@@ -164,7 +164,7 @@ export function OptimizationProposalPanel({
   const autoMode = controlMode === 'REMOTE_AUTO';
   const controlBlockedHint = !autoMode ? `${MODE_PRESENTATION[controlMode].label}中，平台不下发指令` : undefined;
   const executionNote = controlBlockedHint ?? (confirmationMode === 'AUTO_WITH_LEASE'
-    ? '自动控制租约生效中，满足实时安全复核后将自动下发并观察'
+    ? '自动控制授权生效中，满足实时安全复核后将自动下发并观察'
     : '建议不会自动执行');
   const stepNote = setting && setpoint !== null && Math.abs(setpoint - candidate.supplyTempC) >= 0.05
     ? `冷机只能按 ${formatDecimal(setting.step, 1)} °C 调整，实际下发 ${celsius(setpoint)}；${executionNote}`
@@ -203,7 +203,7 @@ export function OptimizationProposalPanel({
             registryState === 'pending' ? (
               <Skeleton className="h-9 w-40 rounded-md" />
             ) : registryState === 'error' ? (
-              <p className="text-xs text-muted-foreground">站点资产列表暂时读不到，无法核验可执行通道。</p>
+              <p className="text-xs text-muted-foreground">站点资产列表暂时无法读取，无法核验可执行通道。</p>
             ) : setting !== null ? (
               sent ? (
                 <Link
@@ -234,7 +234,7 @@ export function OptimizationProposalPanel({
               <Skeleton className="h-9 w-40 rounded-md" />
             ) : workOrdersState === 'error' ? (
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>关联工单状态暂时读不到，为避免重复建单请先重试。</span>
+                <span>关联工单状态暂时无法读取，为避免重复建单请先重试。</span>
                 <Button variant="outline" size="sm" onClick={onRetryWorkOrders}>重试</Button>
               </div>
             ) : activeWorkOrder ? (
@@ -322,7 +322,7 @@ export function OptimizationProposalPanel({
             badge={
               <StatusBadge
                 tone={confirmationMode === 'AUTO_WITH_LEASE' ? 'success' : 'neutral'}
-                label={confirmationMode === 'AUTO_WITH_LEASE' ? '自动闭环已授权' : '人工确认下发'}
+                label={confirmationMode === 'AUTO_WITH_LEASE' ? '已授权自动控制' : '人工确认下发'}
               />
             }
           />
@@ -354,7 +354,7 @@ export function OptimizationProposalPanel({
                     {registryState === 'pending' ? (
                       <Skeleton className="h-8 w-28 rounded-md" />
                     ) : registryState === 'error' ? (
-                      <span className="text-xs text-muted-foreground">站点资产列表暂时读不到，无法核验控制点</span>
+                      <span className="text-xs text-muted-foreground">站点资产列表暂时无法读取，无法核验控制点</span>
                     ) : matched && dispatchedValue !== null ? (
                       auxSent ? (
                         <Link

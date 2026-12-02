@@ -58,7 +58,7 @@ const DIRECTORY_STATE = {
   checking: '读取中',
   available: '已同步',
   forbidden: '无权读取',
-  unavailable: '暂时读不到',
+  unavailable: '暂时无法读取',
 } as const;
 const REGISTRY_STATE = {
   ACTIVE: null,
@@ -210,8 +210,8 @@ export function GatewaysTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <Panel aria-label="数据链路">
-        <PanelHeader title="数据链路" caption="从现场到页面的每一段连接" />
+      <Panel aria-label="数据通道">
+        <PanelHeader title="数据通道" caption="从现场到页面的每一段连接" />
         <div className="flex items-start px-6 py-5">
           {[
             <Segment
@@ -350,7 +350,7 @@ export function GatewaysTab({
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                   {devicesError || sitesError
-                    ? '登记信息暂时读不到'
+                    ? '登记信息暂时无法读取'
                     : query
                       ? '没有符合条件的网关'
                       : '当前站点还没有登记网关'}
@@ -391,7 +391,7 @@ export function GatewaysTab({
                       ) : credential?.data ? (
                         <CredentialChip state={credential.data.status} />
                       ) : credential?.isError ? (
-                        <span className="text-xs text-muted-foreground">证书状态读不到</span>
+                        <span className="text-xs text-muted-foreground">证书状态无法读取</span>
                       ) : (
                         <Skeleton className="h-5 w-16" />
                       )}

@@ -62,7 +62,7 @@ const LOOP_OPTIONS: readonly { readonly value: LoopKeyOption; readonly label: st
 
 const SOLVER_MODES: readonly { readonly value: SolverMode; readonly label: string }[] = [
   { value: 'builtin://hvac-recommendation-v1', label: '内置稳态优化策略' },
-  { value: 'builtin://chiller-cop-model', label: '冷机 COP 拟合策略' },
+  { value: 'builtin://chiller-cop-model', label: '冷机 COP 计算方式' },
   { value: 'external', label: '外部 Python 优化服务' },
 ];
 
@@ -117,12 +117,12 @@ export function CanaryBindingsDialog({
     }) => upsertSiteOptimizationCanaryBinding(siteId, targetLoop, { servingRef, status: nextStatus }, csrfToken),
     onSuccess: (saved) => {
       setFormError(null);
-      notifySuccess(`已更新「${formatLoopKey(saved.loopKey)}」灰度策略绑定`);
+      notifySuccess(`已更新「${formatLoopKey(saved.loopKey)}」策略`);
       void queryClient.invalidateQueries({ queryKey: optimizationKeys.canaryBindings(siteId) });
       void queryClient.invalidateQueries({ queryKey: optimizationKeys.governanceSummary(siteId) });
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : '保存灰度路由失败，请稍后重试');
+      setFormError(err instanceof Error ? err.message : '保存分回路策略失败，请稍后重试');
     },
     onSettled: () => setPendingConfirm(null),
   });
@@ -136,7 +136,7 @@ export function CanaryBindingsDialog({
       void queryClient.invalidateQueries({ queryKey: optimizationKeys.governanceSummary(siteId) });
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : '重置灰度路由失败，请稍后重试');
+      setFormError(err instanceof Error ? err.message : '重置分回路策略失败，请稍后重试');
     },
     onSettled: () => setPendingConfirm(null),
   });
@@ -216,7 +216,7 @@ export function CanaryBindingsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitBranch className="size-4 text-primary" aria-hidden="true" />
-            站点控制回路灰度路由管理
+            站点控制回路分回路策略管理
           </DialogTitle>
           <DialogDescription>
             按冷站主回路或辅机变频回路动态切换优化求解策略；外部服务地址受服务端白名单严格校验，一键删除后立即切回部署绑定或内置默认策略。
@@ -227,9 +227,9 @@ export function CanaryBindingsDialog({
           <Skeleton className="h-48 rounded-lg" />
         ) : bindingsQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>灰度路由配置暂时读不到</AlertTitle>
+            <AlertTitle>分回路策略配置暂时无法读取</AlertTitle>
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>{bindingsQuery.error instanceof Error ? bindingsQuery.error.message : '读取站点灰度绑定失败'}</span>
+              <span>{bindingsQuery.error instanceof Error ? bindingsQuery.error.message : '读取站点分回路策略失败'}</span>
               <Button variant="outline" size="sm" onClick={() => void bindingsQuery.refetch()}>
                 重试
               </Button>
@@ -272,7 +272,7 @@ export function CanaryBindingsDialog({
             </dl>
 
             <div className="overflow-hidden rounded-lg border border-divider">
-              <Table aria-label="站点灰度路由绑定列表">
+              <Table aria-label="站点分回路策略列表">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="pl-4">控制回路</TableHead>
@@ -286,7 +286,7 @@ export function CanaryBindingsDialog({
                   {data.items.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={canManage ? 5 : 4} className="py-6 text-center text-xs text-muted-foreground">
-                        当前站点暂无自定义灰度路由绑定，全部回路按部署版本或默认基线策略运行。
+                        当前站点暂无自定义分回路策略，全部回路按部署版本或默认基线策略运行。
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -335,11 +335,11 @@ export function CanaryBindingsDialog({
 
             {!canManage ? (
               <p className="text-xs text-muted-foreground">
-                当前账号仅可查看灰度路由绑定；修改或切回默认策略需要排班与控制权限。
+                当前账号仅可查看分回路策略；修改或切回默认策略需要排班与控制权限。
               </p>
             ) : (
               <div className="flex flex-col gap-3 rounded-lg border border-divider bg-muted/15 p-4">
-                <p className="text-xs font-semibold text-foreground">新增或更新回路灰度绑定</p>
+                <p className="text-xs font-semibold text-foreground">新增或更新回路策略</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Field>
                     <FieldLabel htmlFor="canary-loop-select">控制回路</FieldLabel>
@@ -438,7 +438,7 @@ export function CanaryBindingsDialog({
                     onClick={handleSubmit}
                   >
                     {saveMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-                    {saveMutation.isPending ? '保存中…' : '保存灰度绑定'}
+                    {saveMutation.isPending ? '保存中…' : '保存分回路策略'}
                   </Button>
                 </div>
               </div>
@@ -455,10 +455,10 @@ export function CanaryBindingsDialog({
         title={pendingConfirm?.kind === 'reset'
           ? `确认将「${formatLoopKey(pendingConfirm.loopKey)}」切回默认策略？`
           : pendingConfirm
-            ? `确认启用「${formatLoopKey(pendingConfirm.targetLoop)}」灰度策略？`
+            ? `确认启用「${formatLoopKey(pendingConfirm.targetLoop)}」分回路策略？`
             : ''}
         description={pendingConfirm?.kind === 'reset'
-          ? '切回后将删除该回路的自定义灰度路由，按部署默认策略继续计算优化建议。'
+          ? '切回后将删除该回路的自定义分回路策略，按部署默认策略继续计算优化建议。'
           : pendingConfirm
             ? `保存后该回路将切换至「${formatSolverRef(pendingConfirm.servingRef)}」求解策略并在下次优化建议生成时生效。`
             : ''}

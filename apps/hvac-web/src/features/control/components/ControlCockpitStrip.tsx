@@ -117,7 +117,7 @@ export function ControlCockpitStrip({
                   type="button"
                   aria-pressed={current}
                   disabled={!current && !canManage}
-                  title={!current && !canManage ? '你没有切换控制方式的权限' : undefined}
+                  title={!current && !canManage ? '当前账号没有切换控制方式的权限' : undefined}
                   onClick={() => { if (!current) onPickMode(mode); }}
                   className={cn(
                     'inline-flex h-[30px] items-center gap-1.5 rounded-md border border-transparent px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring-soft disabled:cursor-not-allowed disabled:opacity-50',
@@ -138,14 +138,14 @@ export function ControlCockpitStrip({
               ) : null}
               {lease && autoControlLease ? (
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <StatusBadge tone="info" label="自动控制租约生效中" />
+                  <StatusBadge tone="info" label="自动控制授权生效中" />
                   <span className="font-mono text-[11px] text-secondary-foreground">至 {formatCompactTime(lease.expiresAt, timeZone)}</span>
                   <Link
                     to="/energy-analysis/optimization"
                     search={{ site: autoControlLease.siteId }}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft"
                   >
-                    管理自动租约 ›
+                    管理自动授权 ›
                   </Link>
                 </span>
               ) : null}

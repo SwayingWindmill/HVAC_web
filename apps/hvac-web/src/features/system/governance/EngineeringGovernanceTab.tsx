@@ -21,10 +21,10 @@ import { OptimizationGovernancePanel } from './OptimizationGovernancePanel';
 export type GovernanceSection = 'control' | 'alarms' | 'optimization' | 'edge-models' | 'alarm-templates';
 
 const GOVERNANCE_SECTIONS: readonly { readonly value: GovernanceSection; readonly label: string }[] = [
-  { value: 'control', label: '控制告警死信' },
-  { value: 'alarms', label: '告警通道与死信' },
-  { value: 'optimization', label: '策略灰度与负样本' },
-  { value: 'edge-models', label: '端侧模型与超参' },
+  { value: 'control', label: '发送失败的控制告警' },
+  { value: 'alarms', label: '告警通道与发送失败记录' },
+  { value: 'optimization', label: '分回路策略与拦截记录' },
+  { value: 'edge-models', label: '网关模型与参数' },
   { value: 'alarm-templates', label: '告警规则模板库' },
 ];
 

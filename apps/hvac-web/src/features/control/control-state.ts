@@ -74,7 +74,7 @@ async function send<T>(path: string, request: Parameters<typeof gatewayRequest<T
   const code = result.kind === 'unavailable' ? undefined : result.problem.code;
   const reason = result.kind === 'unavailable' ? undefined : result.problem.reason;
   const title = result.kind === 'unavailable' ? undefined : result.problem.title;
-  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '控制状态暂时读不到，请稍后再试' : rejectedFallback, title), reason);
+  throw new CommandRequestError(failureStatus(result), code, controlErrorMessage(code, result.kind === 'unavailable' ? '控制状态暂时无法读取，请稍后再试' : rejectedFallback, title), reason);
 }
 
 /** The Site's control mode and asset locks; a missing route means this deployment has no control boundary yet. */

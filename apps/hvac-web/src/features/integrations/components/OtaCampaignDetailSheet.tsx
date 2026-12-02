@@ -93,31 +93,31 @@ function CampaignActionDialog({
           description: `将取消 ${detail?.name ?? '当前任务'} 中尚未执行的待下发网关任务，并向已下发或已切换版本的在线网关发送回滚指令以切回上一可用槽位。`,
           confirmLabel: isPending ? '正在下发回滚…' : '确认回滚',
           reasonLabel: '回滚原因（可选）',
-          reasonPlaceholder: '例如：灰度节点健康检查失败，先切回上一版本',
+          reasonPlaceholder: '例如：首批网关健康检查失败，先切回上一版本',
           destructive: true,
         }
       : action === 'pause'
         ? {
             title: '暂停这次发布任务？',
-            description: '将停止向其余待升级网关推送升级阶段，已完成节点保持当前版本。可随时恢复放量或发起回滚。',
+            description: '将停止向其余待升级网关推送升级阶段，已完成的网关保持当前版本。可随时恢复继续升级或发起回滚。',
             confirmLabel: isPending ? '正在暂停…' : '确认暂停',
             reasonLabel: '暂停原因（可选）',
-            reasonPlaceholder: '例如：等待现场值班确认后再放量',
+            reasonPlaceholder: '例如：等待现场值班确认后再继续升级',
             destructive: false,
           }
         : {
             title:
               detail?.pauseReason === 'CANARY_AWAITING_PROMOTION'
-                ? '放量到全量批网关？'
+                ? '继续升级其余网关？'
                 : '恢复这次发布任务？',
             description:
               detail?.pauseReason === 'CANARY_AWAITING_PROMOTION'
-                ? '灰度批网关已完成升级。继续后将向全量批网关下发升级任务。'
+                ? '首批网关已完成升级。继续后将向其余网关下发升级任务。'
                 : '将继续向待执行的网关下发目标版本，请确认异常网关问题已排查或可接受。',
             confirmLabel: isPending
               ? '正在执行…'
               : detail?.pauseReason === 'CANARY_AWAITING_PROMOTION'
-                ? '确认放量'
+                ? '确认继续升级'
                 : '恢复发布',
             reasonLabel: '操作说明（可选）',
             reasonPlaceholder: '例如：现场已核对运行状态，继续升级其余网关',
@@ -271,7 +271,7 @@ export function OtaCampaignDetailSheet({
               <SheetDescription>
                 {detail
                   ? `${OTA_COMPONENT_LABELS[detail.package.component]} v${detail.package.version} · ${OTA_ARCH_LABELS[detail.package.targetArch]}`
-                  : '查看每台网关的升级阶段、健康检查结果与灰度放量控制'}
+                  : '查看每台网关的升级阶段、健康检查结果与分批升级控制'}
               </SheetDescription>
             </div>
             {detail ? (
@@ -308,9 +308,9 @@ export function OtaCampaignDetailSheet({
             {detail.pauseReason === 'FAILURE_RATE_THRESHOLD_EXCEEDED' ? (
               <div className="border-b border-divider px-6 py-4">
                 <Alert variant="destructive">
-                  <AlertTitle>已触发失败率自动熔断</AlertTitle>
+                  <AlertTitle>因失败率过高已自动暂停</AlertTitle>
                   <AlertDescription>
-                    当前失败率为 {detail.failureRatePct}%（熔断阈值 {detail.failureRateThresholdPct}%），系统已自动暂停后续放量。请先排查下方失败网关原因，再选择恢复发布或紧急回滚。
+                    当前失败率为 {detail.failureRatePct}%（自动暂停阈值 {detail.failureRateThresholdPct}%），系统已自动暂停后续继续升级。请先排查下方失败网关原因，再选择恢复发布或紧急回滚。
                   </AlertDescription>
                 </Alert>
               </div>
@@ -369,7 +369,7 @@ export function OtaCampaignDetailSheet({
                       }}
                     >
                       <Play data-icon="inline-start" />
-                      {detail.pauseReason === 'CANARY_AWAITING_PROMOTION' ? '继续放量' : '恢复发布'}
+                      {detail.pauseReason === 'CANARY_AWAITING_PROMOTION' ? '继续继续升级' : '恢复发布'}
                     </Button>
                   ) : null}
 
@@ -400,9 +400,9 @@ export function OtaCampaignDetailSheet({
                   v{detail.package.version} · {formatByteSize(detail.package.fileSizeBytes)}
                 </span>
               </FactTile>
-              <FactTile label="灰度与熔断">
+              <FactTile label="分批与自动暂停">
                 <span className="font-mono">
-                  灰度 {detail.canaryPercent}% · 熔断 {detail.failureRateThresholdPct}%
+                  分批 {detail.canaryPercent}% · 自动暂停 {detail.failureRateThresholdPct}%
                 </span>
               </FactTile>
               <FactTile label="进度统计">
@@ -418,8 +418,8 @@ export function OtaCampaignDetailSheet({
               <FactTile label="健康检查超时">
                 <span className="font-mono">{detail.healthCheckTimeoutSec} 秒</span>
               </FactTile>
-              <FactTile label="自动放量">
-                {detail.autoPromoteRollout ? '灰度成功后自动放量' : '需人工确认放量'}
+              <FactTile label="自动继续升级">
+                {detail.autoPromoteRollout ? '首批成功后自动继续升级' : '需人工确认继续升级'}
               </FactTile>
               <div className="sm:col-span-3">
                 <FactTile label="目标站点与标签">
