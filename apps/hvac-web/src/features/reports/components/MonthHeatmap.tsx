@@ -33,9 +33,11 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
       {metered.length === 0 ? (
         <p className="grid h-72 place-items-center text-sm text-muted-foreground">所选月份暂无日用电计量数据</p>
       ) : (
-        <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
-          <ol aria-label={`${monthNumber} 月每日用电`} className="grid grid-cols-7 gap-1.5 tabular-nums">
-            {WEEK.map((name) => <li key={name} aria-hidden="true" className="pb-0.5 text-center text-xs text-subtle-foreground">{name}</li>)}
+        <div className="flex flex-1 flex-col gap-3 px-4 pt-3 pb-4">
+          <div aria-hidden="true" className="-mb-1.5 grid grid-cols-7 gap-1.5 text-center text-xs text-subtle-foreground">
+            {WEEK.map((name) => <span key={name}>{name}</span>)}
+          </div>
+          <ol aria-label={`${monthNumber} 月每日用电`} className="grid flex-1 auto-rows-fr grid-cols-7 gap-1.5 tabular-nums">
             {Array.from({ length: leading }, (_, index) => <li key={`lead-${index}`} aria-hidden="true" />)}
             {days.map((day) => {
               const future = futureFrom !== undefined && day.day >= futureFrom;
@@ -49,8 +51,8 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
                   aria-label={label}
                   title={label}
                   className={cn(
-                    'flex h-14 min-w-0 flex-col justify-between rounded-md px-2 py-1.5 text-xs',
-                    value === null && !future && 'border border-dashed border-border',
+                    'flex min-h-14 min-w-0 flex-col justify-between rounded-md px-2 py-1.5 text-xs',
+                    value === null && !future && 'border border-dashed border-divider',
                     future && 'bg-muted/60',
                     peak && 'ring-2 ring-foreground ring-offset-1 ring-offset-card',
                     strength > 0.55 ? 'text-primary-foreground' : 'text-foreground',
@@ -58,7 +60,7 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
                   style={value === null ? undefined : { background: shade(strength) }}
                 >
                   <span className={cn('leading-none', value === null ? 'text-subtle-foreground' : 'opacity-75')}>{day.day}</span>
-                  <span className="truncate leading-none font-semibold">{value === null ? (future ? '' : '—') : formatDecimal(value, 0)}</span>
+                  <span className="truncate leading-none font-semibold">{value === null ? '' : formatDecimal(value, 0)}</span>
                 </li>
               );
             })}
@@ -70,7 +72,7 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
               多 · kWh
             </span>
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm ring-2 ring-foreground" />用电最多</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm border border-dashed border-border" />没有计量</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm border border-dashed border-muted-foreground" />没有计量</span>
           </div>
         </div>
       )}

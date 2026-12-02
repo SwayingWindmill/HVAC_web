@@ -355,8 +355,15 @@ export function FindingsPanel({ siteId, findings, unavailable, note }: {
   readonly unavailable?: boolean;
   readonly note?: string;
 }) {
-  const shown = findings?.byType.slice(0, 4) ?? [];
-  const rest = findings ? findings.byType.slice(4).reduce((sum, group) => sum + group.count, 0) : 0;
+  // Findings whose rule this page does not know all read 其他结论, so they share one line.
+  const byTitle = new Map<string, number>();
+  for (const group of findings?.byType ?? []) {
+    const title = ruleFor(group.findingType)?.title ?? '其他结论';
+    byTitle.set(title, (byTitle.get(title) ?? 0) + group.count);
+  }
+  const titled = [...byTitle.entries()].sort(([, left], [, right]) => right - left);
+  const shown = titled.slice(0, 4);
+  const rest = titled.slice(4).reduce((sum, [, count]) => sum + count, 0);
   return (
     <Panel role="region" aria-label="诊断结论" className="break-inside-avoid">
       <PanelHeader
@@ -368,10 +375,10 @@ export function FindingsPanel({ siteId, findings, unavailable, note }: {
       {findings ? (
         findings.count === 0 ? <p className="grid flex-1 place-items-center px-4 py-8 text-sm text-muted-foreground">这段时间没有检出问题</p> : (
           <ul className="flex flex-col px-4 py-1.5 tabular-nums">
-            {shown.map((group) => (
-              <li key={group.findingType} className="flex items-baseline justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
-                <span className="min-w-0 truncate">{ruleFor(group.findingType)?.title ?? '其他结论'}</span>
-                <span className="shrink-0 font-semibold">{formatDecimal(group.count, 0)}<Unit>条</Unit></span>
+            {shown.map(([title, count]) => (
+              <li key={title} className="flex items-baseline justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
+                <span className="min-w-0 truncate">{title}</span>
+                <span className="shrink-0 font-semibold">{formatDecimal(count, 0)}<Unit>条</Unit></span>
               </li>
             ))}
             {rest > 0 ? <li className="py-2 text-xs text-muted-foreground">另有 {formatDecimal(rest, 0)} 条其他结论</li> : null}
