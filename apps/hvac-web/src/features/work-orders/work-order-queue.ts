@@ -40,7 +40,7 @@ export const DUE_BUCKET_LABELS: Readonly<Record<DueBucket, string>> = {
   today: '今天到期',
   week: '7 天内到期',
   later: '以后到期',
-  none: '没有截止时间',
+  none: '未设截止时间',
 };
 
 /** Which due group an unfinished order falls in, by the Site's calendar. */

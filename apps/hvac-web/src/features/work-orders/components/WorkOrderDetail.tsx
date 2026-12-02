@@ -160,11 +160,11 @@ export function WorkOrderDetail({ workOrderId, listed }: {
   return (
     <Panel role="region" aria-label="工单详情">
         {!workOrderId ? (
-          <p className="flex flex-1 items-center justify-center px-6 py-16 text-center text-sm text-muted-foreground">选中的工单会显示在这里</p>
+          <p className="flex flex-1 items-center justify-center px-6 py-16 text-center text-sm text-muted-foreground">选中工单后在此显示详情</p>
         ) : !workOrder ? (
           detail.isError ? (
             <div className="flex flex-col items-start gap-3 p-5">
-              <h2 className="text-sm font-semibold">工单暂时读不到</h2>
+              <h2 className="text-sm font-semibold">工单暂时无法读取</h2>
               <p className="text-sm text-muted-foreground">{workOrderErrorMessage(detail.error)}</p>
               <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试</Button>
             </div>

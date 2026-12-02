@@ -22,13 +22,13 @@ const VIEW_LABELS: Readonly<Record<WorkCenterView, string>> = {
   all: '全部',
 };
 const EMPTY_LABELS: Readonly<Record<WorkCenterView, string>> = {
-  open: '没有未完成的工单',
-  mine: '你没有负责的未完成工单',
-  overdue: '没有超期的工单',
+  open: '暂无未完成的工单',
+  mine: '当前账号暂无负责的未完成工单',
+  overdue: '暂无超期的工单',
   unassigned: '未完成的工单都有人负责',
-  blocked: '没有受阻的工单',
-  done: '还没有已结束的工单',
-  all: '还没有工单',
+  blocked: '暂无受阻的工单',
+  done: '暂无已结束的工单',
+  all: '暂无工单',
 };
 export const PAGE_SIZE = 25;
 // Only urgent and high orders carry a warm mark; medium and low stay quiet and say their priority in words.
@@ -141,7 +141,7 @@ export function WorkOrderQueue({ view, counts, rows, state, page, selectedId, no
       ) : state === 'error' ? (
         <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-destructive-soft text-destructive-text"><AlertCircle className="size-4.5" aria-hidden="true" /></span>
-          <p className="text-sm font-semibold">工单暂时读不到</p>
+          <p className="text-sm font-semibold">工单暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>重试</Button>
         </div>
       ) : rows.length === 0 ? (
