@@ -33,7 +33,7 @@ function Segment({ segment, selected, timeZone, onSelect }: {
   const { alarm } = segment;
   const color = SEVERITY_COLORS[alarm.currentSeverity];
   const suppressed = alarm.condition === 'ACTIVE' && Boolean(alarm.suppression);
-  const when = `${formatTime(alarm.firstOccurredAt, timeZone)} 起${alarm.clearedAt ? `，${formatTime(alarm.clearedAt, timeZone)} 恢复` : '，还没恢复'}`;
+  const when = `${formatTime(alarm.firstOccurredAt, timeZone)} 起${alarm.clearedAt ? `，${formatTime(alarm.clearedAt, timeZone)} 恢复` : '，尚未恢复'}`;
   return (
     <button
       type="button"
@@ -69,7 +69,7 @@ function Legend() {
         </span>
       ))}
       <span aria-hidden="true">·</span>
-      <span>淡色是已恢复，斜纹是已抑制，右端开口的还没恢复</span>
+      <span>淡色为已恢复，斜纹为已抑制，右端开口为尚未恢复</span>
     </div>
   );
 }
@@ -99,7 +99,7 @@ export const AlarmTimelinePanel = memo(function AlarmTimelinePanel({
   return (
     <Panel role="region" aria-label="告警时间轴">
       <PanelHeader
-        title="哪台设备、什么时候报的警"
+        title="各设备告警时间轴"
         caption={`近 ${TIMELINE_WINDOW_LABELS[window]} · 按设备`}
         action={(
           <ToggleGroup
@@ -120,7 +120,7 @@ export const AlarmTimelinePanel = memo(function AlarmTimelinePanel({
         {isPending ? (
           <Skeleton className="h-48 rounded-lg" />
         ) : timeline.lanes.length === 0 ? (
-          <p className="flex h-32 items-center justify-center text-sm text-muted-foreground">近 {TIMELINE_WINDOW_LABELS[window]}没有告警</p>
+          <p className="flex h-32 items-center justify-center text-sm text-muted-foreground">近 {TIMELINE_WINDOW_LABELS[window]}无告警</p>
         ) : (
           <div className="flex">
             <div className="flex w-24 shrink-0 flex-col pt-5 @2xl/main:w-38">
@@ -128,7 +128,7 @@ export const AlarmTimelinePanel = memo(function AlarmTimelinePanel({
                 <div key={lane.deviceId ?? 'site'} className="flex min-w-0 items-center gap-1.5 pr-3" style={{ height: laneHeight(lane.rows) }}>
                   <span className="truncate text-xs font-medium" title={deviceName(lane.deviceId)}>{deviceName(lane.deviceId)}</span>
                   {lane.segments.length > MAX_LANE_ROWS && lane.rows === MAX_LANE_ROWS ? (
-                    <span className="shrink-0 font-mono text-micro text-subtle-foreground" title={`${lane.segments.length} 条告警，重叠的画在同一行`}>{lane.segments.length}</span>
+                    <span className="shrink-0 font-mono text-micro text-subtle-foreground" title={`${lane.segments.length} 条告警，时间重叠的显示在同一行`}>{lane.segments.length}</span>
                   ) : null}
                   {lane.waiting > 0 ? (
                     <span className="shrink-0 rounded-full bg-destructive-soft px-1.5 font-mono text-micro text-destructive-text" title={`${lane.waiting} 条未确认`}>{lane.waiting}</span>
@@ -176,7 +176,7 @@ export const AlarmTimelinePanel = memo(function AlarmTimelinePanel({
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Legend />
-          {timeline.hiddenLanes > 0 ? <span className="text-xs text-muted-foreground">还有 {timeline.hiddenLanes} 台设备，在下面的列表里看</span> : null}
+          {timeline.hiddenLanes > 0 ? <span className="text-xs text-muted-foreground">另有 {timeline.hiddenLanes} 台设备，可在下方列表中查看</span> : null}
           {timeline.bursts.length > 0 ? (
             <span className="text-xs text-primary">
               虚线框：多台设备 10 分钟内相继报警{timeline.bursts.length === 1 ? `（${timeline.bursts[0]!.count} 条）` : `，共 ${timeline.bursts.length} 处`}

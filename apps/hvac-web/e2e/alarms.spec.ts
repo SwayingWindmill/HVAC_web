@@ -128,7 +128,7 @@ test('正在生效的规则 lists each rule with its devices, conditions and sev
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-  await page.getByRole('link', { name: '路由与动作死信' }).click();
+  await page.getByRole('link', { name: '告警通知与发送失败记录' }).click();
   await expect(page).toHaveURL(/\/system\?.*tab=governance.*section=alarms/);
 
   const dlqTable = page.getByRole('table', { name: '规则动作投递死信' });
@@ -515,7 +515,7 @@ test('the waiting list acknowledges in one click and the timeline opens an alarm
   await page.goto(`/operations/alarms?site=${SITE_ID}`);
   const now = page.getByRole('region', { name: '现在要处理' });
   await now.getByRole('button', { name: /^确认：/ }).click();
-  await expect(now).toContainText('没有等你确认的告警');
+  await expect(now).toContainText('没有待确认的告警');
   expect(gateway.writes.find((write) => write.path === `/api/v1/alarms/${ACTIVE_ALARM}/ack`)?.body).toEqual({});
 
   await page.getByRole('radio', { name: '7 天' }).click();

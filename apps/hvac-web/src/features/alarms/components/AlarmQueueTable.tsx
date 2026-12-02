@@ -173,14 +173,14 @@ export function AlarmQueueTable({
       </div>
 
       {state.error ? (
-        <p className="px-4 py-6 text-sm text-destructive-text">告警暂时读不到：{state.error.message}</p>
+        <p className="px-4 py-6 text-sm text-destructive-text">告警暂时无法读取：{state.error.message}</p>
       ) : state.isPending || (state.readingMore && alarms.length === 0) ? (
         <div className="flex flex-col gap-2 p-4"><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
       ) : alarms.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-success-soft text-success-text"><CircleCheck className="size-4" aria-hidden="true" /></span>
           <p className="text-sm font-semibold">{filtered ? '没有符合条件的告警' : view === 'active' ? '当前没有活动告警' : '没有告警'}</p>
-          <p className="text-xs text-muted-foreground">{filtered ? '调整筛选条件后再看' : emptyCaption}</p>
+          <p className="text-xs text-muted-foreground">{filtered ? '调整筛选条件后再次查看' : emptyCaption}</p>
         </div>
       ) : (
         <Table aria-label="告警记录">

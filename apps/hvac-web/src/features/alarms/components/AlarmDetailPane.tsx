@@ -173,7 +173,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
   if (!alarm) {
     return (
       <div className="flex flex-col gap-3 p-6" aria-busy={!detail.isError}>
-        {detail.isError ? <p className="text-sm text-destructive-text">告警详情暂时读不到：{detail.error.message}</p> : <><Skeleton className="h-6 w-48" /><Skeleton className="h-8 w-80" /><Skeleton className="h-40" /></>}
+        {detail.isError ? <p className="text-sm text-destructive-text">告警详情暂时无法读取：{detail.error.message}</p> : <><Skeleton className="h-6 w-48" /><Skeleton className="h-8 w-80" /><Skeleton className="h-40" /></>}
       </div>
     );
   }
@@ -484,7 +484,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
       <section role="region" aria-labelledby={evalRegionId} className="flex flex-col gap-3 border-t border-divider px-6 py-4">
         <h3 id={evalRegionId} className="text-sm font-semibold">触发评估记录</h3>
         {evaluations.isError ? (
-          <p className="text-xs text-muted-foreground">评估快照暂时读不到，不影响处理当前告警。</p>
+          <p className="text-xs text-muted-foreground">评估记录暂时无法读取，不影响处理当前告警。</p>
         ) : evaluations.isPending ? (
           <Skeleton className="h-20" />
         ) : !evaluations.data || evaluations.data.items.length === 0 ? (

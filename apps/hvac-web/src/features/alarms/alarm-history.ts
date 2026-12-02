@@ -64,13 +64,13 @@ export function alarmPageStatus(
 ): AlarmPageStatus | null {
   if (!active) {
     if (pending) return null;
-    return failed ? { tone: 'warning', text: '活动告警暂时读不到，无法确认是否有告警要处理', unacknowledged: 0 } : null;
+    return failed ? { tone: 'warning', text: '活动告警暂时无法读取，无法确认是否有待处理的告警', unacknowledged: 0 } : null;
   }
   const waiting = active.filter((alarm) => !alarm.acknowledgement);
   if (waiting.length === 0) {
     return active.length === 0
       ? { tone: 'normal', text: '当前没有活动告警', unacknowledged: 0 }
-      : { tone: 'normal', text: `${active.length} 条活动告警都已确认，跟进中`, unacknowledged: 0 };
+      : { tone: 'normal', text: `${active.length} 条活动告警均已确认，正在跟进`, unacknowledged: 0 };
   }
   const worst = [...waiting].sort((left, right) => SEVERITY_RANK[left.currentSeverity] - SEVERITY_RANK[right.currentSeverity])[0]!;
   const critical = waiting.filter((alarm) => alarm.currentSeverity === 'CRITICAL').length;

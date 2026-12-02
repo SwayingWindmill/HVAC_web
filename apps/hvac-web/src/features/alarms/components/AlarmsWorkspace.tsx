@@ -195,7 +195,7 @@ export function AlarmsWorkspace() {
             <>
               {showingRules && canManage ? (
                 <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'alarms' }}>
-                  路由与动作死信
+                  告警通知与发送失败记录
                 </PanelLink>
               ) : null}
               <Tabs value={showingRules ? 'rules' : 'alarms'} onValueChange={(value) => setSearch({ tab: value === 'rules' ? 'rules' : undefined })}>
@@ -305,7 +305,7 @@ export function AlarmsWorkspace() {
       <Sheet modal={false} open={Boolean(search.inspect) && !showingRules} onOpenChange={(open) => { if (!open) { setCreatingWorkOrder(false); setSearch({ inspect: undefined }); } }}>
         <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-sheet-wide" onInteractOutside={(event) => event.preventDefault()}>
           <SheetTitle className="sr-only">告警详情</SheetTitle>
-          <SheetDescription className="sr-only">所选告警的状态、处理记录和可以做的操作</SheetDescription>
+          <SheetDescription className="sr-only">所选告警的状态、处理记录和可执行的操作</SheetDescription>
           <AlarmDetailPane
             alarmId={search.inspect}
             empty={false}

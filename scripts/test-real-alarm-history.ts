@@ -77,7 +77,7 @@ test('the page status counts unacknowledged alarms, toned by the worst, and stay
   assert.equal(alarmPageStatus(undefined, { pending: true, failed: false }), null);
   assert.deepEqual(alarmPageStatus(undefined, { pending: false, failed: true })?.tone, 'warning');
   assert.deepEqual(alarmPageStatus(active, { pending: false, failed: false }), { tone: 'critical', text: '2 条告警未确认，1 条紧急', unacknowledged: 2 });
-  assert.deepEqual(alarmPageStatus([active[2]!], { pending: false, failed: false }), { tone: 'normal', text: '1 条活动告警都已确认，跟进中', unacknowledged: 0 });
+  assert.deepEqual(alarmPageStatus([active[2]!], { pending: false, failed: false }), { tone: 'normal', text: '1 条活动告警均已确认，正在跟进', unacknowledged: 0 });
   assert.deepEqual(alarmPageStatus([], { pending: false, failed: false })?.text, '当前没有活动告警');
   assert.equal(oldestUnacknowledged(active)?.firstOccurredAt, '2026-10-10T04:00:00Z');
   assert.equal(oldestUnacknowledged([active[2]!]), null);

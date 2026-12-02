@@ -43,14 +43,14 @@ export function AlarmNowPanel({ waiting, isPending, isError, onRetry, deviceName
         <div className="flex flex-col gap-3 p-4"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
       ) : isError ? (
         <div className="flex flex-col items-start gap-2 p-4">
-          <p className="text-sm text-destructive-text">活动告警暂时读不到</p>
+          <p className="text-sm text-destructive-text">活动告警暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>重试</Button>
         </div>
       ) : shown.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-success-soft text-success-text"><CircleCheck className="size-4" aria-hidden="true" /></span>
-          <p className="text-sm font-semibold">没有等你确认的告警</p>
-          <p className="text-xs text-muted-foreground">活动告警都已有人跟进</p>
+          <p className="text-sm font-semibold">没有待确认的告警</p>
+          <p className="text-xs text-muted-foreground">活动告警均已有人跟进</p>
         </div>
       ) : (
         <ul className="flex flex-col">
@@ -79,7 +79,7 @@ export function AlarmNowPanel({ waiting, isPending, isError, onRetry, deviceName
           ))}
           {waiting.length > SHOWN ? (
             <li className="px-4 py-2.5">
-              <button type="button" onClick={onShowAll} className="text-xs font-medium text-primary hover:underline">还有 {waiting.length - SHOWN} 条 · 在列表里看全部 ›</button>
+              <button type="button" onClick={onShowAll} className="text-xs font-medium text-primary hover:underline">另有 {waiting.length - SHOWN} 条 · 在列表中查看全部 ›</button>
             </li>
           ) : null}
         </ul>
