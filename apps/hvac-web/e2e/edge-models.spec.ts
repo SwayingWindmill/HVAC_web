@@ -59,7 +59,7 @@ test('edge AI models and hyperparams lifecycle works cleanly at 1440x900 light a
   await page.getByRole('option', { name: /正式运行/ }).click();
   const deployDialog = page.getByRole('dialog');
   await expect(deployDialog.getByRole('button', { name: '确认下发' })).toBeDisabled();
-  await deployDialog.getByRole('checkbox', { name: '我已确认影子验证结果，确认切换为正式运行版本' }).check();
+  await deployDialog.getByRole('checkbox', { name: '本人已确认影子验证结果，确认切换为正式运行版本' }).check();
   await deployDialog.getByRole('button', { name: '确认下发' }).click();
   await expect(page.getByRole('table', { name: '端侧部署记录' })).toContainText('1.2.0');
 

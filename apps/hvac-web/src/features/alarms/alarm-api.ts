@@ -191,7 +191,7 @@ export async function assignAlarm(alarm: Alarm, assigneeId: string, csrfToken: s
     method: 'POST',
     csrfToken,
     idempotencyKey: `alarm-${crypto.randomUUID()}`,
-    body: { expectedVersion: alarm.version, assigneeId, reason: '由我负责' },
+    body: { expectedVersion: alarm.version, assigneeId, reason: '由本人负责' },
   });
   return body.data;
 }

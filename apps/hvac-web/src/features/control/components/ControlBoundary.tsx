@@ -219,7 +219,7 @@ function ModeForm({ siteId, csrfToken, state, initial, commands, describe, onBus
             className="mt-0.5"
           />
           <Label htmlFor={safeExitId} className="text-sm font-normal">
-            我确认进入安全退出模式，停止平台远程及自动控制并撤回待下发指令
+            本人确认进入安全退出模式，停止平台远程及自动控制并撤回待下发指令
           </Label>
         </div>
       ) : null}

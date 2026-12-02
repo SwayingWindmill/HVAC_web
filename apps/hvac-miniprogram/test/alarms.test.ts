@@ -91,7 +91,7 @@ test('an alarm opens on its severity and state, what happened, the facts an oper
     { label: '持续了', icon: 'timer', value: '12 分钟' },
     { label: '报过', icon: 'repeat', value: '1 次' },
   ]);
-  assert.deepEqual(done.acknowledgement, { who: '我', when: '今天 17:11', comment: '值班人员已到冷站核查' });
+  assert.deepEqual(done.acknowledgement, { who: '本人', when: '今天 17:11', comment: '值班人员已到冷站核查' });
   assert.equal(done.canAcknowledge, false);
   // Without the Site's midnight, times are left out rather than read in the phone's time zone.
   assert.deepEqual(presentAlarm(active, { deviceName: null, now, todayStart: null, me: ME }).facts.map((fact) => fact.label), ['已经持续', '报过']);

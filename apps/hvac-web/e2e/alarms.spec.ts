@@ -240,8 +240,8 @@ test('operators can unassign, suppress and unsuppress alarms, and review evaluat
   await expect(evalTable).toContainText('回水温度 10.2 · 功率 372.5');
   await expect(evalTable).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-|MATCHED|PUBLISH/);
 
-  await detail.getByRole('button', { name: '由我处理' }).click();
-  await expect(detail).toContainText('我');
+  await detail.getByRole('button', { name: '由本人处理' }).click();
+  await expect(detail).toContainText('本人');
   await detail.getByRole('button', { name: '取消分配' }).click();
   await expect(detail).toContainText('未分配');
 

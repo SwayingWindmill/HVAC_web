@@ -77,7 +77,7 @@ export function presentAlarm(alarm: Alarm, context: { readonly deviceName: strin
     facts,
     // People are named relative to the reader until there is a user directory, as on the web.
     acknowledgement: acknowledgement === null ? null : {
-      who: acknowledgement.acknowledgedBy === me ? '我' : '其他人员',
+      who: acknowledgement.acknowledgedBy === me ? '本人' : '其他人员',
       when: when(acknowledgement.acknowledgedAt, todayStart),
       comment: acknowledgement.comment ?? '',
     },

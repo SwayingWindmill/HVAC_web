@@ -50,7 +50,7 @@ test('stopping a pump asks for a site check without TOTP, and approving it asks 
   const submit = confirm.getByRole('button', { name: '提交停止' });
   await expect(submit).toBeDisabled();
   await expect(confirm.getByRole('textbox', { name: '动态口令' })).toHaveCount(0);
-  await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
+  await confirm.getByRole('checkbox', { name: '本人已和现场确认可以停' }).check();
   await submit.click();
 
   const channel = page.getByRole('region', { name: '需要处理' });
@@ -196,7 +196,7 @@ test('a safe shutdown of the whole site asks for a reason, the code and a site c
   await dialog.getByRole('textbox', { name: '原因' }).fill('冷冻水管漏水');
   await dialog.getByRole('textbox', { name: '动态口令' }).fill('112233');
   await expect(submit).toBeDisabled();
-  await dialog.getByRole('checkbox', { name: '我已和现场确认可以停机' }).check();
+  await dialog.getByRole('checkbox', { name: '本人已和现场确认可以停机' }).check();
   await submit.click();
 
   await expect(page.getByText('已开始安全停机：提交 1 条停机指令，撤回 1 条，3 台水泵或冷却塔等主机停稳后再停')).toBeVisible();
@@ -219,10 +219,10 @@ test('the emergency cut-off is offered only where the site registers one and nee
   const dialog = page.getByRole('dialog', { name: '紧急全断整个站点？' });
   await dialog.getByRole('textbox', { name: '原因' }).fill('冷却塔起火');
   await dialog.getByRole('textbox', { name: '动态口令' }).fill('445566');
-  await dialog.getByRole('checkbox', { name: '我已和现场确认可以停机' }).check();
+  await dialog.getByRole('checkbox', { name: '本人已和现场确认可以停机' }).check();
   const submit = dialog.getByRole('button', { name: '立刻全断' });
   await expect(submit).toBeDisabled();
-  await dialog.getByRole('checkbox', { name: '我确认要立刻断开全部输出通道' }).check();
+  await dialog.getByRole('checkbox', { name: '本人确认要立刻断开全部输出通道' }).check();
   await submit.click();
 
   await expect(page.getByText('已发出紧急全断：提交 1 条停机指令')).toBeVisible();
@@ -255,7 +255,7 @@ test('a unit whose one-click sequence is on its way can be aborted and stopped i
   await expect(dialog).toContainText('会撤回 1 条还没下发的指令');
   await dialog.getByRole('textbox', { name: '原因' }).fill('现场发现冷却水阀未开');
   await dialog.getByRole('textbox', { name: '动态口令' }).fill('990011');
-  await dialog.getByRole('checkbox', { name: '我已和现场确认可以停机' }).check();
+  await dialog.getByRole('checkbox', { name: '本人已和现场确认可以停机' }).check();
   await dialog.getByRole('button', { name: '中止并停机' }).click();
 
   await expect(page.getByText('已中止CHILLER-01：提交 1 条停机指令，撤回 1 条')).toBeVisible();
@@ -575,7 +575,7 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await selectDevice(page, 'CHWP-01');
   await page.getByRole('complementary', { name: '设备精密操控台' }).getByRole('button', { name: '停止' }).click();
   const confirm = page.getByRole('alertdialog', { name: '停止 CHWP-01？' });
-  await confirm.getByRole('checkbox', { name: '我已和现场确认可以停' }).check();
+  await confirm.getByRole('checkbox', { name: '本人已和现场确认可以停' }).check();
   await confirm.getByRole('button', { name: '提交停止' }).click();
 
   await expect(page.getByRole('region', { name: '需要处理' })).toContainText('待审批');

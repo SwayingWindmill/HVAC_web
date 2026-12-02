@@ -171,7 +171,7 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   await expect(confirmDialog).toBeVisible();
   await expect(confirmDialog.getByRole('button', { name: '确认归档' })).toBeDisabled();
   await confirmDialog
-    .getByLabel('我已核对票面四项金额与抄表起止日期，知晓确认归档后永久锁定不可修改')
+    .getByLabel('本人已核对票面四项金额与抄表起止日期，知晓确认归档后永久锁定不可修改')
     .click();
   await confirmDialog.getByRole('button', { name: '确认归档' }).click();
   await expect(confirmDialog).toBeHidden();

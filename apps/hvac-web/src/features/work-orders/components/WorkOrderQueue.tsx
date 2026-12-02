@@ -14,7 +14,7 @@ import { StatusShape } from './StatusShape';
 
 const VIEW_LABELS: Readonly<Record<WorkCenterView, string>> = {
   open: '未完成',
-  mine: '我负责的',
+  mine: '本人负责的',
   overdue: '已超期',
   unassigned: '未指派',
   blocked: '受阻',

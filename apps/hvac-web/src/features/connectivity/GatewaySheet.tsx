@@ -196,7 +196,7 @@ function RevokeCertificateDialog({ certificate, isLastActiveCert, reason, pendin
                   onCheckedChange={(checked) => setConfirmedCertId(checked === true && certificate ? certificate.id : null)}
                   className="mt-0.5"
                 />
-                <span>我已确认这会让该网关立刻断线停报，并需要重新用一次性接入码恢复连接</span>
+                <span>本人已确认这会让该网关立刻断线停报，并需要重新用一次性接入码恢复连接</span>
               </label>
             </AlertDescription>
           </Alert>

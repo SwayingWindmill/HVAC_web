@@ -66,7 +66,7 @@ function RecommendationRow({ item, target, sent, siteId, timeZone, paused, onCon
         { label: '风险', value: item.requiresSupervisorReview ? '高风险 · 主管批准后下发' : '高风险' },
       ],
       requiresCode: item.requiresTotp,
-      acknowledgement: '我已和现场确认可以停',
+      acknowledgement: '本人已和现场确认可以停',
       submitLabel: '提交停机',
     });
   };

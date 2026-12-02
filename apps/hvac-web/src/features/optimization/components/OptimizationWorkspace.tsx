@@ -192,7 +192,7 @@ export function OptimizationWorkspace() {
       target: supply.target, label: supply.setting.label, pointId: supply.setting.pointId,
       parameters: { [supply.setting.parameterKey]: setpoint },
       change: { from: supplyReading, to: setpoint, unit: supply.setting.unit },
-      acknowledgement: '我已核实当前冷机负荷与运行状态，确认按此建议下发',
+      acknowledgement: '本人已核实当前冷机负荷与运行状态，确认按此建议下发',
       facts: [
         {
           label: '观察与回退',
@@ -213,7 +213,7 @@ export function OptimizationWorkspace() {
       pointId: matched.setting.pointId,
       parameters: { [matched.setting.parameterKey]: dispatchedValue },
       change: { from: reading, to: dispatchedValue, unit: matched.setting.unit },
-      acknowledgement: '我已核实当前辅机回路运行状态，确认按此建议下发',
+      acknowledgement: '本人已核实当前辅机回路运行状态，确认按此建议下发',
       facts: [
         {
           label: '协同回路',

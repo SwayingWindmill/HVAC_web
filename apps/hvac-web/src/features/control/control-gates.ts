@@ -139,7 +139,7 @@ export function buildActionConfirmation(
       ...(risky ? [{ label: '风险', value: '高风险，按审批规则批准后下发' }] : []),
     ],
     requiresCode: false,
-    acknowledgement: risky ? (stopping ? '我已和现场确认可以停' : '我已和现场确认可以开') : undefined,
+    acknowledgement: risky ? (stopping ? '本人已和现场确认可以停' : '本人已和现场确认可以开') : undefined,
     submitLabel: `提交${ACTION_VERB[action.capability]}`,
   };
 }

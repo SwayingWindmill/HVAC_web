@@ -88,7 +88,7 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
         </Figure>
         <Figure label="授权站点" value={String(sites.length)} unit="个">{sites.map((site) => site.displayName).join('、') || '当前没有授权站点'}</Figure>
         <Figure label="现场网关" value={total(gatewaysOf) === null ? '—' : String(total(gatewaysOf))} unit="个">{integrationsLink}</Figure>
-        <Figure label="我的权限" value={String(capabilities.length)} unit="项">{roles}</Figure>
+        <Figure label="当前账号权限" value={String(capabilities.length)} unit="项">{roles}</Figure>
       </Panel>
       <div className="grid items-start gap-[18px] grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel aria-label="平台服务">

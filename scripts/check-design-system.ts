@@ -401,7 +401,7 @@ const FORBIDDEN_COPY_RULES: ReadonlyArray<{ label: string; pattern: RegExp; repl
   { label: '待核对', pattern: /待核对/u, replacement: '待确认 / 还没收到' },
   { label: '工况', pattern: /工况/u, replacement: '运行条件 / 天气条件' },
   { label: '计收', pattern: /计收/u, replacement: '计费' },
-  { label: '认领', pattern: /认领/u, replacement: '分配 / 由我负责' },
+  { label: '认领', pattern: /认领/u, replacement: '分配 / 由本人负责' },
   { label: '区间未计入', pattern: /区间未计入/u, replacement: '当前区间不算在内' },
   { label: '时均', pattern: /时均/u, replacement: '每小时平均 / 平均' },
   { label: '每时用电', pattern: /每时用电/u, replacement: '每小时用电' },

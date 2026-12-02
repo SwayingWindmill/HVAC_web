@@ -73,7 +73,7 @@ export function formatDecimal(value: number, digits: number): string {
 /** Platform principals are shown relative to the viewer until IAM offers a user directory. */
 export function personLabel(principalId: string | undefined, myId: string): string {
   if (!principalId) return '—';
-  return principalId === myId ? '我' : '其他人员';
+  return principalId === myId ? '本人' : '其他人员';
 }
 
 export function formatTime(value: string | undefined, timezone: string): string {

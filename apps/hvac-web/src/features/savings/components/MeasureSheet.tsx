@@ -256,7 +256,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
       title: '确认实施',
       description: '按站点当地时间填写措施实际生效的时间。系统用此前 14 天的逐时数据算出对比基线，之后不再变动；同一块电表同一时间只能统计一项措施。',
       confirm: '确认实施并拟合基线',
-      acknowledgement: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线',
+      acknowledgement: '本人确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线',
       fields: [{ id: 'at', label: '实施时间', initial: now }],
     },
     refit: {
@@ -283,7 +283,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
       title: '结束措施',
       description: '结束后不再统计节电，已发布的每日结果保留。之后可以实施下一项措施。',
       confirm: '结束措施',
-      acknowledgement: '我确认停止本项节能措施的后续每日节电统计',
+      acknowledgement: '本人确认停止本项节能措施的后续每日节电统计',
       fields: [{ id: 'at', label: '结束时间', initial: now }],
     },
   };

@@ -115,7 +115,7 @@ export function WorkOrderDetail({ workOrderId, listed }: {
   };
   const claim = useMutation({
     mutationFn: (workOrder: WorkOrder) => assignWorkOrder(workOrder.workOrderId, {
-      expectedVersion: workOrder.version, assigneeId: myId, teamId: null, reason: '由我负责',
+      expectedVersion: workOrder.version, assigneeId: myId, teamId: null, reason: '由本人负责',
     }, options),
     onSuccess: applyUpdate,
   });
@@ -210,7 +210,7 @@ export function WorkOrderDetail({ workOrderId, listed }: {
                 {capabilities.includes('work-order.assign') && workOrder.assigneeId !== myId && (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS' || workOrder.status === 'BLOCKED') ? (
                   <Button variant={workOrder.assigneeId ? 'outline' : 'default'} disabled={busy} onClick={() => claim.mutate(workOrder)}>
                     {claim.isPending ? <Spinner data-icon="inline-start" /> : <UserCheck data-icon="inline-start" />}
-                    {claim.isPending ? '指派中…' : '由我负责'}
+                    {claim.isPending ? '指派中…' : '由本人负责'}
                   </Button>
                 ) : null}
                 {actions.map((action) => {

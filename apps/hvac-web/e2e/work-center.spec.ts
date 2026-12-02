@@ -11,8 +11,8 @@ test('an order is claimed, started and completed with a recorded result', async 
 
   // The owner refuses to start an order nobody is responsible for.
   await expect(detail.getByRole('button', { name: '开始处理' })).toBeDisabled();
-  await detail.getByRole('button', { name: '由我负责' }).click();
-  await expect(detail).toContainText('负责人我');
+  await detail.getByRole('button', { name: '由本人负责' }).click();
+  await expect(detail).toContainText('负责人本人');
   expect(gateway.writes.find((write) => write.path.endsWith(':assign'))?.body).toMatchObject({ assigneeId: MY_ID });
 
   await detail.getByRole('button', { name: '开始处理' }).click();

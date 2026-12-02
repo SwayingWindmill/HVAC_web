@@ -65,6 +65,6 @@ export function controlActorLabel(
 ): string {
   const name = actor.updatedByName?.trim();
   if (name) return name;
-  if (myId && actor.updatedBy === myId) return '我';
+  if (myId && actor.updatedBy === myId) return '本人';
   return actor.updatedBy ? '其他人员' : '系统';
 }

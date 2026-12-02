@@ -186,7 +186,7 @@ export function ConfirmArchiveBillDialog({
                     }}
                     className="mt-0.5"
                   />
-                  <span>我已核对票面四项金额与抄表起止日期，知晓确认归档后永久锁定不可修改</span>
+                  <span>本人已核对票面四项金额与抄表起止日期，知晓确认归档后永久锁定不可修改</span>
                 </label>
               )}
             />

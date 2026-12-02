@@ -175,12 +175,12 @@ function ShutdownForm({ siteId, csrfToken, state, subject, onBusyChange, onClose
       />
       <div className="flex items-start gap-2">
         <Checkbox id={ackId} checked={acknowledged} onCheckedChange={(value) => setAcknowledged(value === true)} className="mt-0.5" />
-        <Label htmlFor={ackId} className="text-sm font-normal">我已和现场确认可以停机</Label>
+        <Label htmlFor={ackId} className="text-sm font-normal">本人已和现场确认可以停机</Label>
       </div>
       {emergency ? (
         <div className="flex items-start gap-2">
           <Checkbox id={emergencyId} checked={emergencyConfirmed} onCheckedChange={(value) => setEmergencyConfirmed(value === true)} className="mt-0.5" />
-          <Label htmlFor={emergencyId} className="text-sm font-normal">我确认要立刻断开全部输出通道</Label>
+          <Label htmlFor={emergencyId} className="text-sm font-normal">本人确认要立刻断开全部输出通道</Label>
         </div>
       ) : null}
       {refusal ? <Alert variant="destructive"><AlertTitle>{refusal}</AlertTitle></Alert> : null}

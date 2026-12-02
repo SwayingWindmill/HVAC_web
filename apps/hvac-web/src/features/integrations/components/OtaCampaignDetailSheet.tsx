@@ -171,7 +171,7 @@ function CampaignActionDialog({
                 onCheckedChange={(checked) => onConfirmedChange(checked === true)}
               />
               <Label htmlFor="ota-rollback-confirm-checkbox" className="cursor-pointer text-xs leading-5 font-normal">
-                我已确认受影响网关范围，并同意取消待执行节点、下发回滚指令。
+                本人已确认受影响网关范围，并同意取消待执行节点、下发回滚指令。
               </Label>
             </div>
           ) : null}

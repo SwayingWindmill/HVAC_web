@@ -485,7 +485,7 @@ export function DeployEdgeModelDialog({
                     className="mt-0.5"
                   />
                   <Label htmlFor="deploy-production-confirm" className="cursor-pointer text-xs font-normal text-foreground">
-                    我已确认影子验证结果，确认切换为正式运行版本
+                    本人已确认影子验证结果，确认切换为正式运行版本
                   </Label>
                 </div>
               </AlertDescription>

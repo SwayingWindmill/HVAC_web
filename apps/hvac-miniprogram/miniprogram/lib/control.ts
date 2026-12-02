@@ -830,8 +830,8 @@ export function buildActionConfirmationIntent(options: {
     highRisk: action.highRisk,
     requiresTotp: false,
     acknowledgementLabel: stopping
-      ? '我已确认现场人员安全，且停机不影响当前运行负荷'
-      : '我已核对现场水路和阀门位置，确认可以下发该操作',
+      ? '本人已确认现场人员安全，且停机不影响当前运行负荷'
+      : '本人已核对现场水路和阀门位置，确认可以下发该操作',
   };
 }
 
@@ -860,7 +860,7 @@ export function buildSettingConfirmationIntent(options: {
     parameters: { [setting.parameterKey]: normalizedTarget },
     highRisk: false,
     requiresTotp: false,
-    acknowledgementLabel: '我已核对目标参数，确认按此设定下发',
+    acknowledgementLabel: '本人已核对目标参数，确认按此设定下发',
   };
 }
 

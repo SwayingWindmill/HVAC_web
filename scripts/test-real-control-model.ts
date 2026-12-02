@@ -224,7 +224,7 @@ test('controlErrorMessage tells a maintenance-window refusal apart from a lock u
 
 test('controlActorLabel names an unnamed person 其他人员 and keeps 系统 for records no person set', () => {
   assert.equal(controlActorLabel({ updatedBy: 'u-2', updatedByName: '周敏' }, 'u-1'), '周敏');
-  assert.equal(controlActorLabel({ updatedBy: 'u-1', updatedByName: null }, 'u-1'), '我');
+  assert.equal(controlActorLabel({ updatedBy: 'u-1', updatedByName: null }, 'u-1'), '本人');
   assert.equal(controlActorLabel({ updatedBy: 'u-2', updatedByName: ' ' }, 'u-1'), '其他人员');
   assert.equal(controlActorLabel({ updatedBy: null, updatedByName: null }, 'u-1'), '系统');
 });

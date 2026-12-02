@@ -43,7 +43,7 @@ function statusText(alarm: Alarm): string {
   return alarm.acknowledgement ? '已确认' : '未确认';
 }
 
-/** State and who has it, in one cell: "未确认", "已确认 · 我". */
+/** State and who has it, in one cell: "未确认", "已确认 · 本人". */
 function statusCell(alarm: Alarm, myId: string): string {
   const state = statusText(alarm);
   return alarm.assigneeId && alarm.condition === 'ACTIVE' ? `${state} · ${personLabel(alarm.assigneeId, myId)}` : state;

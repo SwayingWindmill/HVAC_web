@@ -257,7 +257,7 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
           ) : null}
           {!alarm.acknowledgement ? <InfoTip>确认只表示已有人跟进，不代表故障已解除；运行恢复正常后由系统自动恢复</InfoTip> : null}
           {canClaim && alarm.condition === 'ACTIVE' && alarm.assigneeId !== myId ? (
-            <Button variant="outline" disabled={claim.isPending} onClick={() => claim.mutate(alarm)}><UserCheck data-icon="inline-start" />由我处理</Button>
+            <Button variant="outline" disabled={claim.isPending} onClick={() => claim.mutate(alarm)}><UserCheck data-icon="inline-start" />由本人处理</Button>
           ) : null}
           {canClaim && alarm.condition === 'ACTIVE' && alarm.assigneeId ? (
             <Button
