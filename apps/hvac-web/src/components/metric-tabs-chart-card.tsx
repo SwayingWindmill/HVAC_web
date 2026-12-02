@@ -76,6 +76,8 @@ export interface MetricTabsChartCardProps<K extends string = string>
   chartTitle?: React.ReactNode
   /** Area against a dashed line (default), or bars beside the previous period's bars. */
   chartType?: "area" | "bar"
+  /** Bars only: the previous period as its own bar beside each bucket (default), or as a short mark over it. */
+  compareStyle?: "bar" | "tick"
   /** Called with the row index of a clicked bucket. */
   onPointClick?: ComposedChartProps["onPointClick"]
 }
@@ -117,6 +119,7 @@ function MetricTabsChartCard<K extends string = string>({
   action,
   chartTitle,
   chartType = "area",
+  compareStyle = "bar",
   onPointClick,
   className,
   ...props
@@ -160,13 +163,17 @@ function MetricTabsChartCard<K extends string = string>({
         ? []
         : chartType === "bar"
           ? [
-              ...(active.compareKey
+              ...(active.compareKey && compareStyle === "bar"
                 ? [{ key: active.compareKey, label: compareLabel, type: "bar" as const, color: compareColor }]
                 : []),
               // A bucket is either complete or running, so the two share a slot and both keep the rounded top.
               { key: active.key, label: active.label, type: "bar" as const, color, stackId: "current", rounded: true },
               ...(active.partialKey
                 ? [{ key: active.partialKey, label: "进行中", type: "bar" as const, color, stackId: "current", rounded: true, pattern: "hatched" as const }]
+                : []),
+              // Drawn last so the mark sits over the bar it is compared with.
+              ...(active.compareKey && compareStyle === "tick"
+                ? [{ key: active.compareKey, label: compareLabel, type: "tick" as const, color: compareColor }]
                 : []),
             ]
           : [
@@ -183,7 +190,7 @@ function MetricTabsChartCard<K extends string = string>({
                 : []),
               { key: active.key, label: active.label, type: "area" as const, color, dots },
             ],
-    [active, chartType, color, compareColor, compareLabel, dots]
+    [active, chartType, compareStyle, color, compareColor, compareLabel, dots]
   )
 
   if (!active) return null

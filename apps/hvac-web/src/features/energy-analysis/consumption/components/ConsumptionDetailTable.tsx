@@ -7,7 +7,7 @@ import { useAssistantPanel } from "@/features/assistant/assistant-panel-store";
 import { PERIOD_LABEL, type PeriodCode, type TouCost } from "@/features/tariff/tariff-model";
 import { formatDecimal } from "@/lib/operator-format";
 import { cn } from "@/lib/utils";
-import { explainQuestion, relativeChange } from "../model";
+import { explainQuestion, missingMetersText, relativeChange } from "../model";
 import type { useEnergyComparison } from "../query";
 
 const dash = <span className="text-muted-foreground">—</span>;
@@ -78,8 +78,8 @@ export function ConsumptionDetailTable({
                   <span className="font-medium">{row.label}</span>
                   {!row.complete ? <Badge>进行中</Badge> : null}
                   {row.incomplete || row.missingMeters.length > 0 ? (
-                    <Badge variant="warning">
-                      {row.missingMeters.length > 0 ? `▲ 不完整，缺 ${row.missingMeters.join("、")}` : "▲ 数据不完整"}
+                    <Badge variant="warning" title={row.missingMeters.length > 0 ? `缺 ${row.missingMeters.join("、")}` : undefined}>
+                      <span className="max-w-64 truncate">{row.missingMeters.length > 0 ? `▲ 不完整，缺 ${missingMetersText(row.missingMeters)}` : "▲ 数据不完整"}</span>
                     </Badge>
                   ) : null}
                   {row.complete && row.electricityKWh !== null ? (

@@ -4,8 +4,8 @@ import { ConsumptionWorkspace } from "@/features/energy-analysis/consumption/com
 export const Route = createFileRoute("/_app/_site/energy-analysis/consumption")({
   validateSearch: z.object({
     period: z.enum(["today", "7d", "month", "year"]).optional().catch(undefined),
-    metric: z.enum(["electricityKWh", "coolingKWh", "cop", "cost"]).optional().catch(undefined),
-    view: z.enum(["trend", "tou", "detail"]).optional().catch(undefined),
+    metric: z.enum(["electricityKWh", "coolingKWh", "cop"]).optional().catch(undefined),
+    view: z.enum(["detail", "flow", "trend"]).optional().catch(undefined),
   }),
   component: ConsumptionWorkspace,
 });
