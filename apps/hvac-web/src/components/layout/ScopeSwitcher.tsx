@@ -43,10 +43,10 @@ export function ScopeSwitcher() {
           className="flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-foreground transition-colors duration-100 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft disabled:opacity-50 data-[state=open]:bg-accent"
         >
           <span className={currentScope ? 'truncate' : 'truncate font-medium text-muted-foreground'}>{label}</span>
-          <span className="rounded-full bg-secondary px-[7px] text-[11px] leading-[18px] font-medium text-secondary-foreground">
+          <span className="hidden shrink-0 rounded-full bg-secondary px-[7px] text-[11px] leading-[18px] font-medium text-secondary-foreground sm:inline">
             {currentScope ? `${availableScopes.length} 个站点` : '不限站点'}
           </span>
-          <ChevronsUpDown className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+          <ChevronsUpDown className="size-3.5 shrink-0 text-subtle-foreground" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-0" align="start" sideOffset={6}>
