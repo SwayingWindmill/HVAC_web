@@ -31,6 +31,10 @@ function clock(value: string, timeZone: string) {
   return new Intl.DateTimeFormat('zh-CN', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
 }
 
+function ChartNote({ children }: { readonly children: ReactNode }) {
+  return <p className="flex h-48 items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">{children}</p>;
+}
+
 function EvidenceChart({ finding, plant, meterId, rule }: {
   readonly finding: Finding;
   readonly plant: PlantView;
@@ -63,7 +67,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
   // The quarter that holds the diagnosis window, marked on the time axis.
   const marked = points.find((point) => Date.parse(point.periodStart) <= windowStart && windowStart < Date.parse(point.periodStart) + QUARTER_MS);
   return (
-    <section className="flex flex-col gap-2 border-b border-divider px-6 py-4">
+    <section className="flex flex-col gap-2">
       <h3 className="flex items-baseline gap-2 text-sm font-semibold">
         诊断依据
         <span className="text-xs font-normal text-muted-foreground">
@@ -71,25 +75,18 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
         </span>
       </h3>
       {isImbalance ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-muted/40 px-4 py-3 text-sm">
-          <div className="flex flex-col gap-1">
-            <span className="font-medium text-foreground">
-              {clock(finding.evaluationFrom, site.timezone)} – {clock(finding.evaluationTo, site.timezone)} 期间计量偏差比 {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，超出阈值
-            </span>
-            <span className="text-xs text-muted-foreground">请对照用能分析中的整栋表计与设备读数变化，排查互感器变比、通信丢包或未纳管负荷。</span>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 text-sm">
+          <span className="text-secondary-foreground">请对照能耗分析里空调总电表与各设备电表的读数，排查互感器倍率、通信丢包或未接电表的负荷。</span>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/energy-analysis/consumption" search={{ site: site.id }}>
-              查看用能分析与表计比对 ›
-            </Link>
+            <Link to="/energy-analysis/consumption" search={{ site: site.id }}>去能耗分析核对 ›</Link>
           </Button>
         </div>
       ) : !allowed || !meterId || !pointCode ? (
-        <p className="flex h-[180px] items-center justify-center text-sm text-muted-foreground">没有可用的温差记录</p>
-      ) : history.isPending ? <Skeleton className="h-[180px]" /> : history.isError ? (
-        <p className="flex h-[180px] items-center justify-center text-sm text-muted-foreground">温差记录暂时读不到</p>
+        <ChartNote>没有可用的温差记录</ChartNote>
+      ) : history.isPending ? <Skeleton className="h-48" /> : history.isError ? (
+        <ChartNote>温差记录暂时读不到</ChartNote>
       ) : points.length < 2 ? (
-        <p className="flex h-[180px] items-center justify-center text-sm text-muted-foreground">这段时间没有温差记录</p>
+        <ChartNote>这段时间没有温差记录</ChartNote>
       ) : (
         <ComposedChart
           data={points.map((point) => ({
@@ -103,7 +100,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
             { key: 'minimum', label: '最低温差 (K)', type: 'line', color: 'var(--chart-2)', dashed: true },
           ]}
           referenceLines={[
-            { y: finding.thresholdValue, label: '阈值', color: 'var(--destructive)' },
+            { y: finding.thresholdValue, label: '阈值', color: 'var(--warning)' },
             ...(rule ? [{ y: rule.designValue, label: `设计 ${rule.designValue}` }] : []),
             ...(marked ? [{ x: clock(marked.periodStart, site.timezone), label: '诊断', color: 'var(--foreground)' }] : []),
           ]}
@@ -113,32 +110,38 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
           showLegend
           yFormatter={(value) => formatDecimal(value, 1)}
           animate={false}
-          className="h-[200px]"
+          className="h-48"
         />
       )}
     </section>
   );
 }
 
-function Property({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+/** One key number at the top of the detail: label over value. */
+function KeyFigure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mb-2.5 text-sm font-medium break-words">{children}</dd>
-    </>
+      <dd className="text-base font-semibold break-words tabular-nums">{children}</dd>
+    </div>
   );
 }
 
-function NumberedItem({ index, children }: { readonly index: number; readonly children: ReactNode }) {
+function Steps({ title, items }: { readonly title: string; readonly items: readonly string[] }) {
   return (
-    <li className="flex items-start gap-2 leading-[22px] text-secondary-foreground">
-      <span className="mt-[3px] flex size-4 shrink-0 items-center justify-center rounded-full bg-secondary font-mono text-[10px] font-semibold text-secondary-foreground">{index + 1}</span>
-      {children}
-    </li>
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-secondary-foreground marker:font-mono marker:text-subtle-foreground">
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ol>
+    </section>
   );
 }
 
-/** The selected finding beside the list: conclusion and actions, the evidence, what it means, and its properties. */
+/**
+ * The selected finding beside the list: its severity and time, the four numbers that state it, what to do
+ * about it, the evidence, and the device with its work orders.
+ */
 export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: {
   readonly finding: Finding;
   readonly assetName: string;
@@ -160,10 +163,7 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
   const canListWorkOrders = principal.authorization.capabilities.includes('work-order.list');
   const canReadTrends = principal.authorization.capabilities.includes('telemetry.history.read');
   const assetModel = useQuery({ ...siteAssetModelQuery(site.id), enabled: canReadTrends });
-  const trendCatalog = useMemo(
-    () => (assetModel.data ? buildTrendCatalog(assetModel.data) : null),
-    [assetModel.data],
-  );
+  const trendCatalog = useMemo(() => (assetModel.data ? buildTrendCatalog(assetModel.data) : null), [assetModel.data]);
   const workOrders = useQuery({
     queryKey: workOrderKeys.source(site.id, 'ASSET', finding.assetId),
     queryFn: ({ signal }) => listWorkOrders({ sourceDomain: 'ASSET', sourceRef: finding.assetId, limit: 20 }, { siteId: site.id, signal }),
@@ -174,128 +174,103 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
   };
   const metricName = isExcess ? '偏差比' : rule ? '供回水温差' : '测量值';
   return (
-    <section role="region" aria-label="诊断结论详情" className="flex min-h-0 min-w-0 flex-col overflow-y-auto @5xl/main:grid @5xl/main:grid-cols-[minmax(0,1fr)_240px] @5xl/main:overflow-hidden">
-      <div className="flex min-w-0 shrink-0 flex-col @5xl/main:min-h-0 @5xl/main:shrink @5xl/main:overflow-y-auto">
-        <header className="flex flex-col gap-2 border-b border-divider px-6 pt-[18px] pb-4">
-          <div className="flex items-center gap-2.5 text-xs">
-            <FindingSeverityBadge finding={finding} />
-            <span className="text-muted-foreground">诊断时间 <span className="font-mono">{formatTime(finding.evaluationTo, site.timezone)}</span></span>
-            <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label="复制链接" onClick={copyLink}>
-              <Link2 className="size-3.5" />
+    <section role="region" aria-label="诊断结论详情" className="flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto px-6 py-5">
+      <header className="flex flex-col gap-3">
+        <div className="flex items-center gap-2.5 text-xs">
+          <FindingSeverityBadge finding={finding} />
+          <span className="font-mono text-muted-foreground">{formatTime(finding.evaluationTo, site.timezone)}</span>
+          <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" aria-label="复制链接" onClick={copyLink}>
+            <Link2 aria-hidden="true" />
+          </Button>
+        </div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          {rule?.title ?? '诊断结论'}
+          <InfoTip>诊断结论是根据运行数据推断的，处理前请到现场核实</InfoTip>
+        </h2>
+        <dl className="grid grid-cols-2 divide-divider overflow-hidden rounded-lg border border-divider @3xl/main:grid-cols-4 @3xl/main:divide-x">
+          <KeyFigure label={isExcess ? '差额' : '测量值'}>{formatDecimal(finding.observedValue, 2)} {finding.valueUnit}</KeyFigure>
+          <KeyFigure label={isExcess ? '允许' : '阈值'}>{formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}</KeyFigure>
+          <KeyFigure label="偏离">{deviationLabel.slice(0, 2)} {shortfall > 999 ? '999%+' : `${shortfall}%`}</KeyFigure>
+          <KeyFigure label="诊断窗口"><span className="font-mono">{clock(finding.evaluationFrom, site.timezone)}–{clock(finding.evaluationTo, site.timezone)}</span></KeyFigure>
+        </dl>
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreateWorkOrder ? (
+            <Button size="sm" onClick={onCreate}>
+              <ClipboardPlus data-icon="inline-start" />
+              创建工单
             </Button>
-          </div>
-          <h2 className="flex items-center gap-2 text-xl leading-7 font-semibold tracking-[-0.015em]">
-            {rule?.title ?? '诊断结论'}
-            <InfoTip>诊断结论是根据运行数据推断的，处理前请到现场核实</InfoTip>
-          </h2>
-          <p className="text-sm leading-[22px] text-secondary-foreground">
-            最近 {windowMinutes} 分钟{metricName} {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，{deviationLabel}
-            {rule ? `（设计 ${rule.designValue} ${rule.unit}）` : ''}。
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => explain(
+              `请分析「${assetName}」的「${rule?.title ?? '诊断结论'}」：${formatTime(finding.evaluationTo, site.timezone)} 时${metricName}为 ${formatDecimal(finding.observedValue, 2)} ${finding.valueUnit}，${deviationLabel} ${formatDecimal(finding.thresholdValue, 1)} ${finding.valueUnit}，可能的原因和排查步骤是什么？`,
+            )}
+          >
+            <BrandMark data-icon="inline-start" className="size-3.5 text-primary" />
+            分析原因
+          </Button>
+          {canReadTrends ? (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/operations/trends" search={buildFindingTrendSearch({ siteId: site.id, finding, title: rule?.title ?? '诊断结论', catalog: trendCatalog })}>
+                <LineChart data-icon="inline-start" />
+                查看当时趋势
+              </Link>
+            </Button>
+          ) : null}
+          {rule === LOW_DELTA_T ? (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/operations/control" search={{ site: site.id }}>
+                <SlidersHorizontal data-icon="inline-start" />
+                去调整水泵
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {rule ? (
+        <>
+          <p className="text-sm text-secondary-foreground">
+            最近 {windowMinutes} 分钟{metricName} {formatDecimal(finding.observedValue, 2)} {finding.valueUnit}，{deviationLabel}（{level.label}）。{rule.meaning}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            {canCreateWorkOrder ? (
-              <Button size="sm" onClick={onCreate}>
-                <ClipboardPlus data-icon="inline-start" />
-                创建工单
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => explain(
-                `请分析「${assetName}」的「${rule?.title ?? '诊断结论'}」：${formatTime(finding.evaluationTo, site.timezone)} 时${metricName}为 ${formatDecimal(finding.observedValue, 2)} ${finding.valueUnit}，${deviationLabel} ${formatDecimal(finding.thresholdValue, 1)} ${finding.valueUnit}，可能的原因和排查步骤是什么？`,
-              )}
-            >
-              <BrandMark data-icon="inline-start" className="size-3.5 text-primary" />
-              分析原因
-            </Button>
-            {canReadTrends ? (
-              <Button size="sm" variant="outline" asChild>
-                <Link
-                  to="/operations/trends"
-                  search={buildFindingTrendSearch({
-                    siteId: site.id,
-                    finding,
-                    title: rule?.title ?? '诊断结论',
-                    catalog: trendCatalog,
-                  })}
-                >
-                  <LineChart data-icon="inline-start" />
-                  查看当时趋势
-                </Link>
-              </Button>
-            ) : null}
-            {rule === LOW_DELTA_T ? (
-              <Button size="sm" variant="outline" asChild>
-                <Link to="/operations/control" search={{ site: site.id }}>
-                  <SlidersHorizontal data-icon="inline-start" />
-                  去调整水泵
-                </Link>
-              </Button>
-            ) : null}
+          <div className="grid grid-cols-1 gap-6 @3xl/main:grid-cols-2">
+            <Steps title="常见原因" items={rule.causes} />
+            <Steps title="处理建议" items={rule.actions} />
           </div>
-        </header>
+        </>
+      ) : null}
 
-        <EvidenceChart finding={finding} plant={plant} meterId={meterId} rule={rule} />
+      <EvidenceChart finding={finding} plant={plant} meterId={meterId} rule={rule} />
 
-        {rule ? (
-          <div className="flex flex-col gap-4 px-6 py-4 text-sm">
-            <section className="flex flex-col gap-1.5">
-              <h3 className="font-semibold">说明</h3>
-              <p className="leading-[22px] text-secondary-foreground">{rule.meaning}</p>
-            </section>
-            <div className="grid grid-cols-1 gap-6 @3xl/main:grid-cols-2 @3xl/main:gap-8">
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">常见原因</h3>
-                <ol className="flex flex-col gap-1.5">
-                  {rule.causes.map((cause, index) => <NumberedItem key={cause} index={index}>{cause}</NumberedItem>)}
-                </ol>
-              </section>
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">处理建议</h3>
-                <ol className="flex flex-col gap-1.5">
-                  {rule.actions.map((action, index) => <NumberedItem key={action} index={index}>{action}</NumberedItem>)}
-                </ol>
-              </section>
-            </div>
+      <section aria-label="设备与工单" className="flex flex-col gap-2 border-t border-divider pt-4 text-sm">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-xs text-muted-foreground">设备</span>
+          {meterId ? (
+            <Link to="/operations/systems-devices" search={{ site: site.id, inspect: meterId }} className="font-medium text-primary hover:underline">{assetName} ›</Link>
+          ) : <span className="font-medium">{assetName}</span>}
+          <span className="text-xs text-muted-foreground">· 可信度 {formatDecimal(finding.confidence * 100, 0)}%</span>
+        </div>
+        {canListWorkOrders ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-muted-foreground">这台设备的工单</span>
+            {workOrders.isPending ? <Skeleton className="h-5 w-40" /> : workOrders.isError ? <span className="text-muted-foreground">暂时读不到</span> : workOrders.data.items.length === 0 ? (
+              <span className="text-muted-foreground">还没有工单</span>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {workOrders.data.items.slice(0, 5).map((workOrder) => (
+                  <li key={workOrder.workOrderId}>
+                    <Link to="/operations/work-center" search={{ site: site.id, view: 'all', inspect: workOrder.workOrderId }} className="flex min-w-0 items-baseline gap-2 hover:underline">
+                      <span className="truncate text-primary">{workOrder.title}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{STATUS_LABELS[workOrder.status]}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : null}
-      </div>
-
-      <aside aria-label="属性" className="flex shrink-0 flex-col border-t border-divider bg-muted/40 px-4 py-4 @5xl/main:min-h-0 @5xl/main:overflow-y-auto @5xl/main:border-t-0 @5xl/main:border-l">
-        <h3 className="mb-3 text-xs font-semibold text-muted-foreground">属性</h3>
-        <dl className="flex flex-col">
-          <Property label="规则">{rule?.title ?? '诊断结论'}</Property>
-          <Property label="设备">
-            {meterId ? (
-              <Link to="/operations/systems-devices" search={{ site: site.id, inspect: meterId }} className="text-primary hover:underline">{assetName} ›</Link>
-            ) : assetName}
-          </Property>
-          <Property label="测量值">{formatDecimal(finding.observedValue, 2)} {finding.valueUnit}</Property>
-          <Property label="阈值">{formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}</Property>
-          <Property label="偏离">{level.label} · {deviationLabel} {shortfall}%</Property>
-          <Property label="诊断窗口"><span className="font-mono">{clock(finding.evaluationFrom, site.timezone)} – {clock(finding.evaluationTo, site.timezone)}</span></Property>
-          <Property label="可信度">{formatDecimal(finding.confidence * 100, 0)}%</Property>
-          {canListWorkOrders ? (
-            <Property label="设备工单">
-              {workOrders.isPending ? <Skeleton className="h-5 w-24" /> : workOrders.isError ? <span className="font-normal text-muted-foreground">暂时读不到</span> : workOrders.data.items.length === 0 ? (
-                <span className="font-normal text-muted-foreground">无</span>
-              ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {workOrders.data.items.slice(0, 5).map((workOrder) => (
-                    <li key={workOrder.workOrderId}>
-                      <Link to="/operations/work-center" search={{ site: site.id, view: 'all', inspect: workOrder.workOrderId }} className="flex flex-col rounded-sm hover:underline">
-                        <span className="truncate text-primary">{workOrder.title}</span>
-                        <span className="text-xs font-normal text-muted-foreground">{STATUS_LABELS[workOrder.status]}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Property>
-          ) : null}
-        </dl>
-      </aside>
+      </section>
     </section>
   );
 }

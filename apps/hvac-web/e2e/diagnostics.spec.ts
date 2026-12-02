@@ -38,6 +38,32 @@ test('running the diagnosis names the loop, and FDD reports a condition already 
   expect(run.body).toEqual({ deviceId: BTU_METER_DEVICE, assetId: BTU_METER_ASSET });
 });
 
+test('each rule has a card: delta-T reads its last day, and the daily meter check marks the days it found a gap', async ({ page, gateway }) => {
+  const recorded = gateway.findings[0]!;
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  gateway.findings.unshift({
+    ...recorded, id: 'finding-meter', findingType: 'METER_IMBALANCE', evaluationFrom: yesterday, evaluationTo: yesterday, createdAt: yesterday,
+    observedValue: 7.8, thresholdValue: 5, valueUnit: '%',
+  });
+  await page.goto(`/operations/diagnostics?site=${SITE_ID}`);
+  await expect(page.getByRole('region', { name: '冷冻水低温差' })).toContainText(/近 24 小时.*1 条结论/);
+
+  const meter = page.getByRole('region', { name: '总电表与设备电表差额' });
+  await expect(meter).toContainText('偏大');
+  await expect(meter).toContainText('7.8');
+  await expect(meter).toContainText('近 7 天 · 1 天超出 · 1 条结论');
+  await expect(meter.getByRole('listitem', { name: /超出 1 次/ })).toHaveCount(1);
+
+  // The newest finding is open beside the list; the arrow keys walk to the next one.
+  const list = page.getByRole('list', { name: '诊断结论列表' });
+  const detail = page.getByRole('region', { name: '诊断结论详情' });
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText(/总电表与设备电表差额偏大/);
+  await list.getByRole('button').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText(/冷冻水低温差/);
+  await expect(list.getByRole('button', { name: /冷冻水低温差/ })).toBeFocused();
+});
+
 test('a plant that ran too little of the window is not judged, and nothing is recorded', async ({ page, gateway }) => {
   gateway.fddOperatingMinutes = 9;
   await page.goto(`/operations/diagnostics?site=${SITE_ID}`);
