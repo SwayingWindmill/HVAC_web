@@ -190,11 +190,12 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
   ];
   const active = metrics.find((candidate) => candidate.key === metric) ?? metrics[0];
   const seriesKeys = [active.key, `${active.key}Partial`, COMPARE_KEY[active.key]];
-  const largest = Math.max(0, ...data.flatMap((row: Record<string, unknown>) => seriesKeys.map((key) => (typeof row[key] === "number" ? row[key] : 0))));
+  const numberAt = (row: Record<string, unknown>, key: string): number | null => { const value = row[key]; return typeof value === "number" ? value : null; };
+  const largest = Math.max(0, ...data.flatMap((row: Record<string, unknown>) => seriesKeys.map((key) => numberAt(row, key) ?? 0)));
   const axis = chartUnit(active.key, largest);
   const chartData = axis.divisor === 1 ? data : data.map((row: Record<string, unknown>) => ({
     ...row,
-    ...Object.fromEntries(seriesKeys.filter((key) => typeof row[key] === "number").map((key) => [key, (row[key] as number) / axis.divisor])),
+    ...Object.fromEntries(seriesKeys.flatMap((key) => { const value = numberAt(row, key); return value === null ? [] : [[key, value / axis.divisor]]; })),
   }));
 
   const facts = (() => {
