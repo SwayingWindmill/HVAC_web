@@ -9,13 +9,13 @@ test('a month\'s report sums energy, priced cost and operations from their owner
   const summary = page.getByRole('region', { name: '小结' });
   await expect(summary).toContainText('空调用电919kWh');
   // 100 kWh of the month has no Tariff period, so like an archived month it carries no energy cost.
-  await expect(summary).toContainText('月内有时段没有电价，未计');
+  await expect(summary).toContainText('月内部分时段无电价，未计');
   const cost = page.getByRole('region', { name: '电费构成' });
-  await expect(cost).toContainText('有 100 kWh 没有电价，电度电费未计');
+  await expect(cost).toContainText('有 100 kWh 无电价，电度电费未计');
   await expect(cost).toContainText('两部制分时电价');
   await expect(page.getByRole('region', { name: '告警与工单' })).toBeVisible();
   await expect(page.getByRole('region', { name: '诊断结论' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '节能成效' })).toContainText('本月没有实施中的节能措施。');
+  await expect(page.getByRole('region', { name: '节能成效' })).toContainText('本月无实施中的节能措施。');
 
   // The month runs from the Site's midnight on the 1st; its days come priced, so nothing is read by hour.
   const reads = gateway.writes.filter((write) => write.path === '/api/v1/analytics/energy-series');
@@ -25,7 +25,7 @@ test('a month\'s report sums energy, priced cost and operations from their owner
   await page.getByRole('combobox', { name: '报告月份' }).click();
   await page.getByRole('option').nth(1).click();
   await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
-  await expect(page.getByText('还没有存档 · 按当前记录现算')).toBeVisible();
+  await expect(page.getByText('未存档 · 按当前记录计算')).toBeVisible();
 });
 
 const september = JSON.parse(readFileSync(new URL('./fixtures/report-snapshot-2026-09.json', import.meta.url), 'utf8'));
@@ -43,8 +43,8 @@ test('a closed month with a snapshot reads from it, and says what was not archiv
   await expect(cost).toContainText('峰时段29,820 kWh · 1.20 元¥35,784');
   const calendar = page.getByRole('region', { name: '每日用电' });
   await expect(calendar).toContainText(/最多 9\/16 周三 · [\d,]+ kWh · 16 \/ 30 天有计量/);
-  await expect(calendar.getByLabel(/^9 月 1 日 周二：没有计量$/)).toBeVisible();
-  await expect(page.getByText(/需量、告警与工单未存档，按当前记录现算/)).toBeVisible();
+  await expect(calendar.getByLabel(/^9 月 1 日 周二：无计量$/)).toBeVisible();
+  await expect(page.getByText(/需量、告警与工单未存档，按当前记录计算/)).toBeVisible();
 
   // The archived month's energy is the snapshot's, not read again from the series.
   expect(gateway.writes.filter((write) => write.path === '/api/v1/analytics/energy-series')).toHaveLength(0);
@@ -104,7 +104,7 @@ test('an archived snapshot with P2 layered efficiency and condition anchors disp
   await expect(anchors).toContainText('24.3');
   await expect(anchors).toContainText('平均负荷率');
   await expect(anchors).toContainText('64.2%');
-  await expect(anchors).toContainText('AI 闭环运行时长占比');
+  await expect(anchors).toContainText('AI 自动控制运行时长占比');
   await expect(anchors).toContainText('78.5%');
   await expect(anchors).toContainText('总电表与设备电表差额');
   await expect(anchors).toContainText('+1,576.4 kWh');
