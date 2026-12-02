@@ -1,6 +1,6 @@
 # Energy reports
 
-The `/reports` route compiles monthly and annual printable A4 energy, TOU cost, operations, and verified-savings reports from either archived `report-service` snapshots (`已存档`) or live owner queries (`未存档，按当前记录现算`).
+The `/reports` route lays out monthly and annual printable energy, TOU cost, operations, and verified-savings reports from either archived `report-service` snapshots (`已存档`) or live owner queries (`未存档，按当前记录现算`).
 
 ## Sub-features
 
@@ -18,7 +18,7 @@ Preconditions:
 
 - Tier 1: run `CI=1 PLAYWRIGHT_PORT=5194 npm run web:e2e -- --workers=1 e2e/reports.spec.ts`.
 
-- **Verify live month, archived month, and annual table.** Check live month totals and 4 `day`-granularity `energy-series` calls, load `gateway.reportSnapshots = [report-snapshot-2026-09.json]` on `month=2026-09` asserting zero `energy-series` calls and `覆盖 16 / 30 天`, and switch to `view=year&year=2026` verifying `逐月明细` September row.
+- **Verify live month, archived month, and annual table.** Check live month totals and 4 `day`-granularity `energy-series` calls, load `gateway.reportSnapshots = [report-snapshot-2026-09.json]` on `month=2026-09` asserting zero `energy-series` calls and `16 / 30 天有计量` in the big-number strip, and switch to `view=year&year=2026` verifying `逐月明细` September row.
 - **Proof.** Capture pass output and `1440×900` screenshot under `.scratch/verify/<slug>/`.
 
 ## Gotchas
