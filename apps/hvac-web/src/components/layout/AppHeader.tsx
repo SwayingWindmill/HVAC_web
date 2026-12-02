@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Bell, Search } from 'lucide-react';
+import { Bell, Menu, Search } from 'lucide-react';
 import { useShellSnapshot } from '@/app/ShellRuntimeContext';
 import { Button } from '@/components/ui/button';
+import { useSidebar } from '@/components/ui/sidebar';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { NavUser } from './NavUser';
@@ -51,6 +52,7 @@ export function AppHeader({
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandMounted, setCommandMounted] = useState(false);
   const snapshot = useShellSnapshot();
+  const { setOpenMobile } = useSidebar();
   const canListAlarms = snapshot.principal?.authorization.capabilities.includes('alarm.list') ?? false;
   const waiting = useWaitingAlarmCount(siteId);
   const linkSiteId = siteId ?? preferredSiteId;
@@ -74,7 +76,11 @@ export function AppHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex h-(--header-height) w-full shrink-0 items-center gap-2 border-b bg-card pr-4 pl-[18px] print:hidden">
+      <header className="sticky top-0 z-40 flex h-(--header-height) w-full shrink-0 items-center gap-2 border-b bg-card pr-3 pl-3 sm:pr-4 sm:pl-[18px] print:hidden">
+        {/* Below md the sidebar is a drawer; this is the only way to open it. */}
+        <Button variant="ghost" size="icon" className="-ml-1 md:hidden" aria-label="打开导航" onClick={() => setOpenMobile(true)}>
+          <Menu className="size-4" aria-hidden="true" />
+        </Button>
         <a
           href={overviewHref}
           aria-label="泉来禾智慧能源，回到总览"
@@ -87,30 +93,35 @@ export function AppHeader({
         >
           <BrandMark className="size-7" />
         </a>
-        <TenantSwitcher />
-        <span className="mx-0.5 text-xl font-light text-border" aria-hidden="true">/</span>
-        <ScopeSwitcher />
-        {siteId ? <ControlModeChip siteId={siteId} /> : null}
+        <div className="flex min-w-0 items-center gap-2">
+          <TenantSwitcher />
+          <span className="mx-0.5 hidden text-xl font-light text-border sm:inline" aria-hidden="true">/</span>
+          <ScopeSwitcher />
+          {siteId ? <span className="hidden shrink-0 sm:contents"><ControlModeChip siteId={siteId} /></span> : null}
+        </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Button
             variant="outline"
             onClick={() => setCommandOpen(true)}
-            className="w-[280px] justify-start gap-2 bg-muted px-2.5 font-normal text-subtle-foreground shadow-none hover:bg-muted hover:text-muted-foreground"
+            aria-label="搜索页面与设备"
+            aria-keyshortcuts="Control+K"
+            className="size-8 justify-center bg-muted px-0 font-normal text-subtle-foreground shadow-none hover:bg-muted hover:text-muted-foreground lg:w-[280px] lg:justify-start lg:gap-2 lg:px-2.5"
           >
             <Search className="size-3.5" aria-hidden="true" />
-            <span className="flex-1 text-left">搜索页面与设备</span>
-            <Kbd>Ctrl K</Kbd>
+            <span className="hidden flex-1 text-left lg:inline">搜索页面与设备</span>
+            <Kbd className="hidden lg:inline-flex">Ctrl K</Kbd>
           </Button>
           {assistant !== undefined ? (
             <Button
               variant="outline"
-              className={cn('gap-1.5', assistant.open && 'border-input-hover bg-accent text-foreground')}
+              className={cn('gap-1.5 max-sm:size-8 max-sm:px-0', assistant.open && 'border-input-hover bg-accent text-foreground')}
+              aria-label="AI 助手"
               aria-pressed={assistant.open}
               onClick={assistant.onToggle}
             >
               <BrandMark className="size-3.5 text-primary" />
-              AI 助手
+              <span className="max-sm:hidden">AI 助手</span>
             </Button>
           ) : null}
           {linkSiteId && canListAlarms ? (

@@ -514,7 +514,8 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  // In the phone drawer a hidden tooltip would still swallow the first Escape meant to close the drawer.
+  if (!tooltip || isMobile) {
     return button
   }
 

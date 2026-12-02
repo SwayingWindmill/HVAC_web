@@ -68,8 +68,8 @@ export function NavUser({ name, role, csrfToken, onNavigate, onLogout, loggingOu
           <Avatar className="size-7">
             <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary">{name.slice(0, 1)}</AvatarFallback>
           </Avatar>
-          <span className="max-w-32 truncate">{name}</span>
-          <ChevronDown className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+          <span className="hidden max-w-32 truncate lg:inline">{name}</span>
+          <ChevronDown className="hidden size-3.5 text-subtle-foreground lg:block" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-56" align="end" sideOffset={6}>
