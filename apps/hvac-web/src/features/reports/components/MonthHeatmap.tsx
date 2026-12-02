@@ -44,7 +44,7 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
               const value = day.electricityKWh;
               const strength = value === null ? 0 : strengthOf(value);
               const peak = value !== null && value === high;
-              const label = `${monthNumber} 月 ${day.day} 日 ${day.weekday}：${value === null ? (future ? '还没到' : '没有计量') : `${formatDecimal(value, 0)} kWh`}${day.cop === null ? '' : ` · COP ${formatDecimal(day.cop, 2)}`}`;
+              const label = `${monthNumber} 月 ${day.day} 日 ${day.weekday}：${value === null ? (future ? '未到' : '无计量') : `${formatDecimal(value, 0)} kWh`}${day.cop === null ? '' : ` · COP ${formatDecimal(day.cop, 2)}`}`;
               return (
                 <li
                   key={day.day}
@@ -72,7 +72,7 @@ export function MonthHeatmap({ monthNumber, leading, days, futureFrom, caption, 
               多 · kWh
             </span>
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm ring-2 ring-foreground" />用电最多</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm border border-dashed border-muted-foreground" />没有计量</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-3.5 rounded-sm border border-dashed border-muted-foreground" />无计量</span>
           </div>
         </div>
       )}

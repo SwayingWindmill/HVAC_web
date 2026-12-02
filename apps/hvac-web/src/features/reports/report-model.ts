@@ -307,7 +307,7 @@ const flat = (change: number) => Math.abs(change) < 0.0005;
  */
 export function summarySentence(figures: SummaryFigures): SentencePart[] {
   const parts: SentencePart[] = [];
-  // "比 8 月" but "比上月同期": a space only before a digit.
+  // "较 8 月" but "较上月同期": a space only before a digit.
   const against = figures.previousLabel === null ? null : /^\d/.test(figures.previousLabel) ? ` ${figures.previousLabel}` : figures.previousLabel;
   const push = (text: string, tone?: SentencePart['tone']) => parts.push(tone ? { text, tone } : { text });
   const lead = figures.costCNY.current !== null
@@ -315,23 +315,23 @@ export function summarySentence(figures: SummaryFigures): SentencePart[] {
     : figures.electricityKWh.current !== null
       ? { label: `空调用电 ${formatDecimal(figures.electricityKWh.current, 0)} kWh`, change: changeOf(figures.electricityKWh.current, figures.electricityKWh.previous) }
       : null;
-  if (lead === null) return [{ text: '这段时间没有计量数据。' }];
+  if (lead === null) return [{ text: '该时段无计量数据。' }];
 
   push(lead.label);
   if (against && lead.change !== null) {
-    if (flat(lead.change)) push(`，和${against}持平`);
+    if (flat(lead.change)) push(`，与${against}持平`);
     else {
-      push(`，比${against}`);
-      push(`${lead.change < 0 ? '少' : '多'} ${percent(lead.change)}`, lead.change < 0 ? 'better' : 'worse');
+      push(`，较${against}`);
+      push(`${lead.change < 0 ? '减少' : '增加'} ${percent(lead.change)}`, lead.change < 0 ? 'better' : 'worse');
     }
   }
 
   const cooling = changeOf(figures.coolingKWh.current, figures.coolingKWh.previous);
   const electricity = changeOf(figures.electricityKWh.current, figures.electricityKWh.previous);
   if (against && cooling !== null && electricity !== null && figures.costCNY.current !== null) {
-    push(`；供冷${flat(cooling) ? '持平' : `${cooling < 0 ? '少' : '多'}了 ${percent(cooling)}`}，用电`);
+    push(`；供冷${flat(cooling) ? '持平' : `${cooling < 0 ? '减少' : '增加'} ${percent(cooling)}`}，用电`);
     if (flat(electricity)) push('持平');
-    else push(`${electricity < 0 ? '少' : '多'}了 ${percent(electricity)}`, electricity < 0 ? 'better' : 'worse');
+    else push(`${electricity < 0 ? '减少' : '增加'} ${percent(electricity)}`, electricity < 0 ? 'better' : 'worse');
   }
 
   const cop = figures.cop.current;
@@ -339,7 +339,7 @@ export function summarySentence(figures: SummaryFigures): SentencePart[] {
     const copChange = changeOf(cop, figures.cop.previous);
     if (against && copChange !== null && !flat(copChange)) {
       push('；综合能效');
-      push(`${copChange > 0 ? '升到' : '降到'} ${formatDecimal(cop, 2)}`, copChange > 0 ? 'better' : 'worse');
+      push(`${copChange > 0 ? '提升至' : '降至'} ${formatDecimal(cop, 2)}`, copChange > 0 ? 'better' : 'worse');
     } else push(`；综合能效 ${formatDecimal(cop, 2)}`);
   }
   push('。');
