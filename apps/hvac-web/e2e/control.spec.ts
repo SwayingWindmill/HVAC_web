@@ -527,7 +527,7 @@ test('operators can acquire and release device priority locks and replay control
 
   await expect(page.getByRole('button', { name: /发送失败的控制告警/ })).toHaveCount(0);
   const dlqNotice = page.getByRole('status', { name: '控制告警发送失败提示' });
-  await expect(dlqNotice).toContainText('有 1 条控制告警投递失败待重新发送');
+  await expect(dlqNotice).toContainText('有 1 条控制告警发送失败待重新发送');
   await dlqNotice.getByRole('link', { name: '前往处理' }).click();
   await expect(page).toHaveURL(/\/system\?.*tab=governance/);
 

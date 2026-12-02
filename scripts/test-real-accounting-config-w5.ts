@@ -486,7 +486,7 @@ test('dictionary labels, transition metadata, quality reasons, and 6-metric KPI 
 
   assert.ok(RATIO_APPLICATION_MODE_LABEL.PLATFORM_APPLIED.includes('平台'));
   assert.ok(RATIO_APPLICATION_MODE_LABEL.DEVICE_APPLIED.includes('表端'));
-  assert.ok(RATIO_APPLICATION_MODE_LABEL.EDGE_APPLIED.includes('边缘'));
+  assert.ok(RATIO_APPLICATION_MODE_LABEL.EDGE_APPLIED.includes('网关'));
   assert.ok(RATIO_READING_UNIT_LABEL.RTh.includes('RTh'));
 
   const expectedTransitions: ReadonlyArray<readonly [string, string]> = [

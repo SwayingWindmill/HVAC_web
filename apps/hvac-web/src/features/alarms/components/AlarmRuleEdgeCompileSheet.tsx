@@ -129,11 +129,11 @@ export function AlarmRuleEdgeCompileSheet({
       const summary = summarizeEdgeRuleBundle(updated.desired?.edgeRuleBundle);
       if (variables.edgeRuleBundle === null) {
         setPushSuccessNotice(
-          `已清空目标网关配置影子中的边缘规则包（期望修订 v${updated.desired?.desiredRevision ?? 0}）。`,
+          `已清空网关目标配置中的规则包（目标配置版本 v${updated.desired?.desiredRevision ?? 0}）。`,
         );
       } else {
         setPushSuccessNotice(
-          `已下发 ${summary.ruleCount} 条边缘规则至网关配置影子（期望修订 v${updated.desired?.desiredRevision ?? 0}，摘要 ${summary.shortDigest}）。`,
+          `已下发 ${summary.ruleCount} 条网关规则至网关目标配置（目标配置版本 v${updated.desired?.desiredRevision ?? 0}，摘要 ${summary.shortDigest}）。`,
         );
       }
     },
@@ -171,7 +171,7 @@ export function AlarmRuleEdgeCompileSheet({
             <span>云边统一编译与网关下发</span>
           </SheetTitle>
           <SheetDescription>
-            自动筛选满足边缘执行条件的告警与保护规则，生成携带数字摘要校验的标准化边缘规则包，并同步下发至现场网关配置影子。
+            自动筛选满足边缘执行条件的告警与保护规则，生成携带数字摘要校验的标准化网关规则包，并同步下发至现场网关目标配置。
           </SheetDescription>
         </SheetHeader>
 
@@ -180,7 +180,7 @@ export function AlarmRuleEdgeCompileSheet({
             <div role="alert" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-warning-text">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>
-                当前工作台存在未发布草稿，本页面展示基于草稿规则的预编译结果；请先完成「预览差异并热发布」，再向边缘网关下发规则包。
+                当前工作台存在未发布草稿，本页面展示基于草稿规则的预编译结果；请先完成「预览差异并热发布」，再向网关下发规则包。
               </span>
             </div>
           ) : null}
@@ -217,7 +217,7 @@ export function AlarmRuleEdgeCompileSheet({
               <AlertDescription>
                 {compileMutation.error instanceof Error
                   ? compileMutation.error.message
-                  : '边缘规则包编译失败，请检查规则依赖图或条件参数后重试。'}
+                  : '网关规则包编译失败，请检查规则依赖图或条件参数后重试。'}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -232,7 +232,7 @@ export function AlarmRuleEdgeCompileSheet({
                   </div>
                 </div>
                 <div className="rounded-lg border border-divider bg-card px-3 py-2">
-                  <div className="text-[11px] text-muted-foreground">仅云端执行</div>
+                  <div className="text-[11px] text-muted-foreground">仅平台执行</div>
                   <div className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
                     {compileResult.cloudOnlyCount} 条
                   </div>
@@ -269,7 +269,7 @@ export function AlarmRuleEdgeCompileSheet({
                         : item.message;
                       const reasonText = rawMsg && /[\u4e00-\u9fff]/.test(rawMsg)
                         ? rawMsg
-                        : (!item.compiled ? '当前规则不满足边缘执行准入条件，仅在云端评估。' : undefined);
+                        : (!item.compiled ? '当前规则不满足边缘执行准入条件，仅在平台评估。' : undefined);
                       return (
                         <li
                           key={item.ruleId}
@@ -286,7 +286,7 @@ export function AlarmRuleEdgeCompileSheet({
                                   ? 'inline-flex h-5 items-center rounded bg-success-soft px-1.5 text-[11px] font-medium text-success-text'
                                   : 'inline-flex h-5 items-center rounded bg-muted px-1.5 text-[11px] font-medium text-muted-foreground'}
                               >
-                                {item.compiled ? '已编入边缘' : '留在云端'}
+                                {item.compiled ? '已编入边缘' : '留在平台'}
                               </span>
                             </div>
                           </div>
@@ -302,7 +302,7 @@ export function AlarmRuleEdgeCompileSheet({
 
               <div className="flex flex-col gap-3 rounded-lg border border-divider bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-foreground">边缘网关配置影子下发</span>
+                  <span className="font-medium text-foreground">网关目标配置下发</span>
                   {shadowSync ? (
                     <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-normal">
                       {shadowSync.label}
@@ -311,21 +311,21 @@ export function AlarmRuleEdgeCompileSheet({
                 </div>
 
                 {!canReadGatewayShadow ? (
-                  <p className="text-muted-foreground">当前账号缺少设备读取权限，暂无法读取或下发网关配置影子。</p>
+                  <p className="text-muted-foreground">当前账号缺少设备读取权限，暂无法读取或下发网关目标配置。</p>
                 ) : assetModelQuery.isPending ? (
                   <Skeleton className="h-12" />
                 ) : assetModelQuery.isError ? (
                   <Alert variant="destructive">
-                    <AlertDescription>无法读取站点边缘网关列表，请稍后重试。</AlertDescription>
+                    <AlertDescription>无法读取站点网关列表，请稍后重试。</AlertDescription>
                   </Alert>
                 ) : gateways.length === 0 ? (
-                  <p className="text-muted-foreground">当前站点暂无在线或已激活的边缘网关设备。</p>
+                  <p className="text-muted-foreground">当前站点暂无在线或已激活的网关设备。</p>
                 ) : (
                   <>
                     <div className="flex flex-col gap-1">
-                      <span className="text-[11px] text-muted-foreground">目标边缘网关</span>
+                      <span className="text-[11px] text-muted-foreground">目标网关</span>
                       <Select value={activeGatewayId} onValueChange={setSelectedGatewayId}>
-                        <SelectTrigger className="w-full" aria-label="目标边缘网关">
+                        <SelectTrigger className="w-full" aria-label="目标网关">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -350,13 +350,13 @@ export function AlarmRuleEdgeCompileSheet({
                       <div className="flex flex-col gap-2 rounded-md border border-divider bg-muted/20 px-3 py-2.5 text-[11px]">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-muted-foreground">
-                            当前期望修订：
+                            当前目标配置版本：
                             <span className="ml-1 font-mono font-semibold text-foreground tabular-nums">
                               {shadowQuery.data.desired ? `v${shadowQuery.data.desired.desiredRevision}` : '未设置'}
                             </span>
                           </span>
                           <span className="text-muted-foreground">
-                            已下发边缘规则包：
+                            已下发网关规则包：
                             <span className="ml-1 font-mono font-medium text-foreground tabular-nums">
                               {currentEdgeSummary.configured
                                 ? `${currentEdgeSummary.ruleCount} 条 · 摘要 ${currentEdgeSummary.shortDigest}`
@@ -380,12 +380,12 @@ export function AlarmRuleEdgeCompileSheet({
                                   gatewayId: activeGatewayId,
                                   expectedDesiredRevision: shadowQuery.data?.desired?.desiredRevision ?? 0,
                                   edgeRuleBundle: compileResult.bundle,
-                                  reason: '告警规则工作台下发边缘规则包',
+                                  reason: '告警规则工作台下发网关规则包',
                                 });
                               }}
                             >
                               <UploadCloud data-icon="inline-start" className="size-3.5" aria-hidden="true" />
-                              {pushShadowMutation.isPending ? '下发中…' : '下发至网关配置影子'}
+                              {pushShadowMutation.isPending ? '下发中…' : '下发至网关目标配置'}
                             </Button>
                             {currentEdgeSummary.configured ? (
                               <Button
@@ -399,7 +399,7 @@ export function AlarmRuleEdgeCompileSheet({
                                 }}
                               >
                                 <Trash2 data-icon="inline-start" className="size-3.5" aria-hidden="true" />
-                                清空边缘规则包
+                                清空网关规则包
                               </Button>
                             ) : null}
                           </div>
@@ -441,7 +441,7 @@ export function AlarmRuleEdgeCompileSheet({
           if (!nextOpen) setConfirmClearOpen(false);
         }}
         busy={pushShadowMutation.isPending}
-        title="确认清空目标网关配置影子中的边缘规则包？"
+        title="确认清空目标网关目标配置中的网关规则包？"
         description="清空后网关本地将停止独立评估与下发边缘告警规则，直到重新下发或切换恢复。"
         keepLabel="取消"
         discardLabel="确认清空"
@@ -452,7 +452,7 @@ export function AlarmRuleEdgeCompileSheet({
             gatewayId: activeGatewayId,
             expectedDesiredRevision: shadowQuery.data?.desired?.desiredRevision ?? 0,
             edgeRuleBundle: null,
-            reason: '告警规则工作台清空边缘规则包',
+            reason: '告警规则工作台清空网关规则包',
           });
         }}
       />

@@ -589,10 +589,10 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
   await darkShadow.getByRole('button', { name: '编辑目标配置' }).click();
   const editModal = page.getByRole('dialog', { name: '编辑网关目标配置' });
   await editModal.getByRole('switch', { name: '启用断网本地自治' }).click();
-  await editModal.getByLabel('变更原因（必填）').fill('切换为仅云端受控');
+  await editModal.getByLabel('变更原因（必填）').fill('切换为仅平台受控');
   await editModal.getByRole('button', { name: '保存期望配置' }).click();
   await expect(editModal).toHaveCount(0);
-  await expect(darkShadow).toContainText('断网自治 · 仅云端受控');
+  await expect(darkShadow).toContainText('断网自治 · 仅平台受控');
   await expect(darkShadow).toContainText('协议驱动 1 台 · 3 寄存器');
 
   await darkShadow.getByRole('button', { name: '编辑目标配置' }).click();

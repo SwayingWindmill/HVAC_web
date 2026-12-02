@@ -430,6 +430,21 @@ const FORBIDDEN_COPY_RULES: ReadonlyArray<{ label: string; pattern: RegExp; repl
   { label: '浏览器不会生成本地模拟站点', pattern: /浏览器不会生成本地模拟站点/u, replacement: '空状态只说明现状，不写自证声明' },
   { label: '页面不显示推测的数值', pattern: /页面不显示推测的数值/u, replacement: '空状态只说明现状，不写自证声明' },
   { label: '没有显示任何替代记录', pattern: /没有显示任何替代记录/u, replacement: '空状态只说明现状，不写自证声明' },
+  { label: '读不到', pattern: /读不到/u, replacement: '无法读取 / 暂时无法读取' },
+  { label: '看看', pattern: /看看/u, replacement: '查看 / 确认' },
+  { label: '一会儿', pattern: /一会儿/u, replacement: '稍后' },
+  { label: '等你回答', pattern: /等你/u, replacement: '待回答 / 待确认' },
+  { label: '问问', pattern: /问问/u, replacement: '询问' },
+  { label: '你没有', pattern: /你没有/u, replacement: '当前账号没有' },
+  { label: '去处理', pattern: /(?<![过失])去(处理|运行控制|生成|登记)(?!查看)/u, replacement: '前往处理 / 前往运行控制 / 生成' },
+  { label: '租约', pattern: /租约/u, replacement: '自动控制授权' },
+  { label: '影子', pattern: /影子/u, replacement: '只记录模式 / 对比计算 / 目标配置' },
+  { label: '灰度', pattern: /灰度/u, replacement: '分批 / 首批' },
+  { label: '熔断', pattern: /熔断/u, replacement: '自动暂停' },
+  { label: '死信', pattern: /死信/u, replacement: '发送失败记录' },
+  { label: '重投', pattern: /重投/u, replacement: '重新发送' },
+  { label: '负样本', pattern: /负样本/u, replacement: '拦截记录' },
+  { label: '闭环', pattern: /闭环/u, replacement: '自动执行 / 自动控制' },
 ];
 
 const FORBIDDEN_TEMPLATE_CONCAT_RULES: ReadonlyArray<{

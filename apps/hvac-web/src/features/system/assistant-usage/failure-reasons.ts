@@ -41,7 +41,7 @@ const REASONS: Readonly<Record<string, string>> = Object.freeze({
   TOOL_CANCELLED: '手动停止',
 });
 
-/** A failure code in words: 「关键数字太长」「数据暂时读不到」; a code the page does not know reads as 「其他」. */
+/** A failure code in words: 「关键数字太长」「数据暂时无法读取」; a code the page does not know reads as 「其他」. */
 export const failureReasonWords = (code: string): string => {
   const finding = /^FINDING_(KEY_FIGURES|EVIDENCE_REFS|LIMITATIONS|FOLLOW_UPS|OUTCOME|CHART)_(TOO_LONG|TOO_MANY|MISSING|INVALID)$/u.exec(code);
   if (finding) return `${FINDING_PARTS[finding[1]!]}${FINDING_FAULTS[finding[2]!]}`;

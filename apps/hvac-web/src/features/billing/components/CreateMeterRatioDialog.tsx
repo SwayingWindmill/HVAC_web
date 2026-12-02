@@ -458,11 +458,11 @@ export function CreateMeterRatioDialog({
 
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
             <div>
-              <div className="text-xs font-medium text-foreground">云端生效乘数</div>
+              <div className="text-xs font-medium text-foreground">平台生效乘数</div>
               <div className="text-xs text-muted-foreground">
                 {watchedMode === 'PLATFORM_APPLIED'
-                  ? '按 CT 变比 × PT 变比 × 附加乘数在云端折算'
-                  : '表端或边缘已完成变比计算，云端按 ×1 折算单位'}
+                  ? '按 CT 变比 × PT 变比 × 附加乘数在平台折算'
+                  : '表端或边缘已完成变比计算，平台按 ×1 折算单位'}
               </div>
             </div>
             <div

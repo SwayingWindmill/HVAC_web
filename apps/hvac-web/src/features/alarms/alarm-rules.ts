@@ -430,8 +430,8 @@ const SIMULATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CSRF_TOKEN_INVALID: '会话安全凭证失效，请刷新页面后重试',
   CSRF_REQUIRED: '缺少会话安全凭证，请刷新页面后重试',
   CSRF_INVALID: '会话安全凭证无效，请刷新页面后重试',
-  ALARM_ACCESS_DENIED: '你没有执行规则模拟试算的权限',
-  FORBIDDEN: '你没有执行规则模拟试算的权限',
+  ALARM_ACCESS_DENIED: '当前账号没有执行规则模拟试算的权限',
+  FORBIDDEN: '当前账号没有执行规则模拟试算的权限',
   RESOURCE_NOT_FOUND: '未找到对应的站内规则，请刷新规则列表',
   RULE_GRAPH_INVALID: '规则因果依赖图校验未通过，无法试算',
   ALARM_RULE_GRAPH_INVALID: '规则因果依赖图校验未通过，无法试算',
@@ -443,10 +443,10 @@ const AUTHORING_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CSRF_TOKEN_INVALID: '会话安全凭证失效，请刷新页面后重试',
   CSRF_REQUIRED: '缺少会话安全凭证，请刷新页面后重试',
   CSRF_INVALID: '会话安全凭证无效，请刷新页面后重试',
-  ALARM_ACCESS_DENIED: '你没有变更站点告警规则的权限',
-  FORBIDDEN: '你没有变更站点告警规则的权限，请联系站点管理员授权',
+  ALARM_ACCESS_DENIED: '当前账号没有变更站点告警规则的权限',
+  FORBIDDEN: '当前账号没有变更站点告警规则的权限，请联系站点管理员授权',
   ALARM_RULE_BUNDLE_CONFLICT: '站点规则版本已在后台或他人会话中更新，请重新加载最新版本后再发布',
-  ALARM_RULE_GRAPH_INVALID: '联动依赖图存在环路、缺失上游或链路深度超限（最多 3 跳）',
+  ALARM_RULE_GRAPH_INVALID: '联动依赖图存在环路、缺失上游或联动层级超限（最多 3 跳）',
   ALARM_RULE_DRAFT_INVALID: '规则草稿参数不符合校验规范，请检查后重试',
   RESOURCE_NOT_FOUND: '未找到指定的历史规则版本，请刷新版本历史后重试',
 };
@@ -552,7 +552,7 @@ export async function compileSiteAlarmRulesEdge(
     );
     return response.data.data;
   } catch (error) {
-    throw toAuthoringError(error, '边缘规则包编译失败，请检查规则配置后重试');
+    throw toAuthoringError(error, '网关规则包编译失败，请检查规则配置后重试');
   }
 }
 

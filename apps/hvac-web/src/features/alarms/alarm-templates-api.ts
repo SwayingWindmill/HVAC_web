@@ -70,9 +70,9 @@ export const alarmTemplatesApi = {
 export const TEMPLATE_SEVERITY_LABELS: Readonly<Record<'INFO' | 'WARNING' | 'MINOR' | 'MAJOR' | 'CRITICAL', string>> = SEVERITY_LABELS;
 
 export const TEMPLATE_EXECUTION_LABELS: Readonly<Record<'CLOUD' | 'EDGE' | 'CLOUD_AND_EDGE', string>> = {
-  CLOUD: '云端评估',
-  EDGE: '仅边缘网关',
-  CLOUD_AND_EDGE: '云边协同',
+  CLOUD: '平台评估',
+  EDGE: '仅网关',
+  CLOUD_AND_EDGE: '平台与网关协同',
 };
 
 export const TEMPLATE_FIELD_LABELS: Readonly<Record<string, string>> = {

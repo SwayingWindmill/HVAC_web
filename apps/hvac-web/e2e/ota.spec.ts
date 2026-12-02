@@ -100,7 +100,7 @@ test('integrations OTA console supports 1440px light/dark views, multipart packa
   await createDialog.getByRole('button', { name: '添加标签条件' }).click();
   await createDialog.getByLabel('标签第 1 行键名').fill('env');
   await createDialog.getByLabel('标签第 1 行值').fill('pilot');
-  await createDialog.getByLabel('发布变更原因').fill('验证边缘网关 1.5.0 串口心跳与健康检查');
+  await createDialog.getByLabel('发布变更原因').fill('验证网关 1.5.0 串口心跳与健康检查');
 
   await createDialog.getByRole('button', { name: '发起分批升级' }).click();
   await expect(createDialog).toBeHidden();

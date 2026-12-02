@@ -168,7 +168,7 @@ export function WaveformCaptureChartDialog({
           <Skeleton className="h-64 rounded-lg" />
         ) : detailQuery.isError ? (
           <Alert variant="destructive">
-            <AlertDescription>{describeRemoteDiagError(detailQuery.error, '波形回流详情暂时读不到')}</AlertDescription>
+            <AlertDescription>{describeRemoteDiagError(detailQuery.error, '波形详情暂时无法读取')}</AlertDescription>
           </Alert>
         ) : capture ? (
           <div className="flex flex-col gap-4">

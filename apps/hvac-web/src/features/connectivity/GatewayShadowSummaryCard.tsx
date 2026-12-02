@@ -125,7 +125,7 @@ export function GatewayShadowSummaryCard({
           集中器暂存 {concentratorUnits.length} 个单元
         </span>
         <span className="rounded border bg-background px-2 py-0.5 font-mono tabular-nums">
-          边缘规则包 {edgeRuleSummary.configured ? `${edgeRuleSummary.ruleCount} 条` : '未下发'}
+          网关规则包 {edgeRuleSummary.configured ? `${edgeRuleSummary.ruleCount} 条` : '未下发'}
         </span>
       </div>
 

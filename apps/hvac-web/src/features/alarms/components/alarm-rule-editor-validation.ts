@@ -18,9 +18,9 @@ export const RULE_KIND_OPTIONS: ReadonlyArray<{ readonly value: NonNullable<Alar
 ];
 
 export const EXECUTION_TARGET_OPTIONS: ReadonlyArray<{ readonly value: NonNullable<AlarmRule['executionTarget']>; readonly label: string }> = [
-  { value: 'CLOUD', label: '仅云端执行' },
-  { value: 'EDGE', label: '仅边缘网关执行' },
-  { value: 'CLOUD_AND_EDGE', label: '云边协同执行' },
+  { value: 'CLOUD', label: '仅平台执行' },
+  { value: 'EDGE', label: '仅网关执行' },
+  { value: 'CLOUD_AND_EDGE', label: '平台与网关协同执行' },
 ];
 
 export const TRIGGER_MODE_OPTIONS: ReadonlyArray<{ readonly value: AlarmRule['triggerMode']; readonly label: string }> = [

@@ -43,7 +43,7 @@ export const WAVEFORM_STATUS_LABELS: Readonly<Record<'PENDING' | 'COMPLETED' | '
 const REMOTE_DIAG_ERRORS: Readonly<Record<string, string>> = {
   CREDENTIAL_FORBIDDEN: '当前账号缺少设备诊断或日志拉取权限（403）。',
   GATEWAY_NOT_FOUND: '未找到所选网关设备，请确认网关在线与登记状态。',
-  GATEWAY_DIAGNOSTICS_OFFLINE: '边缘网关离线或未在超时时间内应答诊断请求。',
+  GATEWAY_DIAGNOSTICS_OFFLINE: '网关离线或未在超时时间内应答诊断请求。',
   WAVEFORM_DIAGNOSTICS_INVALID: '波形抓拍参数不符合校验范围，请核对后重试。',
   WAVEFORM_RULE_INVALID: '触发规则参数无效，请核对点位编码与前后窗口设置。',
   CSRF_INVALID: '安全令牌已失效，请刷新页面后重试。',

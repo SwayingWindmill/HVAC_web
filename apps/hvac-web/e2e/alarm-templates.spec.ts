@@ -46,10 +46,10 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
   await releaseDialog.getByRole('combobox', { name: '默认严重程度' }).click();
   await page.getByRole('option', { name: '紧急' }).click();
   await releaseDialog.getByRole('combobox', { name: '默认执行位置' }).click();
-  await page.getByRole('option', { name: '云边协同' }).click();
-  await releaseDialog.getByLabel('版本变更说明').fill('冷机骤升规则升级至紧急并开启云边协同');
+  await page.getByRole('option', { name: '平台与网关协同' }).click();
+  await releaseDialog.getByLabel('版本变更说明').fill('冷机骤升规则升级至紧急并开启平台与网关协同');
   await releaseDialog.getByRole('button', { name: '发布新基准版本' }).click();
-  await expect(page.getByLabel('模板发布版本列表')).toContainText('v2 · 云边协同');
+  await expect(page.getByLabel('模板发布版本列表')).toContainText('v2 · 平台与网关协同');
 
   // Open diff preview & rollout dialog -> verify preserved override conflict highlight -> execute rollout
   const slopeItem = page.getByRole('listitem').filter({ hasText: 'chiller-slope-rise' });
@@ -75,7 +75,7 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
     .filter({ has: page.getByRole('cell', { name: '1 号冷机供水温度骤升' }) });
   await expect(slopeRuleRow).toContainText('紧急');
   await expect(slopeRuleRow).toContainText('在 5 分钟内升高达到 2 °C');
-  await expect(slopeRuleRow).toContainText('云边协同');
+  await expect(slopeRuleRow).toContainText('平台与网关协同');
 
   await page.getByRole('button', { name: '模板偏离核对' }).click();
   const driftSheet = page.getByRole('dialog');

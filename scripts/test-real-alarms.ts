@@ -563,7 +563,7 @@ test('P2-3 streaming window aggregation schema, local edge eligibility and edge 
 
   const cloudUpstream: AlarmRule = {
     ruleId: upstreamId,
-    title: '云端前置规则',
+    title: '平台前置规则',
     severity: 'WARNING',
     executionTarget: 'CLOUD',
     triggerMode: 'SIMPLE',
@@ -703,7 +703,7 @@ test('Alarm contract & edge formatters translate offline edge projection without
   assert.equal(edgeSourceLabel({ offline: false }), '边缘触发');
   assert.equal(formatEdgeBundleTag(parsed.edgeProjection!), 'v3 · a1b2c3d4');
   assert.equal(formatEdgeGatewayName(gatewayId, deviceNames), 'EG8200-COMMERCIAL-001');
-  assert.equal(formatEdgeGatewayName('018f3e00-9999-7000-8000-000000000999', deviceNames), '边缘网关');
+  assert.equal(formatEdgeGatewayName('018f3e00-9999-7000-8000-000000000999', deviceNames), '网关');
   assert.equal(formatEdgeTriggeredAction(`STOP:${chillerId}@modbus:unit1:coil:0`, deviceNames), 'CHILLER-01 停机保护');
   assert.equal(formatEdgeTriggeredActionsSummary([`STOP:${chillerId}@modbus:unit1:coil:0`, 'STOP'], deviceNames), 'CHILLER-01 停机保护、停机保护');
   assert.equal(formatEdgeActorName(`edge-gateway:${gatewayId}`, deviceNames), 'EG8200-COMMERCIAL-001（边缘）');

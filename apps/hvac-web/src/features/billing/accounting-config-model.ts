@@ -48,15 +48,15 @@ export const RATIO_APPLICATION_MODES = [
 ] as const satisfies readonly RatioApplicationMode[];
 
 export const RATIO_APPLICATION_MODE_LABEL: Readonly<Record<RatioApplicationMode, string>> = {
-  PLATFORM_APPLIED: '平台乘变比（云端折算）',
-  DEVICE_APPLIED: '表端已乘变比（云端不重复乘）',
-  EDGE_APPLIED: '边缘网关已乘变比（云端不重复乘）',
+  PLATFORM_APPLIED: '由平台乘变比',
+  DEVICE_APPLIED: '表端已乘变比（平台不重复乘）',
+  EDGE_APPLIED: '网关已乘变比（平台不重复乘）',
 };
 
 export const RATIO_APPLICATION_MODE_SHORT_LABEL: Readonly<Record<RatioApplicationMode, string>> = {
   PLATFORM_APPLIED: '平台乘变比',
   DEVICE_APPLIED: '表端已乘变比',
-  EDGE_APPLIED: '边缘已乘变比',
+  EDGE_APPLIED: '网关已乘变比',
 };
 
 export const RATIO_READING_UNITS = [
@@ -293,7 +293,7 @@ export function validateRatioForm(
     ratioApplicationMode: input.ratioApplicationMode,
   });
   if (cloudMultiplier === null) {
-    return { ok: false, field: 'ctRatio', message: '无法计算云端生效乘数，请核对变比参数' };
+    return { ok: false, field: 'ctRatio', message: '无法计算平台生效乘数，请核对变比参数' };
   }
 
   return {

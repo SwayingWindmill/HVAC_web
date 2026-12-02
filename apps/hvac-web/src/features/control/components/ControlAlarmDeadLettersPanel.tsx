@@ -124,7 +124,7 @@ export function ControlAlarmDeadLettersPanel({
     <DataTableBlock
       title={(
         <span className="inline-flex items-center gap-1.5">
-          控制告警投递发送失败记录
+          控制告警发送发送失败记录
           <InfoTip>
             执行结果未知、读回校验超时、安全下发拒收或设备锁定等安全事件若多次同步告警服务失败，会暂存于此队列供确认后重新发送。
           </InfoTip>

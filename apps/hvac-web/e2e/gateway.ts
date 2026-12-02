@@ -586,7 +586,7 @@ export class Gateway {
       templateId: '01930000-0000-7000-8000-000000000001',
       templateKey: 'chiller-slope-rise',
       displayName: '冷机供水温度骤升基准模板',
-      description: '监测冷机供水温度短时快速温升，默认云端评估并按站点覆写保留温升幅度。',
+      description: '监测冷机供水温度短时快速温升，默认平台评估并按站点覆写保留温升幅度。',
       deviceType: 'CHILLER',
       thingModelCode: 'chiller.standard',
       alarmType: 'rule_slope/chiller_supply_rise',
@@ -3183,7 +3183,7 @@ export class Gateway {
       for (const [key, dVal] of dDrivers) {
         const rVal = rDrivers.get(key);
         if (!rVal) {
-          drift.push({ section: 'DRIVER_CONFIGS', target: key, reason: 'MISSING_ON_EDGE', detail: `协议驱动 ${key} 在边缘端缺失` });
+          drift.push({ section: 'DRIVER_CONFIGS', target: key, reason: 'MISSING_ON_EDGE', detail: `协议驱动 ${key} 在网关端缺失` });
         } else if (!areCanonicalDriverConfigsEqual(dVal, rVal)) {
           drift.push({
             section: 'DRIVER_CONFIGS',
@@ -3191,25 +3191,25 @@ export class Gateway {
             reason: 'VALUE_MISMATCH',
             detail:
               dVal.driverType === 'BACNET_IP' || dVal.driverType === 'OPC_UA'
-                ? `协议驱动 ${key} 采集点位或协议参数与云端不一致`
-                : `协议驱动 ${key} 寄存器或地址配置与云端不一致`,
+                ? `协议驱动 ${key} 采集点位或协议参数与平台不一致`
+                : `协议驱动 ${key} 寄存器或地址配置与平台不一致`,
           });
         }
       }
       for (const [key] of rDrivers) {
         if (!dDrivers.has(key)) {
-          drift.push({ section: 'DRIVER_CONFIGS', target: key, reason: 'UNEXPECTED_ON_EDGE', detail: `边缘端存在未登记的协议驱动 ${key}` });
+          drift.push({ section: 'DRIVER_CONFIGS', target: key, reason: 'UNEXPECTED_ON_EDGE', detail: `网关端存在未登记的协议驱动 ${key}` });
         }
       }
 
       const dAuto = desired?.autonomyPolicy ?? null;
       const rAuto = reported.autonomyPolicy ?? null;
       if (dAuto !== null && rAuto === null) {
-        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'MISSING_ON_EDGE', detail: '边缘端尚未加载断网自治策略' });
+        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'MISSING_ON_EDGE', detail: '网关端尚未加载断网自治策略' });
       } else if (dAuto === null && rAuto !== null) {
-        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'UNEXPECTED_ON_EDGE', detail: '边缘端存在云端已清除的断网自治策略' });
+        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'UNEXPECTED_ON_EDGE', detail: '网关端存在平台已清除的断网自治策略' });
       } else if (dAuto !== null && rAuto !== null && !areAutonomyPoliciesEqual(dAuto, rAuto)) {
-        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'VALUE_MISMATCH', detail: '边缘端断网自治参数与云端不一致' });
+        drift.push({ section: 'AUTONOMY_POLICY', target: 'autonomyPolicy', reason: 'VALUE_MISMATCH', detail: '网关端断网自治参数与平台不一致' });
       }
 
       for (const item of reported.driftDetails as Json[]) {

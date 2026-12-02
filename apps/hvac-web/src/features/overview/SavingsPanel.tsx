@@ -97,7 +97,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
         </Link>
       ) : (
         <Link to="/energy-analysis/optimization" search={{ site: siteId }} className="block px-4 py-3 text-xs text-muted-foreground hover:text-foreground hover:underline">
-          还没有建议，去生成
+          暂无建议，请先生成
         </Link>
       )}
 

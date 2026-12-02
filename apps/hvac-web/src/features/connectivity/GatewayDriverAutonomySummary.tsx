@@ -335,7 +335,7 @@ export function DriverConfigsSummaryBlock({
 
       {drivers.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">
-          暂未下发声明式协议驱动点表，可通过「编辑目标配置」为边缘网关配置串口、Modbus、BACnet/IP 或 OPC-UA 采集点表。
+          暂未下发声明式协议驱动点表，可通过「编辑目标配置」为网关配置串口、Modbus、BACnet/IP 或 OPC-UA 采集点表。
         </p>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -465,7 +465,7 @@ export function EdgeRuleBundleSummaryBlock({
   return (
     <div className="flex flex-col gap-2 border-t border-divider pt-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-foreground">边缘规则包</span>
+        <span className="font-medium text-foreground">网关规则包</span>
         <span
           className={cn(
             'inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[11px] font-medium whitespace-nowrap',
@@ -484,7 +484,7 @@ export function EdgeRuleBundleSummaryBlock({
 
       {!edgeRuleBundle ? (
         <p className="text-[11px] text-muted-foreground">
-          暂未下发云边统一编译的边缘规则包，可在「运维 → 告警 → 正在生效的规则 → 边缘编译下发」中一键推送。
+          暂未下发云边统一编译的网关规则包，可在「运维 → 告警 → 正在生效的规则 → 边缘编译下发」中一键推送。
         </p>
       ) : (
         <div className="flex flex-col gap-2 rounded-md border bg-background p-2.5 text-[11px]">
@@ -516,7 +516,7 @@ export function EdgeRuleBundleSummaryBlock({
                 </li>
               ))}
               {edgeRuleBundle.rules.length > 3 ? (
-                <li className="text-muted-foreground">其余 {edgeRuleBundle.rules.length - 3} 条将在网关本地闭环执行</li>
+                <li className="text-muted-foreground">其余 {edgeRuleBundle.rules.length - 3} 条将在网关本地自动执行</li>
               ) : null}
             </ul>
           ) : null}

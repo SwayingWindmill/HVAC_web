@@ -11,9 +11,9 @@ type AlarmRuleSeverity = AlarmRule['severity'];
 export const MAX_RULE_LINKAGE_HOPS = 3;
 
 export const EXECUTION_TARGET_LABELS: Readonly<Record<NonNullable<AlarmRule['executionTarget']>, string>> = {
-  CLOUD: '云端',
+  CLOUD: '平台',
   EDGE: '边缘',
-  CLOUD_AND_EDGE: '云边协同',
+  CLOUD_AND_EDGE: '平台与网关协同',
 };
 
 export const WINDOW_AGG_LABELS: Readonly<Record<NonNullable<AlarmRuleCondition['agg']>, string>> = {
@@ -33,12 +33,12 @@ export const WINDOW_TYPE_LABELS: Readonly<Record<NonNullable<AlarmRuleCondition[
 };
 
 export const EDGE_ELIGIBILITY_REASON_LABELS: Readonly<Record<string, string>> = {
-  CLOUD_ONLY_TARGET: '执行位置设为仅云端，不下发至边缘网关。',
-  EDGE_SCHEDULE_NOT_SUPPORTED: '绑定站点运行日程的规则仅在云端评估，不支持编译到边缘网关。',
-  EDGE_UNSUPPORTED_CONDITION_KIND: '包含缺数、过期、停滞、变化检测或诊断原因等条件，当前仅支持在云端评估。',
-  EDGE_CLOUD_ONLY_ACTION: '仅边缘执行模式下不能配置工单或外部 Webhook 动作，请改为云边协同模式或移除相关动作。',
-  EDGE_UPSTREAM_NOT_ON_EDGE: '启用了上游告警联动门控，但部分上游规则仅在云端执行，无法编入边缘规则包。',
-  EDGE_BUNDLE_LIMIT_EXCEEDED: '单个边缘规则包最多容纳 128 条规则，超出部分仅在云端执行。',
+  CLOUD_ONLY_TARGET: '执行位置设为仅平台，不下发至网关。',
+  EDGE_SCHEDULE_NOT_SUPPORTED: '绑定站点运行日程的规则仅在平台评估，不支持编译到网关。',
+  EDGE_UNSUPPORTED_CONDITION_KIND: '包含缺数、过期、停滞、变化检测或诊断原因等条件，当前仅支持在平台评估。',
+  EDGE_CLOUD_ONLY_ACTION: '仅边缘执行模式下不能配置工单或外部 Webhook 动作，请改为平台与网关协同模式或移除相关动作。',
+  EDGE_UPSTREAM_NOT_ON_EDGE: '启用了上游告警联动门控，但部分上游规则仅在平台执行，无法编入网关规则包。',
+  EDGE_BUNDLE_LIMIT_EXCEEDED: '单个网关规则包最多容纳 128 条规则，超出部分仅在平台执行。',
 };
 
 export interface DagNodePosition {
@@ -377,7 +377,7 @@ const VALIDATION_ISSUE_LABELS: Readonly<Record<string, string>> = {
   DUPLICATE_RULE_ID: '草稿中存在重复的规则标识，请去除重复项后重试。',
   INVALID_RULE_BUNDLE: '规则包大小或规则总数超出站点限制。',
   RULE_GRAPH_INVALID: '规则因果依赖图校验未通过，请检查联动关系。',
-  EDGE_RULE_INELIGIBLE: '所选边缘或云边协同规则不满足边缘执行编译约束，请检查条件、联动动作或上游依赖。',
+  EDGE_RULE_INELIGIBLE: '所选边缘或平台与网关协同规则不满足边缘执行编译约束，请检查条件、联动动作或上游依赖。',
 };
 
 function findUnsupportedEdgeConditionKind(cond: AlarmRuleCondition): string | null {
