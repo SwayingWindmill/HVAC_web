@@ -56,15 +56,15 @@ function MonthSummary({ totals, pending, failed, shares, lifetime, since }: {
       <div className="flex min-w-40 flex-col gap-0.5">
         <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           本月已省
-          <InfoTip>节电量 = 没做措施时的预计用电（按当天实际供冷量调整）− 实际用电；电费按逐时分时电度电价，不含需量电费。每天 02:00 统计前一天</InfoTip>
+          <InfoTip>节电量 = 未实施措施时的预计用电（按当天实际供冷量调整）− 实际用电；电费按逐时分时电度电价，不含需量电费。每天 02:00 统计前一天</InfoTip>
         </span>
         {pending ? <Skeleton className="h-8 w-32" /> : (
           <span className="text-metric-lg font-semibold tabular-nums">{counted ? `¥${money(totals.avoidedCost)}` : '—'}</span>
         )}
         <span className="text-xs text-muted-foreground tabular-nums">
-          {failed ? '节能统计暂时读不到' : pending ? ' ' : counted
+          {failed ? '节能统计暂时无法获取' : pending ? ' ' : counted
             ? `节电 ${money(totals.avoidedKWh)} kWh · 节电率 ${rate === null ? '—' : `${formatDecimal(rate * 100, 1)}%`} · 已统计 ${totals.days} 天`
-            : '本月还没有统计结果'}
+            : '本月暂无统计结果'}
         </span>
       </div>
 
@@ -91,7 +91,7 @@ function MonthSummary({ totals, pending, failed, shares, lifetime, since }: {
       <div className="ml-auto flex flex-col gap-0.5 text-right">
         <span className="text-xs font-medium text-muted-foreground">累计节省</span>
         <span className="text-title font-semibold tabular-nums">{lifetime ? `¥${money(lifetime.cost)}` : '—'}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">{lifetime ? `${money(lifetime.kwh)} kWh${since ? ` · ${since} 起` : ''}` : '还没有统计结果'}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{lifetime ? `${money(lifetime.kwh)} kWh${since ? ` · ${since} 起` : ''}` : '暂无统计结果'}</span>
       </div>
     </Panel>
   );
@@ -163,7 +163,7 @@ export function SavingsWorkspace() {
   ) : list.length === 0 ? (
     <Panel aria-label="节能措施" className="items-center gap-2 px-6 py-16 text-center">
       <span className="flex size-9 items-center justify-center rounded-xl bg-success-soft text-success-text"><Leaf className="size-4.5" aria-hidden="true" /></span>
-      <p className="text-sm font-semibold">还没有节能措施</p>
+      <p className="text-sm font-semibold">暂无节能措施</p>
       <p className="max-w-md text-xs text-muted-foreground">登记一项措施，例如提高冷冻水供水温度。确认实施后，系统用实施前 14 天的数据算出对比基线，每天统计节电量与电费。</p>
       {canManage ? <div className="mt-2">{registerButton}</div> : null}
     </Panel>
@@ -178,7 +178,7 @@ export function SavingsWorkspace() {
         since={since ? shortDate(since, site.timezone) : null}
       />
       {shown.length === 0 ? (
-        <Panel className="items-center px-6 py-10 text-sm text-muted-foreground">{view === 'current' ? '没有正在统计或计划中的措施' : '没有已结束的措施'}</Panel>
+        <Panel className="items-center px-6 py-10 text-sm text-muted-foreground">{view === 'current' ? '暂无进行中的措施' : '暂无已结束的措施'}</Panel>
       ) : (
         <div role="list" aria-label="节能措施" className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
           {shown.map((measure) => (

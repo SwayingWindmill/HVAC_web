@@ -35,9 +35,9 @@ const kwh = (value: number) => `${formatDecimal(value, 0)} kWh`;
 const yuan = (value: number) => `¥${formatDecimal(value, 0)}`;
 
 const FIT_CHECK_TIPS: Readonly<Record<string, string>> = {
-  '预测误差 CV(RMSE)': '小时预测值与实测用电量的均方根误差比例，越低说明对比基线越贴近实际负荷规律。',
-  '总体偏差 NMBE': '整个基线期内预测总用电相对实测值的平均偏差比例，越接近 0% 说明无明显系统性偏高或偏低。',
-  '决定系数 R²': '对比基线能解释实际用电波动的程度（最大为 1.00），越接近 1 说明相关性越强。',
+  '预测误差': '每小时预测用电与实际用电的平均误差占比，越低说明对比基线越贴近实际（行业标准 ASHRAE Guideline 14 的 CV(RMSE)）。',
+  '总体偏差': '整个基线期内预测总用电与实际总用电的偏差占比，越接近 0% 越好（NMBE）。',
+  '相关程度': '对比基线能解释实际用电变化的程度，最大为 1.00，越接近 1 越好（决定系数 R²）。',
 };
 
 function BaselineSection({ measure, timeZone }: { readonly measure: Measure; readonly timeZone: string }) {
@@ -51,7 +51,7 @@ function BaselineSection({ measure, timeZone }: { readonly measure: Measure; rea
         <Alert>
           <TriangleAlert className="text-warning-text" />
           <AlertTitle>对比基线不可靠，暂不统计</AlertTitle>
-          <AlertDescription>{baseline.reason ? REASON_TEXT[baseline.reason] : '检验未通过'}。可换一段运行稳定、数据完整的时段重新计算。</AlertDescription>
+          <AlertDescription>{baseline.reason === 'POOR_FIT' ? `${REASON_TEXT.POOR_FIT}。` : `${baseline.reason ? REASON_TEXT[baseline.reason] : '检验未通过'}。可更换一段运行稳定、数据完整的时段重新计算。`}</AlertDescription>
         </Alert>
       )}
       <Table aria-label="对比基线的检验">
@@ -106,7 +106,7 @@ function BaselineSection({ measure, timeZone }: { readonly measure: Measure; rea
                 <span>（基线平均湿球 {formatDecimal(baseline.model.meanWetBulbC, 1)} °C）</span>
               ) : null}
             </>
-          ) : '，数据不足，未拟合模型'}
+          ) : '，数据不足，未计算'}
         </p>
       </div>
     </div>
@@ -145,7 +145,7 @@ function VerifiedDays({ measure }: { readonly measure: Measure }) {
         <TableHeader>
           <TableRow>
             <TableHead>日期</TableHead>
-            <TableHead className="text-right">没做措施时预计</TableHead>
+            <TableHead className="text-right">未实施时预计</TableHead>
             <TableHead className="text-right">实际</TableHead>
             <TableHead className="text-right">节电</TableHead>
             <TableHead className="text-right">完整度</TableHead>
@@ -153,7 +153,7 @@ function VerifiedDays({ measure }: { readonly measure: Measure }) {
               <>
                 <TableHead className="text-right">室外湿球</TableHead>
                 <TableHead className="text-right">负荷率</TableHead>
-                <TableHead className="text-right">AI 闭环占比</TableHead>
+                <TableHead className="text-right">AI 自动控制占比</TableHead>
               </>
             ) : null}
           </TableRow>
@@ -205,7 +205,7 @@ function Evidence({ measure }: { readonly measure: Measure }) {
 
 const ACTION = {
   implement: { label: '确认实施', icon: Rocket },
-  refit: { label: '重新拟合基线', icon: RefreshCcw },
+  refit: { label: '重新计算基线', icon: RefreshCcw },
   end: { label: '结束措施', icon: Flag },
 } as const;
 
@@ -256,14 +256,14 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
     implement: {
       title: '确认这项措施已经实施？',
       description: '按站点当地时间填写措施实际生效的时间。系统用此前 14 天的逐时数据算出对比基线，之后不再变动；同一块电表同一时间只能统计一项措施。',
-      confirm: '确认实施并拟合基线',
+      confirm: '确认实施并计算基线',
       acknowledgement: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线',
       fields: [{ id: 'at', label: '实施时间', initial: now }],
     },
     refit: {
-      title: '换一段时段重新拟合基线？',
-      description: '换一段实施前、运行稳定且数据完整的时段，至少 72 个小时。发布第一天统计结果后对比基线固定，不能再改。',
-      confirm: '重新拟合',
+      title: '更换时段重新计算基线？',
+      description: '选择实施前一段运行稳定且数据完整的时段，至少 72 个小时。发布第一天统计结果后对比基线固定，不能再改。',
+      confirm: '重新计算',
       validate: (values) => {
         const fromAt = instantFromSiteInput(values.from, tz).getTime();
         const toAt = instantFromSiteInput(values.to, tz).getTime();
@@ -302,7 +302,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
         ) : detail.isError || !measure ? (
           <SheetHeader className="px-6 pt-5">
             <SheetTitle>节能措施</SheetTitle>
-            <SheetDescription>{detail.error instanceof SavingsRequestError ? detail.error.message : '措施暂时读不到'}</SheetDescription>
+            <SheetDescription>{detail.error instanceof SavingsRequestError ? detail.error.message : '措施暂时无法获取'}</SheetDescription>
           </SheetHeader>
         ) : (
           <>
@@ -347,7 +347,7 @@ export function MeasureSheet({ measureId, names, canManage, onClose }: {
                     <StatusBadge tone={measure.baseline.trusted ? 'success' : 'warning'} label={measure.baseline.trusted ? '通过' : '未通过'} />
                   ) : null}
                   <InfoTip>
-                    实施后，系统用实施前 14 天的用电与供冷数据，算出「没做这项措施时会用多少电」作为对比基线（{ipmvpOption(measure.boundaryDeviceId)} 口径），之后不再变动
+                    实施后，系统用实施前 14 天的用电与供冷数据，算出「未实施这项措施时的用电」作为对比基线（{ipmvpOption(measure.boundaryDeviceId)} 口径），之后不再变动
                   </InfoTip>
                   <span className="ml-auto text-xs font-normal text-muted-foreground">{boundaryLabel(measure.boundaryDeviceId, names)}</span>
                 </h3>

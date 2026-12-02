@@ -29,7 +29,7 @@ test('a baseline passes Guideline 14 only when coverage, CV(RMSE) and NMBE all h
 test('a period too thin to fit is judged on its hours alone', () => {
   const checks = fitChecks({ samples: 15, expectedHours: 336, model: null } as Baseline);
   assert.deepEqual(checks.map((check) => check.pass), [false, null, null]);
-  assert.deepEqual(checks.map((check) => check.value), ['15 / 336（4%）', '未拟合', '未拟合']);
+  assert.deepEqual(checks.map((check) => check.value), ['15 / 336（4%）', '未计算', '未计算']);
 });
 
 test('only a failed baseline is refitted, and only until the first day is published', () => {
@@ -85,7 +85,7 @@ test('implementation times are entered on the Site clock whatever the browser zo
 
 test('avoided cost says when hours went unpriced for want of a tariff', () => {
   assert.equal(costBasis({ unpricedHours: 0 }), '按逐时分时电度电价，不含需量电费');
-  assert.equal(costBasis({ unpricedHours: 24 }), '24 小时没有电价未计入；不含需量电费');
+  assert.equal(costBasis({ unpricedHours: 24 }), '24 小时无电价，未计入；不含需量电费');
 });
 
 const listed = (id: string, status: 'PLANNED' | 'IMPLEMENTED' | 'ENDED', trusted: boolean | null, plannedAt = '2026-10-01T00:00:00Z') => ({

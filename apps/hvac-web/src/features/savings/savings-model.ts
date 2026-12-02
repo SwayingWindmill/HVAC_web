@@ -37,7 +37,7 @@ export type BaselineReason = 'TOO_FEW_HOURS' | 'LOW_COVERAGE' | 'POOR_FIT';
 export const REASON_TEXT: Record<BaselineReason, string> = {
   TOO_FEW_HOURS: `对比基线期完整小时不足 72 小时`,
   LOW_COVERAGE: '对比基线期数据完整度低于 90%',
-  POOR_FIT: '对比基线拟合度未达标，请换一段运行稳定、数据完整的时段重新拟合',
+  POOR_FIT: '对比基线与实际用电偏差过大，请更换一段运行稳定、数据完整的时段重新计算',
 };
 
 export interface SavingsTotals {
@@ -134,17 +134,17 @@ export function fitChecks(baseline: Pick<Baseline, 'samples' | 'expectedHours' |
       pass: baseline.samples >= LIMITS.minimumHours && coverage >= LIMITS.minimumCoverage,
     },
     {
-      label: '预测误差 CV(RMSE)', value: model ? percent(model.cvRmse) : '未拟合', limit: `≤ ${percent(LIMITS.cvRmse, 0)}`,
+      label: '预测误差', value: model ? percent(model.cvRmse) : '未计算', limit: `≤ ${percent(LIMITS.cvRmse, 0)}`,
       pass: model ? model.cvRmse <= LIMITS.cvRmse : null,
     },
     {
-      label: '总体偏差 NMBE', value: model ? percent(model.nmbe) : '未拟合', limit: `±${percent(LIMITS.nmbe, 0)} 以内`,
+      label: '总体偏差', value: model ? percent(model.nmbe) : '未计算', limit: `±${percent(LIMITS.nmbe, 0)} 以内`,
       pass: model ? Math.abs(model.nmbe) <= LIMITS.nmbe : null,
     },
   ];
   if (model?.rSquared != null && Number.isFinite(model.rSquared)) {
     checks.push({
-      label: '决定系数 R²',
+      label: '相关程度',
       value: model.rSquared.toFixed(3),
       limit: `≥ ${LIMITS.rSquared.toFixed(2)}`,
       pass: model.rSquared >= LIMITS.rSquared,
@@ -199,7 +199,7 @@ export function dayRows(days: readonly VerifiedDay[]): readonly DayRow[] {
 /** How the avoided cost was priced: energy rates only, and which hours had none. */
 export function costBasis(totals: Pick<SavingsTotals, 'unpricedHours'>): string {
   return totals.unpricedHours > 0
-    ? `${totals.unpricedHours} 小时没有电价未计入；不含需量电费`
+    ? `${totals.unpricedHours} 小时无电价，未计入；不含需量电费`
     : '按逐时分时电度电价，不含需量电费';
 }
 

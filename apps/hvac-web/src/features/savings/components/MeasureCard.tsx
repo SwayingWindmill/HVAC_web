@@ -20,7 +20,7 @@ const percent = (value: number) => `${formatDecimal(value * 100, value >= 10 ? 0
 function PaybackBar({ measure, color }: { readonly measure: Measure; readonly color: MeasureColor | undefined }) {
   const progress = payback(measure);
   if (!progress) return null;
-  const left = progress.monthsLeft === 0 ? '已回本' : progress.monthsLeft === null ? '还没有节省' : `约 ${progress.monthsLeft} 个月回本`;
+  const left = progress.monthsLeft === 0 ? '已回本' : progress.monthsLeft === null ? '尚未产生节省' : `约 ${progress.monthsLeft} 个月回本`;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline gap-2 text-xs">
@@ -85,7 +85,7 @@ export function MeasureCard({ measure, detail, monthCost, color, timeZone, names
             </div>
           </div>
           <div className="relative mt-auto flex gap-2">
-            <Button size="sm" onClick={onInspect}>{canManage && measure.totals.days === 0 ? '查看检验并重新拟合' : '查看检验结果'}</Button>
+            <Button size="sm" onClick={onInspect}>{canManage && measure.totals.days === 0 ? '查看检验并重新计算' : '查看检验结果'}</Button>
           </div>
         </>
       ) : planned ? (

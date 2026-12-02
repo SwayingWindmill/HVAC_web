@@ -6,7 +6,7 @@ const MEASURES = `/api/v1/sites/${SITE_ID}/savings/measures`;
 
 test('a measure is registered on the Site clock and implemented, and a baseline too thin to fit says so instead of verifying', async ({ page, gateway }) => {
   await page.goto(`/energy-analysis/savings?site=${SITE_ID}`);
-  await expect(page.getByText('还没有节能措施')).toBeVisible();
+  await expect(page.getByText('暂无节能措施')).toBeVisible();
   await expect(page.getByRole('region', { name: '本月节能成效' })).toHaveCount(0);
 
   await page.getByRole('button', { name: '登记措施' }).first().click();
@@ -28,9 +28,9 @@ test('a measure is registered on the Site clock and implemented, and a baseline 
 
   await sheet.getByRole('button', { name: '确认实施' }).click();
   await page.getByLabel('实施时间').fill('2026-10-12T15:17');
-  await expect(page.getByRole('button', { name: '确认实施并拟合基线' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '确认实施并计算基线' })).toBeDisabled();
   await page.getByRole('checkbox', { name: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线' }).check();
-  await page.getByRole('button', { name: '确认实施并拟合基线' }).click();
+  await page.getByRole('button', { name: '确认实施并计算基线' }).click();
 
   await expect(sheet).toContainText('对比基线不可靠，暂不统计');
   const [implemented] = gateway.writes.filter((write) => write.path.endsWith('/implement'));
@@ -38,15 +38,15 @@ test('a measure is registered on the Site clock and implemented, and a baseline 
   await expect(sheet).toContainText('对比基线期完整小时不足 72 小时');
   const checks = sheet.getByRole('table', { name: '对比基线的检验' });
   await expect(checks.getByRole('row').filter({ hasText: '数据完整度' })).toContainText('15 / 336（4%）');
-  await expect(checks.getByRole('row').filter({ hasText: 'CV(RMSE)' })).toContainText('未拟合');
-  await expect(sheet).toContainText('数据不足，未拟合模型');
-  await expect(sheet.getByRole('button', { name: '重新拟合基线' })).toBeVisible();
+  await expect(checks.getByRole('row').filter({ hasText: '预测误差' })).toContainText('未计算');
+  await expect(sheet).toContainText('数据不足，未计算');
+  await expect(sheet.getByRole('button', { name: '重新计算基线' })).toBeVisible();
 
   await page.keyboard.press('Escape');
   const card = page.getByRole('list', { name: '节能措施' }).getByRole('listitem').filter({ hasText: '冷冻水供水温度' });
   await expect(card).toContainText('对比基线不可靠，暂不统计');
   await expect(card).toContainText('对比基线期完整小时不足 72 小时');
-  await expect(page.getByRole('region', { name: '本月节能成效' })).toContainText('本月还没有统计结果');
+  await expect(page.getByRole('region', { name: '本月节能成效' })).toContainText('本月暂无统计结果');
 });
 
 test('a measure on the plant meter reports alone, and the owner says so', async ({ page, gateway }) => {
@@ -58,7 +58,7 @@ test('a measure on the plant meter reports alone, and the owner says so', async 
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('button', { name: '确认实施' }).click();
     await page.getByRole('checkbox', { name: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线' }).check();
-    await page.getByRole('button', { name: '确认实施并拟合基线' }).click();
+    await page.getByRole('button', { name: '确认实施并计算基线' }).click();
     if (name === '冷却塔风机变频') {
       await expect(page.getByRole('dialog', { name: '确认这项措施已经实施？' })).toContainText('也不能和单台设备的措施同时统计');
     } else {
@@ -81,9 +81,9 @@ test('a new measure is planned for when the form is opened and keeps what was ty
   await page.getByLabel('名称').fill('冷冻泵降频');
   await page.clock.fastForward('01:00');
   await page.getByLabel('计量电表').click();
-  await page.getByRole('option', { name: 'CT-01 电表（IPMVP 选项 B）' }).click();
+  await page.getByRole('option', { name: 'CT-01 电表' }).click();
   await expect(page.getByLabel('名称')).toHaveValue('冷冻泵降频');
-  await expect(page.getByLabel('计量电表')).toHaveText('CT-01 电表（IPMVP 选项 B）');
+  await expect(page.getByLabel('计量电表')).toHaveText('CT-01 电表');
 });
 
 // Each machine's sub-meter is its own boundary: measures on two machines report at once.
@@ -93,13 +93,13 @@ test("measures on two machines' sub-meters report side by side", async ({ page, 
     await page.getByRole('button', { name: '登记措施' }).first().click();
     await page.getByLabel('名称').fill(name);
     await page.getByLabel('计量电表').click();
-    await page.getByRole('option', { name: `${machine} 电表（IPMVP 选项 B）` }).click();
+    await page.getByRole('option', { name: `${machine} 电表` }).click();
     await page.getByRole('button', { name: '登记', exact: true }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toContainText(`计量电表${machine} 电表`);
     await sheet.getByRole('button', { name: '确认实施' }).click();
     await page.getByRole('checkbox', { name: '我确认措施实际生效时间无误，提交后将固定此前 14 天的对比基线' }).check();
-    await page.getByRole('button', { name: '确认实施并拟合基线' }).click();
+    await page.getByRole('button', { name: '确认实施并计算基线' }).click();
     await expect(sheet).toContainText('对比基线不可靠');
     await page.keyboard.press('Escape');
   }
@@ -160,7 +160,7 @@ test('a verified measure shows its trusted baseline and what each day saved', as
   await expect(days.getByRole('row')).toHaveCount(7);
   await expect(days.getByRole('row').filter({ hasText: '2026-10-02' })).toContainText('81');
   await expect(days.getByRole('row').filter({ hasText: '2026-09-30' })).toContainText('100%');
-  await expect(sheet.getByRole('button', { name: '重新拟合基线' })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: '重新计算基线' })).toHaveCount(0);
 });
 
 // Recorded on the local stack from replayed history: Site B's chilled water pump cut from 50 Hz to
@@ -236,12 +236,12 @@ test('a bivariate cooling + wet-bulb measure shows R² fit check, bivariate equa
   await expect(sheet).toContainText('用电 = 82.4 + 0.168 × 冷站供冷量 + 2.450 × 室外湿球温度');
   await expect(sheet).toContainText('基线平均湿球 24.5 °C');
   const checks = sheet.getByRole('table', { name: '对比基线的检验' });
-  await expect(checks.getByRole('row').filter({ hasText: '决定系数 R²' })).toContainText('0.942');
+  await expect(checks.getByRole('row').filter({ hasText: '相关程度' })).toContainText('0.942');
 
   const days = sheet.getByRole('table', { name: '每日节电' });
   await expect(days).toContainText('室外湿球');
   await expect(days).toContainText('负荷率');
-  await expect(days).toContainText('AI 闭环占比');
+  await expect(days).toContainText('AI 自动控制占比');
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('23.8 °C');
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('68%');
   await expect(days.getByRole('row').filter({ hasText: '2026-10-01' })).toContainText('85%');
