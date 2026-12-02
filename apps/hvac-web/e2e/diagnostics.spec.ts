@@ -20,7 +20,7 @@ test('a finding states its measurement against the threshold and opens its cause
   await expect(detail).toContainText('测量值3.38 K');
   await expect(detail).toContainText('阈值3.5 K');
   await expect(detail).toContainText('降低冷冻水泵频率');
-  await expect(detail.getByRole('link', { name: '去调整水泵' })).toBeVisible();
+  await expect(detail.getByRole('link', { name: '前往调整水泵' })).toBeVisible();
 });
 
 test('running the diagnosis names the loop, and FDD reports a condition already found today as ongoing under its rule', async ({ page, gateway }) => {

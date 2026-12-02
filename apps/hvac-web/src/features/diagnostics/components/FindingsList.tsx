@@ -59,14 +59,14 @@ export function FindingsList({ range, counts, findings, olderCount, state, selec
       ) : state === 'error' ? (
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-destructive-soft text-destructive-text"><AlertCircle className="size-4.5" aria-hidden="true" /></span>
-          <p className="text-sm font-semibold">诊断结论暂时读不到</p>
+          <p className="text-sm font-semibold">诊断结论暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>重试</Button>
         </div>
       ) : findings.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-success-soft text-success-text"><CircleCheck className="size-4.5" aria-hidden="true" /></span>
-          <p className="text-sm font-semibold">{range === '7d' ? '近 7 天没有诊断结论' : '还没有诊断结论'}</p>
-          <p className="text-xs text-muted-foreground">{range === '7d' && olderCount > 0 ? `更早的 ${olderCount} 条在「全部」里` : '诊断检出问题时会记在这里'}</p>
+          <p className="text-sm font-semibold">{range === '7d' ? '近 7 天无诊断结论' : '暂无诊断结论'}</p>
+          <p className="text-xs text-muted-foreground">{range === '7d' && olderCount > 0 ? `更早的 ${olderCount} 条见「全部」` : '检出问题后记录于此'}</p>
         </div>
       ) : (
         <ul

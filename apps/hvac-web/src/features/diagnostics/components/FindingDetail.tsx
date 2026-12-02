@@ -76,17 +76,17 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
       </h3>
       {isImbalance ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 text-sm">
-          <span className="text-secondary-foreground">请对照能耗分析里空调总电表与各设备电表的读数，排查互感器倍率、通信丢包或未接电表的负荷。</span>
+          <span className="text-secondary-foreground">请对照能耗分析中空调总电表与各设备电表的读数，排查互感器倍率、通信丢包或未接电表的负荷。</span>
           <Button size="sm" variant="outline" asChild>
-            <Link to="/energy-analysis/consumption" search={{ site: site.id }}>去能耗分析核对 ›</Link>
+            <Link to="/energy-analysis/consumption" search={{ site: site.id }}>前往能耗分析核对 ›</Link>
           </Button>
         </div>
       ) : !allowed || !meterId || !pointCode ? (
-        <ChartNote>没有可用的温差记录</ChartNote>
+        <ChartNote>无可用的温差记录</ChartNote>
       ) : history.isPending ? <Skeleton className="h-48" /> : history.isError ? (
-        <ChartNote>温差记录暂时读不到</ChartNote>
+        <ChartNote>温差记录暂时无法读取</ChartNote>
       ) : points.length < 2 ? (
-        <ChartNote>这段时间没有温差记录</ChartNote>
+        <ChartNote>该时段无温差记录</ChartNote>
       ) : (
         <ComposedChart
           data={points.map((point) => ({
@@ -185,7 +185,7 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
         </div>
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           {rule?.title ?? '诊断结论'}
-          <InfoTip>诊断结论是根据运行数据推断的，处理前请到现场核实</InfoTip>
+          <InfoTip>诊断结论由运行数据推断，处理前请到现场核实</InfoTip>
         </h2>
         <dl className="grid grid-cols-2 divide-divider overflow-hidden rounded-lg border border-divider @3xl/main:grid-cols-4 @3xl/main:divide-x">
           <KeyFigure label={isExcess ? '差额' : '测量值'}>{formatDecimal(finding.observedValue, 2)} {finding.valueUnit}</KeyFigure>
@@ -222,7 +222,7 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
             <Button size="sm" variant="outline" asChild>
               <Link to="/operations/control" search={{ site: site.id }}>
                 <SlidersHorizontal data-icon="inline-start" />
-                去调整水泵
+                前往调整水泵
               </Link>
             </Button>
           ) : null}
@@ -253,9 +253,9 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
         </div>
         {canListWorkOrders ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs text-muted-foreground">这台设备的工单</span>
-            {workOrders.isPending ? <Skeleton className="h-5 w-40" /> : workOrders.isError ? <span className="text-muted-foreground">暂时读不到</span> : workOrders.data.items.length === 0 ? (
-              <span className="text-muted-foreground">还没有工单</span>
+            <span className="text-xs text-muted-foreground">该设备的工单</span>
+            {workOrders.isPending ? <Skeleton className="h-5 w-40" /> : workOrders.isError ? <span className="text-muted-foreground">暂时无法读取</span> : workOrders.data.items.length === 0 ? (
+              <span className="text-muted-foreground">暂无工单</span>
             ) : (
               <ul className="flex flex-col gap-1">
                 {workOrders.data.items.slice(0, 5).map((workOrder) => (

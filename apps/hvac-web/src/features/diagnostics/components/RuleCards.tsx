@@ -147,7 +147,7 @@ export function LowDeltaTCard({ revision, revisionPending, live, history, recent
       off="偏低"
       unknown={live === null ? '无读数' : '规则不可用'}
       action={(
-        <Button variant="outline" size="sm" disabled={!canRun || running} onClick={onRun} title="系统会定时自动诊断，也可以现在诊断一次">
+        <Button variant="outline" size="sm" disabled={!canRun || running} onClick={onRun} title="系统定时自动诊断，也可立即诊断一次">
           {running ? <Spinner data-icon="inline-start" /> : <SearchCheck data-icon="inline-start" />}
           立即诊断
         </Button>
@@ -158,7 +158,7 @@ export function LowDeltaTCard({ revision, revisionPending, live, history, recent
       chart={history.state === 'ready' && threshold !== null && history.points.length >= 2 ? (
         <ThresholdCurve points={history.points} from={history.from} to={history.to} threshold={threshold} design={LOW_DELTA_T.designValue} />
       ) : history.state === 'pending' ? <Skeleton className="size-full" /> : (
-        <ChartNote>{history.state === 'none' ? history.reason : history.state === 'error' ? '温差记录暂时读不到' : '近 24 小时没有温差记录'}</ChartNote>
+        <ChartNote>{history.state === 'none' ? history.reason : history.state === 'error' ? '温差记录暂时无法读取' : '近 24 小时无温差记录'}</ChartNote>
       )}
       extra={outcome ? (
         <p className="flex items-start gap-2 border-t border-divider bg-muted px-4 py-2.5 text-sm text-secondary-foreground">
@@ -172,7 +172,7 @@ export function LowDeltaTCard({ revision, revisionPending, live, history, recent
       footerEnd={(
         <>
           <span className="truncate">
-            {meterName ?? '没有登记冷量表，无法诊断'}
+            {meterName ?? '未登记冷量表，无法诊断'}
             {shown ? ` · 第 ${shown.revision} 版规则 · ${shown.windowMinutes} 分钟窗口` : revisionPending ? ' · 正在读取诊断规则…' : ' · 诊断规则暂不可用'}
           </span>
           {shown ? (
@@ -203,7 +203,7 @@ export function MeterImbalanceCard({ days, latest, latestDay, assetName }: {
       action={<span className="text-xs text-muted-foreground">每天核对一次</span>}
       value={latest ? formatDecimal(latest.observedValue, 1) : null}
       unit={latest?.valueUnit ?? '%'}
-      caption={latest ? `${latestDay} 差额 · 允许 ${formatDecimal(latest.thresholdValue, 0)}${latest.valueUnit}` : `近 7 天没有超出 · 允许 ${METER_IMBALANCE_RULE.designValue}%`}
+      caption={latest ? `${latestDay} 差额 · 允许 ${formatDecimal(latest.thresholdValue, 0)}${latest.valueUnit}` : `近 7 天未超出 · 允许 ${METER_IMBALANCE_RULE.designValue}%`}
       chart={(
         <ol className="grid size-full grid-cols-7 items-end gap-1.5" aria-label="近 7 天每天的核对结果">
           {days.map((day) => (

@@ -71,9 +71,9 @@ export function DiagnosticsWorkspace() {
     }),
     enabled: view === 'findings' && canReadHistory && Boolean(target && pointCode),
   });
-  const history: DeltaTHistory = !target ? { state: 'none', reason: '没有登记冷量表' }
-    : !canReadHistory ? { state: 'none', reason: '没有查看历史记录的权限' }
-      : !pointCode ? { state: 'none', reason: '冷量表没有温差点位' }
+  const history: DeltaTHistory = !target ? { state: 'none', reason: '未登记冷量表' }
+    : !canReadHistory ? { state: 'none', reason: '当前账号无权查看历史记录' }
+      : !pointCode ? { state: 'none', reason: '冷量表未配置温差点位' }
         : dayHistory.isPending ? { state: 'pending' }
           : dayHistory.isError ? { state: 'error' }
             : { state: 'ready', points: dayHistory.data.get(pointCode) ?? [], from: dayWindow.fromMs, to: dayWindow.toMs };
@@ -173,7 +173,7 @@ export function DiagnosticsWorkspace() {
               />
             ) : (
               <div className="flex min-h-48 items-center justify-center p-10 text-sm text-muted-foreground">
-                {findings.isPending ? null : all.length === 0 ? '没有可查看的诊断结论' : '选中的诊断结论会显示在这里'}
+                {findings.isPending ? null : all.length === 0 ? '暂无诊断结论' : '选中诊断结论后在此显示详情'}
               </div>
             )}
           </Panel>
