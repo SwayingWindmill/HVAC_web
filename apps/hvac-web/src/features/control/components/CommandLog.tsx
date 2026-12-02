@@ -48,14 +48,14 @@ function approvalText(command: Command) {
 
 /** What the operator has to do about the command, when anything. */
 function outcomeNote(command: Command): string | null {
-  return command.status === 'OUTCOME_UNKNOWN' ? '设备没返回执行结果，去现场看一眼再记录' : null;
+  return command.status === 'OUTCOME_UNKNOWN' ? '设备未返回执行结果，请到现场确认后记录' : null;
 }
 
 function ReconcileButtons({ commandId, busy, onReconcile }: { readonly commandId: string; readonly busy: boolean; readonly onReconcile: CommandActions['onReconcile'] }) {
   return (
     <ButtonGroup aria-label="现场确认执行结果">
       <Button size="sm" variant="outline" disabled={busy} onClick={() => onReconcile(commandId, 'APPLIED')}>已生效</Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => onReconcile(commandId, 'NOT_APPLIED')}>没生效</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => onReconcile(commandId, 'NOT_APPLIED')}>未生效</Button>
     </ButtonGroup>
   );
 }
@@ -322,7 +322,7 @@ export function CommandHistoryDrawer({
             <div className="flex flex-col gap-2 p-4"><Skeleton className="h-14" /><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
           ) : errorMessage ? (
             <div className="flex flex-col items-start gap-2 px-5 py-6">
-              <p className="text-sm text-destructive-text">指令记录暂时读不到：{errorMessage}</p>
+              <p className="text-sm text-destructive-text">指令记录暂时无法读取：{errorMessage}</p>
               <Button variant="outline" size="sm" onClick={onRetry}>重试</Button>
             </div>
           ) : (

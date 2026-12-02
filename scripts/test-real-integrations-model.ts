@@ -1610,7 +1610,7 @@ test('gateway config shadow helpers validate copy targets, preserve concentrator
     traceId: '0'.repeat(32),
     retryable: false,
   });
-  assert.match(describeGatewayConfigShadowError(conflictErr), /期望修订/);
+  assert.match(describeGatewayConfigShadowError(conflictErr), /目标配置版本/);
 });
 
 test('gateway config shadow supports declarative driverConfigs, autonomyPolicy bounds, partial PUT clearing, and P2 drift labels', () => {
@@ -2205,7 +2205,7 @@ test('OTA pure model dictionaries, validators, and error messages avoid banned w
   assert.equal(isOTACampaignActive('COMPLETED'), false);
   assert.equal(
     formatOtaPauseReason('FAILURE_RATE_THRESHOLD_EXCEEDED'),
-    '失败率达到熔断阈值，已自动暂停',
+    '失败率达到暂停阈值，已自动暂停',
   );
 
   const summary = summarizeOtaWorkspace(

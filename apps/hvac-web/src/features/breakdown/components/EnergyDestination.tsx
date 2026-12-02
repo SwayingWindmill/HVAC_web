@@ -252,7 +252,7 @@ export function EnergyDestination({ result, previousLabel, bare = false }: { rea
     return (
       <Frame bare={bare} title="用电去向">
         <div className="flex flex-col items-start gap-2 px-5 py-8">
-          <p className="text-sm font-semibold">暂时无法获取各设备用电</p>
+          <p className="text-sm font-semibold">各设备用电暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button>
         </div>
       </Frame>
@@ -263,7 +263,7 @@ export function EnergyDestination({ result, previousLabel, bare = false }: { rea
   return (
     <Frame
       bare={bare}
-      title={<span className="flex items-center gap-1.5">用电去向<InfoTip>空调总电表的用电流向各设备；各设备电表没覆盖的部分记为未单独计量</InfoTip></span>}
+      title={<span className="flex items-center gap-1.5">用电去向<InfoTip>空调总电表的用电流向各设备；各设备电表未覆盖的部分记为未单独计量</InfoTip></span>}
       caption={breakdown.unallocatedKWh !== null && breakdown.unallocatedKWh < 0
           ? `各设备电表合计比总电表多 ${kWh(-breakdown.unallocatedKWh)}`
           : `空调总用电 ${breakdown.totalKWh === null ? '—' : kWh(breakdown.totalKWh)} · 设备电表合计 ${kWh(breakdown.subMeteredKWh)}`}

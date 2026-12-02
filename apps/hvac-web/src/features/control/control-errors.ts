@@ -22,22 +22,22 @@ export type ControlErrorCode =
   | 'COMMAND_IDEMPOTENCY_CONFLICT';
 
 export const CONTROL_ERROR_MESSAGE: Readonly<Record<ControlErrorCode, string>> = {
-  COMMAND_CONTROL_LOCKED: '站点已切到人工接管或安全退出，或这台设备被锁定了，平台现在不下发指令。',
+  COMMAND_CONTROL_LOCKED: '站点已切换为人工接管或安全退出，或这台设备已锁定，平台暂停下发指令。',
   DEVICE_PRIORITY_LOCKED: '这台设备正由更高优先级的安全联锁或人工指令锁定，当前指令不能下发。',
   COMMAND_PRIORITY_INVALID: '指令优先级与控制来源不匹配，请刷新页面后再试。',
   SAFE_SHUTDOWN_PRECONDITION_FAILED: '还有指令正在下发或等现场确认，先处理完再安全退出。',
   COMMAND_INTERLOCK_BLOCKED: '被水路联锁拦下：对应的水泵、冷却塔或主机状态不允许这样操作。',
-  COMMAND_INTERLOCK_UNVERIFIABLE: '读不到联锁设备的运行状态，为安全起见没有下发。等读数恢复后再试。',
+  COMMAND_INTERLOCK_UNVERIFIABLE: '无法读取联锁设备的运行状态，为安全起见未下发。请在读数恢复后重试。',
   STEP_UP_REQUIRED: '这是高风险指令，需要先验证身份。',
-  REGISTRY_REVISION_CONFLICT: '刚才有人改过控制方式或锁定，已刷新为最新状态，请确认后再操作。',
-  CONTROL_EXIT_FORBIDDEN: '你没有切换控制方式或锁定设备的权限，请联系管理员。',
+  REGISTRY_REVISION_CONFLICT: '控制方式或锁定已被他人修改，页面已刷新为最新状态，请确认后再操作。',
+  CONTROL_EXIT_FORBIDDEN: '当前账号没有切换控制方式或锁定设备的权限，请联系管理员。',
   CONTROL_EXIT_REQUEST_INVALID: '填写的内容不完整：原因不能为空，最多 1000 字。',
   COMMAND_CANCEL_INVALID: '这条指令已经在下发或已结束，不能再撤回。',
-  COMMAND_APPROVAL_INVALID: '这条指令已经不在等审批了，刷新指令记录看看最新状态。',
-  COMMAND_RECONCILIATION_INVALID: '这条指令已经有结果了，不需要再现场确认。',
+  COMMAND_APPROVAL_INVALID: '这条指令已不在待审批状态，请刷新指令记录查看最新状态。',
+  COMMAND_RECONCILIATION_INVALID: '这条指令已有结果，无需现场确认。',
   CONTROL_SHUTDOWN_LOCKED: '这组设备被锁定，或水泵、冷却塔还在等主机停稳，这次没有可以停的设备。',
   EMERGENCY_DO_RELEASE_UNAVAILABLE: '这个站点没有登记紧急全断点位，不能紧急全断。',
-  COMMAND_IDEMPOTENCY_CONFLICT: '同一条指令重复提交了，请刷新指令记录看看是否已经提交。',
+  COMMAND_IDEMPOTENCY_CONFLICT: '同一条指令重复提交，请刷新指令记录确认是否已提交。',
 };
 
 /** The gateway refuses non-stop commands inside an operating-schedule maintenance window under COMMAND_CONTROL_LOCKED; only its title tells the two apart. */
@@ -64,9 +64,9 @@ export function stepUpErrorPresentation(
 ): StepUpErrorPresentation {
   switch (reason) {
     case 'CODE_INVALID':
-      return { message: '动态口令不对，请核对认证器当前显示的 6 位数字再试。', showEnrollLink: false };
+      return { message: '动态口令不正确，请核对认证器当前显示的 6 位数字再试。', showEnrollLink: false };
     case 'CODE_REPLAYED':
-      return { message: '这个动态口令已经用过了，请等认证器刷新下一组 6 位数字后再试。', showEnrollLink: false };
+      return { message: '该动态口令已使用，请等待认证器刷新下一组 6 位数字后重试。', showEnrollLink: false };
     case 'MFA_NOT_CONFIGURED':
       return { message: '当前账号还没有开通两步验证，暂时不能提交高风险指令。', showEnrollLink: true };
     case 'MFA_LOCKED':
@@ -74,7 +74,7 @@ export function stepUpErrorPresentation(
     default:
       return {
         message: hadCodeInput
-          ? '动态口令不对、已经用过或尚未开通两步验证，请核对认证器后重试。'
+          ? '动态口令不正确、已使用或尚未开通两步验证，请核对认证器后重试。'
           : '这条指令被评为高风险，请输入动态口令。',
         showEnrollLink: false,
       };

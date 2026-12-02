@@ -8,9 +8,9 @@ import type { AssistantConversation } from '../use-assistant-session';
 
 const STATUS_WORDS: Readonly<Record<AssistantConversation['status'], string>> = Object.freeze({
   ACTIVE: '正在回答',
-  WAITING_FOR_INPUT: '等你回答',
+  WAITING_FOR_INPUT: '待回答',
   COMPLETED: '答完',
-  FAILED: '没答完',
+  FAILED: '未答完',
   CANCELLED: '已停止',
 });
 

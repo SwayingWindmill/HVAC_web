@@ -94,7 +94,7 @@ export function CompositionPanel({ result, previousLabel }: { readonly result: R
     return <Panel role="region" aria-label="用电构成">{header}<p className="px-4 py-10 text-center text-sm text-muted-foreground">冷站未登记用电设备，接入设备电表后按设备统计</p></Panel>;
   }
   if (query.isError || !breakdown) {
-    return <Panel role="region" aria-label="用电构成">{header}<div className="flex items-center justify-between gap-3 p-4 text-sm text-muted-foreground">暂时无法获取各设备用电<Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button></div></Panel>;
+    return <Panel role="region" aria-label="用电构成">{header}<div className="flex items-center justify-between gap-3 p-4 text-sm text-muted-foreground">各设备用电暂时无法读取<Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button></div></Panel>;
   }
   const parts = slices(breakdown, previous.data);
   const total = breakdown.totalKWh ?? breakdown.subMeteredKWh;

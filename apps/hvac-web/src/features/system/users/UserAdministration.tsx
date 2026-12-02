@@ -113,7 +113,7 @@ export function UserAdministration({ csrfToken, sites }: { readonly csrfToken: s
                     <span className="flex items-center gap-3">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary" aria-hidden="true">{member.displayName.slice(0, 1)}</span>
                       <span className="flex min-w-0 flex-col">
-                        <span className="font-semibold">{member.displayName}{member.self ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">（你）</span> : null}</span>
+                        <span className="font-semibold">{member.displayName}{member.self ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">（本人）</span> : null}</span>
                         <span className="text-xs text-muted-foreground">{member.username} · {member.email}</span>
                       </span>
                     </span>

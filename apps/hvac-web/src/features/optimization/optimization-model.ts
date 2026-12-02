@@ -176,8 +176,8 @@ export interface OptimizationGovernanceSummary {
 const SOLVER_REF_LABELS: Readonly<Record<string, string>> = {
   'builtin://hvac-recommendation-v1': '内置稳态优化策略',
   'hvac-recommendation-v1': '内置稳态优化策略',
-  'builtin://chiller-cop-model': '冷机 COP 拟合策略',
-  'chiller-cop-model': '冷机 COP 拟合策略',
+  'builtin://chiller-cop-model': '冷机 COP 计算方式',
+  'chiller-cop-model': '冷机 COP 计算方式',
 };
 
 const LOOP_KEY_LABELS: Readonly<Record<string, string>> = {
@@ -219,7 +219,7 @@ export function formatSolverSource(source: GovernanceSolverSource): string {
     case 'DEPLOYMENT_BINDING':
       return '站点部署绑定';
     case 'SITE_LOOP_CANARY':
-      return '回路灰度策略';
+      return '分回路策略';
     default: {
       const _exhaustive: never = source;
       return _exhaustive;

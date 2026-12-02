@@ -133,7 +133,7 @@ export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, ti
       {pending ? <div className="flex flex-col gap-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div> : events.length === 0 && hasError ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
           <AlertCircle className="size-5 text-destructive-text" aria-hidden="true" />
-          <p className="text-sm font-semibold">最近事件暂时读不到</p>
+          <p className="text-sm font-semibold">最近事件暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={() => { if (canListAlarms) void alarms.refetch(); void commands.refetch(); }}>重试</Button>
         </div>
       ) : events.length === 0 ? (
@@ -168,7 +168,7 @@ export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, ti
           })}
         </ul>
       )}
-      {hasError && events.length > 0 ? <p className="px-4 pb-3 text-xs text-muted-foreground">{canListAlarms && alarms.isError ? '告警' : '指令'}记录暂时读不到</p> : null}
+      {hasError && events.length > 0 ? <p className="px-4 pb-3 text-xs text-muted-foreground">{canListAlarms && alarms.isError ? '告警' : '指令'}记录暂时无法读取</p> : null}
     </Panel>
   );
 });

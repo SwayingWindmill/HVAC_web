@@ -116,7 +116,7 @@ export function NegativeSamplesDrawer({
         offset: 0,
       });
       if (page.items.length === 0) {
-        notifyInfo('当前筛选条件下没有可导出的负样本记录');
+        notifyInfo('当前筛选条件下没有可导出的拦截记录记录');
         return;
       }
       const jsonl = serializeNegativeSamplesJsonl(page.items);
@@ -129,9 +129,9 @@ export function NegativeSamplesDrawer({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(objectUrl);
-      notifySuccess(`已导出 ${page.items.length} 条负样本 JSONL 数据集`);
+      notifySuccess(`已导出 ${page.items.length} 条拦截记录（JSONL 文件）`);
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : '导出负样本失败，请稍后重试');
+      notifyError(err instanceof Error ? err.message : '导出拦截记录失败，请稍后重试');
     } finally {
       setExporting(false);
     }
@@ -146,7 +146,7 @@ export function NegativeSamplesDrawer({
         <SheetHeader className="border-b border-divider pb-3">
           <SheetTitle className="flex items-center gap-2">
             <ShieldAlert className="size-4 text-warning-text" aria-hidden="true" />
-            安全护栏负样本明细与复盘导出
+            安全护栏拦截记录明细与复盘导出
           </SheetTitle>
           <SheetDescription>
             查看被物理护栏钳位、拦截或触发人工退避与自动回退的异常调控记录，并导出为 JSONL 离线纠偏数据集。
@@ -166,7 +166,7 @@ export function NegativeSamplesDrawer({
                   }
                 }}
               >
-                <SelectTrigger className="w-40" aria-label="按负样本类别筛选">
+                <SelectTrigger className="w-40" aria-label="按拦截记录类别筛选">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -179,7 +179,7 @@ export function NegativeSamplesDrawer({
               </Select>
 
               <PeriodTabs
-                aria-label="负样本统计窗口"
+                aria-label="拦截记录统计窗口"
                 options={WINDOW_OPTIONS}
                 value={windowValue}
                 onValueChange={(value) => {
@@ -206,9 +206,9 @@ export function NegativeSamplesDrawer({
             <Skeleton className="h-64 rounded-lg" />
           ) : samplesQuery.isError ? (
             <Alert variant="destructive">
-              <AlertTitle>负样本明细暂时读不到</AlertTitle>
+              <AlertTitle>拦截记录明细暂时无法读取</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{samplesQuery.error instanceof Error ? samplesQuery.error.message : '读取负样本明细失败'}</span>
+                <span>{samplesQuery.error instanceof Error ? samplesQuery.error.message : '读取拦截记录明细失败'}</span>
                 <Button variant="outline" size="sm" onClick={() => void samplesQuery.refetch()}>
                   重试
                 </Button>
@@ -217,7 +217,7 @@ export function NegativeSamplesDrawer({
           ) : data ? (
             <>
               <div className="overflow-hidden rounded-lg border border-divider">
-                <Table aria-label="安全护栏负样本明细表">
+                <Table aria-label="被拦截建议明细表">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-8 pl-3" />
@@ -232,7 +232,7 @@ export function NegativeSamplesDrawer({
                     {data.items.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="py-10 text-center text-xs text-muted-foreground">
-                          所选时间窗口与类别下暂无安全护栏负样本记录。
+                          所选时间窗口与类别下暂无安全护栏拦截记录记录。
                         </TableCell>
                       </TableRow>
                     ) : (

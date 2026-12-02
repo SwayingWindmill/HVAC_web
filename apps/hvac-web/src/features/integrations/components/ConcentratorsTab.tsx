@@ -170,7 +170,7 @@ export function ConcentratorsTab({
               : current,
         );
         notifySuccess(
-          `网关当前离线，参数变更已暂存至配置影子（期望修订 v${result.desiredRevision ?? '?'}），待重连后自动下发`,
+          `网关当前离线，参数变更已暂存至目标配置（目标配置版本 v${result.desiredRevision ?? '?'}），待重连后自动下发`,
         );
         return;
       }
@@ -237,7 +237,7 @@ export function ConcentratorsTab({
               : current,
         );
         notifySuccess(
-          `网关当前离线，EID 映射变更已暂存至配置影子（期望修订 v${result.desiredRevision ?? '?'}），待重连后自动下发`,
+          `网关当前离线，EID 映射变更已暂存至目标配置（目标配置版本 v${result.desiredRevision ?? '?'}），待重连后自动下发`,
         );
         return;
       }

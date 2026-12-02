@@ -93,8 +93,8 @@ export function GatewayConfigShadowSection({
       setEditorOpen(false);
       notifySuccess(
         updated.desired
-          ? `配置影子已保存（期望修订 v${updated.desired.desiredRevision}）`
-          : '配置影子已更新',
+          ? `目标配置已保存（目标配置版本 v${updated.desired.desiredRevision}）`
+          : '目标配置已更新',
       );
     },
   });
@@ -137,10 +137,10 @@ export function GatewayConfigShadowSection({
   const editDisabled = !canWrite || stopped || shadowQuery.isPending;
 
   return (
-    <section aria-label="配置影子" className="flex flex-col gap-3 border-b border-divider px-6 py-4">
+    <section aria-label="目标配置" className="flex flex-col gap-3 border-b border-divider px-6 py-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold">配置影子</h3>
+          <h3 className="text-sm font-semibold">目标配置</h3>
           {syncPresentation && toneClass ? (
             <span
               className={cn(
@@ -161,7 +161,7 @@ export function GatewayConfigShadowSection({
             onClick={() => void shadowQuery.refetch()}
           >
             <RefreshCw data-icon="inline-start" aria-hidden="true" />
-            刷新影子
+            刷新目标配置
           </Button>
           <Button
             variant="outline"
@@ -170,7 +170,7 @@ export function GatewayConfigShadowSection({
             onClick={openEditor}
           >
             <Settings2 data-icon="inline-start" aria-hidden="true" />
-            {shadow?.syncStatus === 'UNCONFIGURED' ? '初始化配置影子' : '编辑配置影子'}
+            {shadow?.syncStatus === 'UNCONFIGURED' ? '初始化目标配置' : '编辑目标配置'}
           </Button>
         </div>
       </div>
@@ -202,7 +202,7 @@ export function GatewayConfigShadowSection({
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[780px]">
           <DialogHeader>
-            <DialogTitle>编辑网关配置影子</DialogTitle>
+            <DialogTitle>编辑网关目标配置</DialogTitle>
             <DialogDescription>
               修改协议驱动点表、断网自治策略、点位映射与采集周期后保存为期望配置，边缘网关在线或重连后自动拉取并回传生效状态。
             </DialogDescription>
@@ -290,7 +290,7 @@ export function GatewayConfigShadowSection({
                         });
                       }}
                     >
-                      加载最新影子修订
+                      加载最新目标配置
                     </Button>
                   ) : null}
                 </AlertDescription>

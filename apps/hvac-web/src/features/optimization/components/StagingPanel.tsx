@@ -87,7 +87,7 @@ function RecommendationRow({ item, target, sent, siteId, timeZone, paused, onCon
           {item.capacity ? <Check>{`剩余能力够用，余量 ${item.capacity.headroomPercent}%`}</Check> : null}
           {item.idleMinutes !== null ? <Check>对应主机已停，这台还在转</Check> : null}
           {item.kind === 'OFF_HOURS_STOP' ? <Check>运行计划里现在是停机时段</Check> : null}
-          <Check>{wholeUnit ? `${item.assetName}的设备都没锁定` : '这台设备没锁定'}</Check>
+          <Check>{wholeUnit ? `${item.assetName}的设备都未锁定` : '这台设备未锁定'}</Check>
         </div>
         {sequence ? (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Link2 className="size-3" aria-hidden="true" />一键顺序停：主机先停，对应冷却塔、冷却泵、冷冻泵随后</span>
@@ -144,14 +144,14 @@ export function StagingPanel({ siteId, timeZone, state, view, evaluatedAt, mode,
         <div role="status" className="flex items-center gap-2.5 border-b border-divider bg-warning-soft px-4 py-2.5 text-sm font-medium text-warning-text">
           <span aria-hidden="true">{MODE_PRESENTATION[mode].glyph}</span>
           {MODE_PRESENTATION[mode].label}中，停机建议已暂停
-          <Link to="/operations/control" search={{ site: siteId }} className="ml-auto text-xs font-medium text-primary hover:underline">去运行控制 ›</Link>
+          <Link to="/operations/control" search={{ site: siteId }} className="ml-auto text-xs font-medium text-primary hover:underline">前往运行控制 ›</Link>
         </div>
       ) : null}
       {state === 'pending' ? (
         <div className="flex flex-col gap-3 p-4"><Skeleton className="h-16" /><Skeleton className="h-28" /></div>
       ) : state === 'error' ? (
         <div className="flex flex-col items-start gap-2 px-4 py-6">
-          <p className="text-sm font-semibold">减台建议暂时读不到</p>
+          <p className="text-sm font-semibold">减台建议暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>重试</Button>
         </div>
       ) : !view ? (
@@ -209,7 +209,7 @@ export function StagingPanel({ siteId, timeZone, state, view, evaluatedAt, mode,
                   {item.controlFix ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <span className="w-3.5 shrink-0 text-center text-muted-foreground" aria-hidden="true">○</span>}
                   <span className="font-semibold">{item.name}</span>
                   <span className="min-w-0 truncate text-xs text-muted-foreground">{item.why}</span>
-                  {item.controlFix ? <Link to="/operations/control" search={{ site: siteId }} className="ml-auto shrink-0 text-xs font-medium text-primary hover:underline">去运行控制 ›</Link> : null}
+                  {item.controlFix ? <Link to="/operations/control" search={{ site: siteId }} className="ml-auto shrink-0 text-xs font-medium text-primary hover:underline">前往运行控制 ›</Link> : null}
                 </div>
               ))}
             </div>

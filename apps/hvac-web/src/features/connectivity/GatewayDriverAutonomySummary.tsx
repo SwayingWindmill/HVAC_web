@@ -227,7 +227,7 @@ function BACnetObjectsSummaryTable({
                   {obj.covSubscribe ? ' · COV 订阅' : ' · 轮询'}
                 </div>
                 {obj.safetyBoundary === 'HARD_REALTIME_SAFETY' ? (
-                  <div className="text-[10px] text-warning-text">硬实时保护点位</div>
+                  <div className="text-[10px] text-warning-text">实时安全保护点位</div>
                 ) : null}
               </TableCell>
               <TableCell className="px-2 py-1.5 font-mono whitespace-nowrap text-foreground tabular-nums">
@@ -300,7 +300,7 @@ function OPCUANodesSummaryTable({
                   {node.subscribe ? ' · 订阅推送' : ' · 轮询'}
                 </div>
                 {node.safetyBoundary === 'HARD_REALTIME_SAFETY' ? (
-                  <div className="text-[10px] text-warning-text">硬实时保护点位</div>
+                  <div className="text-[10px] text-warning-text">实时安全保护点位</div>
                 ) : null}
               </TableCell>
               <TableCell className="px-2 py-1.5 font-mono whitespace-nowrap text-foreground tabular-nums">
@@ -335,7 +335,7 @@ export function DriverConfigsSummaryBlock({
 
       {drivers.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">
-          暂未下发声明式协议驱动点表，可通过「编辑配置影子」为边缘网关配置串口、Modbus、BACnet/IP 或 OPC-UA 采集点表。
+          暂未下发声明式协议驱动点表，可通过「编辑目标配置」为边缘网关配置串口、Modbus、BACnet/IP 或 OPC-UA 采集点表。
         </p>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -414,7 +414,7 @@ export function AutonomyPolicySummaryBlock({
 
       {!autonomyPolicy ? (
         <p className="text-[11px] text-muted-foreground">
-          未配置断网自治策略；网关离线时将保留原有运行设定，可在「编辑配置影子」中设置宽限时间与水泵安全频率。
+          未配置断网自治策略；网关离线时将保留原有运行设定，可在「编辑目标配置」中设置宽限时间与水泵安全频率。
         </p>
       ) : (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border bg-background p-2.5 text-[11px]">
@@ -444,7 +444,7 @@ export function AutonomyPolicySummaryBlock({
             </dd>
           </div>
           <div className="col-span-2">
-            <dt className="text-muted-foreground">全量快照周期</dt>
+            <dt className="text-muted-foreground">完整上报周期</dt>
             <dd className="mt-0.5 font-mono font-medium text-foreground tabular-nums">
               {autonomyPolicy.snapshotIntervalSeconds} 秒
             </dd>

@@ -138,7 +138,7 @@ export function validateCommonPointMeta(
   if (writable && isHardRealtimeProtectionPoint(pointCode, semanticChannel, safetyBoundary)) {
     return {
       ok: false,
-      error: `${rowPrefix}（${pointCode}）属于 EDGE-003 硬实时安全保护点位，禁止配置为可写`,
+      error: `${rowPrefix}（${pointCode}）属于 EDGE-003 实时安全保护点位，禁止配置为可写`,
     };
   }
 

@@ -80,7 +80,7 @@ test('the AI 助手 tab shows each day of answers and that day\'s failed steps i
   } }));
   await page.goto('/system?tab=assistant');
   const usage = page.getByRole('tabpanel');
-  await expect(usage).toContainText('最近 14 天回答 50 次，其中 3 次没答完');
+  await expect(usage).toContainText('最近 14 天回答 50 次，其中 3 次未答完');
 
   const days = usage.getByRole('table', { name: '每天的回答' });
   await expect(days.getByRole('row', { name: /10月18日/ })).toContainText('出错 1');
@@ -94,7 +94,7 @@ test('the AI 助手 tab shows each day of answers and that day\'s failed steps i
   await days.getByRole('button', { name: '10月18日' }).click();
   await expect(steps.getByRole('row', { name: /读取告警/ })).toHaveText(/读取告警\s*7\s*1/);
   // #624: why steps failed, in words; never the codes.
-  await expect(steps.getByRole('row', { name: /读取告警/ })).toContainText('数据暂时读不到 1');
+  await expect(steps.getByRole('row', { name: /读取告警/ })).toContainText('数据暂时无法读取 1');
   await expect(usage).not.toContainText(/alarm_list|telemetry_get_current|investigation_complete|TOOL_|FINDING_/);
 });
 

@@ -461,7 +461,7 @@ export function counterQualityMeta(quality: string): {
 
 const COUNTER_QUALITY_REASON_LABEL: Readonly<Record<string, string>> = {
   OUT_OF_RANGE: '超出物理量程范围',
-  SPIKE: '单步增量超出功率上限',
+  SPIKE: '单次读数增加量超出功率上限',
   SENTINEL: '命中故障哨兵值',
   FLATLINE: '读数长时间未变化',
   DERIVED_INPUT: '上游计算输入异常',
@@ -477,7 +477,7 @@ const COUNTER_QUALITY_REASON_LABEL: Readonly<Record<string, string>> = {
   REPLAYED: '断网续传补报',
   ZERO_DROP: '累计示数突降为零',
   COUNTER_ZERO_DROP: '累计示数突降为零',
-  COUNTER_SPIKE: '单步累计增量飞值',
+  COUNTER_SPIKE: '单次读数跳变',
   COUNTER_DECREASE: '累计示数异常倒退',
   COUNTER_RESET: '设备归零重启',
   COUNTER_ROLLOVER: '表盘满量程翻转',

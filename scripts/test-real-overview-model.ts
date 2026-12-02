@@ -7,7 +7,7 @@ test('the status row says nothing while the list loads, and never claims all cle
   assert.deepEqual(overviewStatus([], { pending: false, failed: [] }), { tone: 'normal', text: '没有需要处理的事项' });
   assert.deepEqual(overviewStatus([], { pending: false, failed: ['告警'] }), {
     tone: 'warning',
-    text: '暂时读不到告警，无法确认是否有事项要处理',
+    text: '暂时无法读取告警，无法确认是否有事项要处理',
   });
 });
 

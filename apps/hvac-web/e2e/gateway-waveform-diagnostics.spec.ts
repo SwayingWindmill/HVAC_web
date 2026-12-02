@@ -70,16 +70,16 @@ test('high-frequency waveform capture workbench and gateway drawer remote diagno
 
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
   const sheet = page.getByRole('dialog');
-  const hostSection = sheet.getByRole('region', { name: '网关宿主及链路健康' });
+  const hostSection = sheet.getByRole('region', { name: '网关主机与通信状况' });
   await expect(hostSection).toContainText('18.4% / 42.1%');
   await expect(hostSection).toContainText('70.6 PPM');
   await expect(hostSection).toContainText('TLSv1.3');
 
-  const logSection = sheet.getByRole('region', { name: '端侧日志按需拉取' });
+  const logSection = sheet.getByRole('region', { name: '网关日志按需拉取' });
   await logSection.locator('summary').click();
   await logSection.getByRole('button', { name: '按需拉取脱敏日志' }).click();
   await expect(logSection).toContainText('已脱敏 2 处凭据');
-  await expect(logSection.getByRole('region', { name: '端侧脱敏日志内容' })).toContainText('Bearer [REDACTED]');
+  await expect(logSection.getByRole('region', { name: '网关脱敏日志内容' })).toContainText('Bearer [REDACTED]');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   // 6. Verify !device.write gating on direct log-pull request returns 403 cleanly
@@ -90,7 +90,7 @@ test('high-frequency waveform capture workbench and gateway drawer remote diagno
   roPrincipal.authorization = { ...roPrincipal.authorization, capabilities: roCaps };
   gateway.principalOverride = roPrincipal;
   await page.reload();
-  const roLogSection = page.getByRole('dialog').getByRole('region', { name: '端侧日志按需拉取' });
+  const roLogSection = page.getByRole('dialog').getByRole('region', { name: '网关日志按需拉取' });
   await roLogSection.locator('summary').click();
   await expect(roLogSection.getByRole('button', { name: '按需拉取脱敏日志' })).toBeDisabled();
   expect(consoleErrors).toEqual([]);

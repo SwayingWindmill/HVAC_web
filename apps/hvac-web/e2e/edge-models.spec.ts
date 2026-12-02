@@ -15,7 +15,7 @@ test('edge AI models and hyperparams lifecycle works cleanly at 1440x900 light a
   };
 
   await page.goto(`/system?tab=governance&section=edge-models&site=${SITE_ID}`);
-  await expect(page.getByText('端侧 AI 模型与控制超参托管')).toBeVisible();
+  await expect(page.getByText('网关 AI 模型与控制参数托管')).toBeVisible();
   await expect(page.getByText('冷机 COP 基准参数集')).toBeVisible();
 
   // Check zero horizontal overflow & clean labels in Light mode
@@ -38,7 +38,7 @@ test('edge AI models and hyperparams lifecycle works cleanly at 1440x900 light a
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('供水温度下限 (°C)').fill('2.0');
   await dialog.getByRole('button', { name: '保存并计算校验摘要' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('超参越出设备安全物理边界');
+  await expect(dialog.getByRole('alert')).toContainText('参数越出设备安全物理边界');
 
   await dialog.getByLabel('供水温度下限 (°C)').fill('7.2');
   await dialog.getByLabel('版本说明').fill('冷机 COP 夏季调优候选');
@@ -46,7 +46,7 @@ test('edge AI models and hyperparams lifecycle works cleanly at 1440x900 light a
   await expect(page.getByText('冷机 COP 夏季调优候选')).toBeVisible();
 
   // Structured diff renders new value cleanly
-  await expect(page.getByRole('table', { name: '超参差异明细' })).toContainText('7.2 °C');
+  await expect(page.getByRole('table', { name: '参数差异明细' })).toContainText('7.2 °C');
 
   // Approve candidate -> deploy to PRODUCTION -> one-click rollback restores 1.0.0
   const candidateRow = page.getByRole('row', { name: /冷机 COP 夏季调优候选/ });
@@ -59,12 +59,12 @@ test('edge AI models and hyperparams lifecycle works cleanly at 1440x900 light a
   await page.getByRole('option', { name: /正式运行/ }).click();
   const deployDialog = page.getByRole('dialog');
   await expect(deployDialog.getByRole('button', { name: '确认下发' })).toBeDisabled();
-  await deployDialog.getByRole('checkbox', { name: '我已确认影子验证结果，确认切换为正式运行版本' }).check();
+  await deployDialog.getByRole('checkbox', { name: '我已确认并行试算验证结果，确认切换为正式运行版本' }).check();
   await deployDialog.getByRole('button', { name: '确认下发' }).click();
-  await expect(page.getByRole('table', { name: '端侧部署记录' })).toContainText('1.2.0');
+  await expect(page.getByRole('table', { name: '网关部署记录' })).toContainText('1.2.0');
 
   const activeDeployRow = page.getByRole('row', { name: /chiller-cop-opt .*1\.2\.0.*正式运行/ });
   await activeDeployRow.getByRole('button', { name: '一键回退' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '立即执行回退' }).click();
-  await expect(page.getByText(/最近回退审计：.*回退至 1\.0\.0/)).toBeVisible();
+  await expect(page.getByText(/最近回退记录：.*回退至 1\.0\.0/)).toBeVisible();
 });

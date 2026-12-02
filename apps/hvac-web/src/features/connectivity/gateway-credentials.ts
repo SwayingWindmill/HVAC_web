@@ -84,7 +84,7 @@ const DIAGNOSTICS_MESSAGES: Readonly<Record<string, string>> = {
   GATEWAY_REVOKED: '该现场网关已停用，请先重新启用后再执行抓包。',
   PACKET_CAPTURE_UNAVAILABLE: '抓包诊断通道暂未就绪，请稍后重试。',
   PACKET_CAPTURE_FORBIDDEN: '当前账号没有执行通信抓包的权限。',
-  QUARANTINE_UNAVAILABLE: '接收隔离记录暂时读不到，请稍后重试。',
+  QUARANTINE_UNAVAILABLE: '接收隔离记录暂时无法读取，请稍后重试。',
 };
 
 export function describeGatewayDiagnosticsError(error: unknown, fallback: string): string {

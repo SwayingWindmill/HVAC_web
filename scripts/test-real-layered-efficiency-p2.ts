@@ -150,7 +150,7 @@ test('savings fitChecks appends R² only when present and dayRows preserves cond
   });
   assert.equal(passingBivariate.length, 4);
   assert.deepEqual(passingBivariate[3], {
-    label: '决定系数 R²',
+    label: '相关程度',
     value: '0.942',
     limit: '≥ 0.75',
     pass: true,

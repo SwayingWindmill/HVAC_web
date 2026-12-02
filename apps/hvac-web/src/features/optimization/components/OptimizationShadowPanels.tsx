@@ -62,7 +62,7 @@ export function ShadowComparisonPanel({
         caption={`评估于 ${formatTime(shadow.generatedAt, timeZone)}`}
         action={
           <InfoTip>
-            冷机 COP 模型基于站点近 14 天 15 分钟读数拟合，仅用于对照验证当前策略求解器的设定点建议，不作为控制指令下发。
+            冷机 COP 模型基于站点近 14 天 15 分钟读数计算，仅用于对照验证当前策略求解器的设定点建议，不作为控制指令下发。
           </InfoTip>
         }
       />
@@ -92,7 +92,7 @@ export function ShadowComparisonPanel({
 
         <div className="flex flex-col gap-1.5 px-5 py-4">
           <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <span>影子对照 · 冷机 COP 模型</span>
+            <span>对比计算 · 冷机 COP 模型</span>
             <span
               className={cn(
                 'rounded px-1.5 py-0.5 text-[11px] leading-4 font-medium',
@@ -114,7 +114,7 @@ export function ShadowComparisonPanel({
               </span>
               {shadow.summary.savingWithinEnergyUncertainty ? (
                 <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
-                  节电量在拟合误差内
+                  节电量在计算误差内
                 </span>
               ) : null}
             </div>
@@ -125,14 +125,14 @@ export function ShadowComparisonPanel({
           )}
           {shadow.energyResponse ? (
             <span className="text-xs text-muted-foreground tabular-nums">
-              供水每升 1 °C 日用电：{signed(shadow.energyResponse.fittedKWhPerSupplyC, 1)} kWh · 站点历史拟合（替代策略值 {signed(shadow.energyResponse.policyKWhPerSupplyC, 0)} kWh）
+              供水每升 1 °C 日用电：{signed(shadow.energyResponse.fittedKWhPerSupplyC, 1)} kWh · 站点历史计算（替代策略值 {signed(shadow.energyResponse.policyKWhPerSupplyC, 0)} kWh）
             </span>
           ) : null}
         </div>
       </div>
 
       {shadow.candidates.length > 0 ? (
-        <Table aria-label="影子候选供水温度步长">
+        <Table aria-label="对比计算的候选供水温度步长">
           <TableHeader>
             <TableRow>
               <TableHead className="pl-5">候选供水温度</TableHead>
@@ -165,7 +165,7 @@ export function ShadowComparisonPanel({
                       </span>
                     ) : row.selected ? (
                       <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] leading-4 font-medium text-primary">
-                        影子最优
+                        对比计算最优
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">满足约束</span>
@@ -222,9 +222,9 @@ export function ChillerFitDiagnosticsPanel({
   const nonZeroAllocation = fit.loadAllocationBreakdown.filter((entry) => entry.count > 0);
 
   return (
-    <Panel aria-label="冷机 COP 拟合诊断">
+    <Panel aria-label="冷机 COP 模型检查">
       <PanelHeader
-        title="冷机 COP 拟合诊断"
+        title="冷机 COP 模型检查"
         caption={`近 14 天（${formatTime(fit.from, timeZone)} 至 ${formatTime(fit.to, timeZone)}）· ${fit.bucketMinutes} 分钟运行桶：共 ${fit.runningBuckets} 个开机桶，筛除 ${fit.setAsideTotal} 个非稳态或异常桶`}
         action={
           fit.cvRmsePower !== null ? (
@@ -260,11 +260,11 @@ export function ChillerFitDiagnosticsPanel({
         </div>
       ) : null}
 
-      <Table aria-label="冷机拟合明细">
+      <Table aria-label="冷机模型明细">
         <TableHeader>
           <TableRow>
             <TableHead className="pl-5">冷机资产</TableHead>
-            <TableHead>拟合状态</TableHead>
+            <TableHead>模型状态</TableHead>
             <TableHead className="text-right">稳态样本数</TableHead>
             <TableHead className="text-right">P99 参考冷量</TableHead>
             <TableHead className="text-right">功率 CV(RMSE)</TableHead>
@@ -391,7 +391,7 @@ export function ForecastSummaryPanel({
         </div>
       ) : isError ? (
         <div className="flex flex-col items-start gap-2 px-5 py-8">
-          <p className="text-sm font-semibold">站点负荷预测暂时读不到</p>
+          <p className="text-sm font-semibold">站点负荷预测暂时无法读取</p>
           <Button variant="outline" size="sm" onClick={onRetry}>
             重试
           </Button>

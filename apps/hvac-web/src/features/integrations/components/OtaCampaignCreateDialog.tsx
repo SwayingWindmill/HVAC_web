@@ -154,7 +154,7 @@ export function OtaCampaignCreateDialog({
     onSuccess: (detail) => {
       void queryClient.invalidateQueries({ queryKey: otaKeys.campaigns() });
       queryClient.setQueryData(otaKeys.campaignDetail(detail.id), detail);
-      notifySuccess(`灰度发布任务「${detail.name}」已发起`);
+      notifySuccess(`分批升级任务「${detail.name}」已发起`);
       resetForm();
       onOpenChange(false);
       onCreated(detail);
@@ -197,10 +197,10 @@ export function OtaCampaignCreateDialog({
       nextErrors.name = '任务名称不能超过 160 个字符';
     }
 
-    const parsedCanary = parseIntField(canaryPercent, 1, 100, '灰度比例');
+    const parsedCanary = parseIntField(canaryPercent, 1, 100, '首批比例');
     if (!parsedCanary.ok) nextErrors.canaryPercent = parsedCanary.error;
 
-    const parsedThreshold = parseIntField(failureRateThresholdPct, 1, 100, '熔断阈值');
+    const parsedThreshold = parseIntField(failureRateThresholdPct, 1, 100, '自动暂停阈值');
     if (!parsedThreshold.ok) nextErrors.failureRateThresholdPct = parsedThreshold.error;
 
     const parsedTimeout = parseIntField(healthCheckTimeoutSec, 10, 1800, '健康检查超时');
@@ -268,9 +268,9 @@ export function OtaCampaignCreateDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>发起灰度发布任务？</DialogTitle>
+          <DialogTitle>发起分批升级任务？</DialogTitle>
           <DialogDescription>
-            先向灰度批网关推送目标版本，健康检查通过后放量到其余网关；失败率达到熔断阈值时自动暂停并等待处置。
+            先向首批网关推送目标版本，健康检查通过后继续升级到其余网关；失败率达到暂停阈值时自动暂停并等待处置。
           </DialogDescription>
         </DialogHeader>
 
@@ -306,7 +306,7 @@ export function OtaCampaignCreateDialog({
                 id="ota-campaign-name"
                 value={name}
                 maxLength={160}
-                placeholder="例如：松雅轩 1.5.0 守护进程灰度"
+                placeholder="例如：松雅轩 1.5.0 守护进程分批升级"
                 disabled={createMutation.isPending}
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? 'ota-campaign-name-error' : undefined}
@@ -455,11 +455,11 @@ export function OtaCampaignCreateDialog({
 
           <FieldSet className="gap-3 rounded-lg border border-divider p-3.5">
             <FieldLegend variant="label" className="px-1">
-              灰度放量与自动熔断策略
+              分批继续升级与自动自动暂停策略
             </FieldLegend>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field data-invalid={Boolean(errors.canaryPercent)}>
-                <FieldLabel htmlFor="ota-campaign-canary-pct">灰度批比例 (%)</FieldLabel>
+                <FieldLabel htmlFor="ota-campaign-canary-pct">首批比例 (%)</FieldLabel>
                 <Input
                   id="ota-campaign-canary-pct"
                   type="number"
@@ -478,7 +478,7 @@ export function OtaCampaignCreateDialog({
               </Field>
 
               <Field data-invalid={Boolean(errors.failureRateThresholdPct)}>
-                <FieldLabel htmlFor="ota-campaign-threshold-pct">失败熔断阈值 (%)</FieldLabel>
+                <FieldLabel htmlFor="ota-campaign-threshold-pct">失败自动暂停阈值 (%)</FieldLabel>
                 <Input
                   id="ota-campaign-threshold-pct"
                   type="number"
@@ -528,7 +528,7 @@ export function OtaCampaignCreateDialog({
                 onCheckedChange={(checked) => setAutoPromoteRollout(checked === true)}
               />
               <Label htmlFor="ota-campaign-auto-promote" className="cursor-pointer text-xs font-normal">
-                灰度批全部升级成功后自动放量到全量批（关闭后需人工确认再放量）
+                首批全部升级成功后自动继续升级到其余批次（关闭后需人工确认再继续升级）
               </Label>
             </div>
           </FieldSet>
@@ -540,7 +540,7 @@ export function OtaCampaignCreateDialog({
               value={reason}
               maxLength={1000}
               rows={2}
-              placeholder="例如：修复边缘守护进程串口重连超时并先行灰度验证"
+              placeholder="例如：修复边缘守护进程串口重连超时并先在首批网关验证"
               disabled={createMutation.isPending}
               aria-invalid={Boolean(errors.reason)}
               aria-describedby={errors.reason ? 'ota-campaign-reason-error' : undefined}
@@ -575,7 +575,7 @@ export function OtaCampaignCreateDialog({
             </Button>
             <Button type="submit" disabled={createMutation.isPending || activePackages.length === 0}>
               {createMutation.isPending ? <Spinner data-icon="inline-start" /> : <Rocket data-icon="inline-start" />}
-              {createMutation.isPending ? '正在发起…' : '发起灰度发布'}
+              {createMutation.isPending ? '正在发起…' : '发起分批升级'}
             </Button>
           </DialogFooter>
         </form>

@@ -87,7 +87,7 @@ export function useAssistantSession(siteId: string, csrfToken: string): Assistan
       (event) => setLive((current) => (current?.sessionId === sessionId ? { sessionId, events: [...current.events, event] } : current)),
       (failed) => {
         if (following.current?.sessionId === sessionId) following.current = null;
-        if (failed) setError('与助手的连接中断了，已重新载入对话。');
+        if (failed) setError('与助手的连接已中断，对话已重新载入。');
         void queryClient.invalidateQueries({ queryKey: sessionsKey(siteId) });
       },
     );

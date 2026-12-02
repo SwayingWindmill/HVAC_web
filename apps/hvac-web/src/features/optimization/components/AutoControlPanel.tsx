@@ -70,7 +70,7 @@ export function AutoControlPanel({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      <Panel aria-label="自动控制租约">
+      <Panel aria-label="自动控制授权">
         <PanelHeader
           wrap
           title={(
@@ -83,14 +83,14 @@ export function AutoControlPanel({
               ) : (
                 <ShieldOff className="size-4 text-muted-foreground" aria-hidden="true" />
               )}
-              自动控制租约
+              自动控制授权
             </span>
           )}
           badge={
             leaseState ? (
               <StatusBadge
                 tone={isShadowLease ? 'info' : isAuto ? 'success' : 'neutral'}
-                label={isShadowLease ? '影子跟跑中' : isAuto ? '限时自动控制租约生效中' : '人工确认下发'}
+                label={isShadowLease ? '只记录模式运行中' : isAuto ? '限时自动控制生效中' : '人工确认下发'}
               />
             ) : undefined
           }
@@ -105,7 +105,7 @@ export function AutoControlPanel({
                     variant="outline"
                     onClick={() => setArmOpen(true)}
                   >
-                    {isAuto ? '调整租约…' : '开启自动控制租约…'}
+                    {isAuto ? '调整授权…' : '开启自动控制授权…'}
                   </Button>
                   {isAuto ? (
                     <Button
@@ -114,7 +114,7 @@ export function AutoControlPanel({
                       variant="destructive"
                       onClick={() => setRevokeOpen(true)}
                     >
-                      撤回租约
+                      撤回授权
                     </Button>
                   ) : null}
                 </div>
@@ -131,7 +131,7 @@ export function AutoControlPanel({
           </div>
         ) : leaseQuery.isError ? (
           <div className="flex flex-col items-start gap-2 px-5 py-6">
-            <p className="text-sm font-semibold">自动控制租约状态暂时读不到</p>
+            <p className="text-sm font-semibold">自动控制授权状态暂时无法读取</p>
             <p className="text-xs text-muted-foreground">
               {leaseQuery.error instanceof AutoControlRequestError ? leaseQuery.error.message : '请稍后重试'}
             </p>
@@ -243,7 +243,7 @@ export function AutoControlPanel({
               </p>
               {isShadowLease ? (
                 <p className="font-medium text-primary">
-                  当前租约处于影子跟跑模式：每周期执行完整物理护栏校验，仅记录推荐与限幅对照轨迹，不下发设备指令。
+                  当前授权处于只记录模式模式：每周期执行完整物理护栏校验，仅记录推荐与限幅对照轨迹，不下发设备指令。
                 </p>
               ) : null}
             </div>
@@ -260,7 +260,7 @@ export function AutoControlPanel({
                 <dd className="font-medium text-foreground tabular-nums">5.0 °C</dd>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <dt className="text-muted-foreground">安全监护</dt>
+                <dt className="text-muted-foreground">安全跟踪</dt>
                 <dd className="font-medium text-foreground">30 分钟巡检与异常回退</dd>
               </div>
             </dl>
@@ -268,7 +268,7 @@ export function AutoControlPanel({
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-muted px-3.5 py-2.5 text-xs text-secondary-foreground">
                 <StatusBadge
                   tone={LEASE_STATUS_PRESENTATION[latestLease.status].tone}
-                  label={`上次租约：${LEASE_STATUS_PRESENTATION[latestLease.status].label}`}
+                  label={`上次授权：${LEASE_STATUS_PRESENTATION[latestLease.status].label}`}
                 />
                 {latestLease.executionMode ? (
                   <Badge variant={latestLease.executionMode === 'SHADOW' ? 'default' : 'secondary'}>

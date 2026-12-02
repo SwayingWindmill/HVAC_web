@@ -140,7 +140,7 @@ function LoginRequiredState({ snapshot, beginLogin }: { snapshot: ShellSnapshot;
     const request = signInRequestFromContext(loginContext);
     if (request.kind === 'form') return <SignInForm request={request} onRestart={beginLogin} />;
     if (request.kind === 'expired') {
-      return <SignInNotice title="登录已超时" description="登录页打开太久了，请重新登录。" action="重新登录" onAction={beginLogin} />;
+      return <SignInNotice title="登录已超时" description="登录页已超时，请重新登录。" action="重新登录" onAction={beginLogin} />;
     }
     if (request.kind === 'unavailable') {
       return <SignInNotice title="登录服务暂时不可用" description="暂时无法取得登录状态，请稍后重试。" action="重试" onAction={beginLogin} />;

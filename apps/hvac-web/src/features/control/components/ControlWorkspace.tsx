@@ -294,7 +294,7 @@ export function ControlWorkspace() {
             variant="outline"
             className="border-destructive/45 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
             disabled={!canManage}
-            title={canManage ? '安全停机或紧急全断站点' : '你没有停机的权限'}
+            title={canManage ? '安全停机或紧急全断站点' : '当前账号没有停机的权限'}
             onClick={() =>
               setShutdown({
                 kind: 'site',
@@ -314,7 +314,7 @@ export function ControlWorkspace() {
         <Skeleton className="h-[120px] w-full rounded-[10px]" />
       ) : controlState.isError ? (
         <section aria-label="控制方式" className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3">
-          <span className="text-sm font-semibold">控制方式暂时读不到</span>
+          <span className="text-sm font-semibold">控制方式暂时无法读取</span>
           <span className="text-xs text-muted-foreground">{controlState.error.message}</span>
           <Button variant="outline" className="ml-auto" onClick={() => void controlState.refetch()}>重试</Button>
         </section>
@@ -338,13 +338,13 @@ export function ControlWorkspace() {
       {canManage && deadLetters.data && deadLetters.data.length > 0 ? (
         <div
           role="status"
-          aria-label="控制告警死信提示"
+          aria-label="控制告警发送失败提示"
           className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-warning/35 bg-warning-soft/45 px-4 py-2 text-xs text-foreground"
         >
           <span className="flex items-center gap-2">
             <TriangleAlert className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
             <span>
-              有 <span className="font-mono font-medium">{deadLetters.data.length}</span> 条控制告警投递失败待重投
+              有 <span className="font-mono font-medium">{deadLetters.data.length}</span> 条控制告警投递失败待重新发送
             </span>
           </span>
           <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'control' }}>
@@ -360,7 +360,7 @@ export function ControlWorkspace() {
         />
       ) : registry.isError ? (
         <div className="flex flex-col items-start gap-2 rounded-[10px] border border-border bg-card px-6 py-8">
-          <p className="text-sm text-destructive-text">设备清单暂时读不到</p>
+          <p className="text-sm text-destructive-text">设备清单暂时无法读取</p>
           <Button variant="outline" onClick={() => void registry.refetch()}>重试</Button>
         </div>
       ) : targets.length === 0 || !selectedTarget ? (

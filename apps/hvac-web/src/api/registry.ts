@@ -76,7 +76,7 @@ export function presentRegistryError(error: unknown): RegistryErrorPresentation 
     return {
       kind: 'invalid-request',
       title: '资源链接无效',
-      description: '这条记录的编号不对，请从列表里重新打开它。',
+      description: '这条记录的编号有误，请从列表中重新打开。',
       retryable: false,
     };
   }
@@ -90,7 +90,7 @@ export function presentRegistryError(error: unknown): RegistryErrorPresentation 
     }
     switch (code) {
       case 'RESOURCE_NOT_FOUND':
-        return { kind: 'not-found', title: '资源不可见或不存在', description: registryDescription(detail, '找不到这条登记记录，可能已被停用或你没有查看权限。'), retryable, traceId };
+        return { kind: 'not-found', title: '资源不可见或不存在', description: registryDescription(detail, '找不到这条登记记录，可能已被停用，或当前账号没有查看权限。'), retryable, traceId };
       case 'CURSOR_INVALID':
         return { kind: 'invalid-cursor', title: '列表已更新，请刷新重试', description: registryDescription(detail, '当前翻页位置已失效，请重新加载列表。'), retryable, traceId };
       case 'REGISTRY_UNAVAILABLE':
@@ -101,7 +101,7 @@ export function presentRegistryError(error: unknown): RegistryErrorPresentation 
       case 'MAPPING_QUARANTINED':
         return { kind: 'mapping', title: '点位映射尚未就绪', description: registryDescription(detail, '点位对应关系还未配置好，请先核对点位绑定。'), retryable, traceId };
       case 'REGISTRY_REVISION_CONFLICT':
-        return { kind: 'revision-conflict', title: '资源已被其他操作更新', description: '你改的是旧版本。请刷新后再决定要不要重新修改。', retryable: false, traceId };
+        return { kind: 'revision-conflict', title: '资源已被其他操作更新', description: '修改基于旧版本，请刷新后确认是否重新修改。', retryable: false, traceId };
       case 'REGISTRY_BINDING_CONFLICT':
         return { kind: 'binding-conflict', title: '绑定变更冲突', description: registryDescription(detail, '目标对象已有冲突绑定或正在被引用，请先调整关联关系。'), retryable: false, traceId };
       case 'REGISTRY_IMPORT_PLAN_INVALID':
@@ -118,7 +118,7 @@ export function presentRegistryError(error: unknown): RegistryErrorPresentation 
   return {
     kind: 'unavailable',
     title: '无法连接设备登记服务',
-    description: '暂时读不到设备登记数据，请稍后重试。',
+    description: '暂时无法读取设备登记数据，请稍后重试。',
     retryable: true,
   };
 }

@@ -272,7 +272,7 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
         summaries.isError ? (
           <Panel aria-label="对标概况">
             <div className="flex flex-col items-start gap-2 px-5 py-8">
-              <p className="text-sm font-semibold">站点能耗暂时读不到</p>
+              <p className="text-sm font-semibold">站点能耗暂时无法读取</p>
               <Button variant="outline" size="sm" onClick={() => void summaries.refetch()}>重试</Button>
             </div>
           </Panel>

@@ -34,10 +34,10 @@ export function OptimizationGovernancePanel({
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="sm" onClick={() => setCanaryOpen(true)}>
-        管理灰度路由
+        管理分回路策略
       </Button>
       <Button type="button" variant="outline" size="sm" onClick={() => setSamplesOpen(true)}>
-        查看负样本明细
+        查看拦截记录明细
       </Button>
     </div>
   );
@@ -47,29 +47,29 @@ export function OptimizationGovernancePanel({
       {summaryQuery.isPending ? (
         <Skeleton className="h-56 rounded-xl" />
       ) : summaryQuery.isError ? (
-        <Panel aria-label="策略灰度与负样本">
-          <PanelHeader title="策略灰度与负样本" action={actions} />
+        <Panel aria-label="分回路策略与拦截记录">
+          <PanelHeader title="分回路策略与拦截记录" action={actions} />
           <div className="flex flex-col items-start gap-2 px-5 py-8">
-            <p className="text-sm font-semibold">策略路由与负样本统计暂时读不到</p>
+            <p className="text-sm font-semibold">分回路策略与拦截统计暂时无法读取</p>
             <Button variant="outline" size="sm" onClick={() => void summaryQuery.refetch()}>
               重试
             </Button>
           </div>
         </Panel>
       ) : !summary ? (
-        <Panel aria-label="策略灰度与负样本">
-          <PanelHeader title="策略灰度与负样本" action={actions} />
+        <Panel aria-label="分回路策略与拦截记录">
+          <PanelHeader title="分回路策略与拦截记录" action={actions} />
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
             <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <Gauge className="size-[18px]" aria-hidden="true" />
             </span>
-            <p className="text-sm font-semibold">尚无近 14 天策略路由与负样本统计</p>
+            <p className="text-sm font-semibold">尚无近 14 天分回路策略与拦截统计</p>
           </div>
         </Panel>
       ) : (
-        <Panel aria-label="策略灰度与负样本">
+        <Panel aria-label="分回路策略与拦截记录">
           <PanelHeader
-            title="策略灰度与负样本"
+            title="分回路策略与拦截记录"
             badge={
               <SolverSourceBadge
                 source={summary.activeSolver.source}
@@ -91,11 +91,11 @@ export function OptimizationGovernancePanel({
               </FactTile>
             </section>
 
-            <section aria-label="安全护栏负样本飞轮" className="flex flex-col gap-3 px-5 py-4">
+            <section aria-label="被安全规则拦截的建议" className="flex flex-col gap-3 px-5 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-foreground">安全护栏负样本飞轮</h3>
+                <h3 className="text-xs font-semibold text-foreground">被安全规则拦截的建议</h3>
                 <Badge variant={summary.flywheel.totalSamples > 0 ? 'warning' : 'secondary'}>
-                  负样本 {summary.flywheel.totalSamples}
+                  拦截记录 {summary.flywheel.totalSamples}
                 </Badge>
               </div>
               <dl className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">

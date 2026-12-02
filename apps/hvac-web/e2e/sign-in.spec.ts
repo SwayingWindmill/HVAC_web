@@ -104,7 +104,7 @@ test('wrong password preserves username while keeping /sign-in URL clean', async
   await page.getByRole('textbox', { name: '密码' }).fill('wrong-password');
   await page.getByRole('button', { name: '登录' }).click();
 
-  await expect(page.getByRole('alert')).toContainText('用户名或密码不对，请重新输入。');
+  await expect(page.getByRole('alert')).toContainText('用户名或密码不正确，请重新输入。');
   expect(posts).toHaveLength(1);
   expect(posts[0].pathname).toBe('/identity/login');
   const submitted = new URLSearchParams(posts[0].body);
@@ -136,7 +136,7 @@ test('TOTP step submits csrf_token to /identity/mfa/totp without URL parameters'
   await page.getByLabel('一次性验证码').fill('123456');
   await page.getByRole('button', { name: '确认' }).click();
 
-  await expect(page.getByRole('alert')).toContainText('验证码不对或已经用过，请输入认证器上新的验证码。');
+  await expect(page.getByRole('alert')).toContainText('验证码不正确或已使用，请输入认证器上新的验证码。');
   expect(posts).toHaveLength(1);
   expect(posts[0].pathname).toBe('/identity/mfa/totp');
   const submitted = new URLSearchParams(posts[0].body);

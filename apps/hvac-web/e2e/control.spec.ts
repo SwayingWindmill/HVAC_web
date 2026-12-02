@@ -99,7 +99,7 @@ test('switching to manual control withdraws the pending command, pauses every de
   await expect(bar).toContainText('远程自动控制');
   await bar.getByRole('button', { name: '人工接管' }).click();
   const dialog = page.getByRole('dialog', { name: '切换到人工接管？' });
-  await expect(dialog).toContainText('切换后会撤回 1 条还没下发的指令');
+  await expect(dialog).toContainText('切换后会撤回 1 条还未下发的指令');
   await expect(dialog).toContainText('CT-01 · 停止冷却塔');
   const switchButton = dialog.getByRole('button', { name: '切换到人工接管' });
   await expect(switchButton).toBeDisabled();
@@ -145,7 +145,7 @@ test('locking a device withdraws its pending command and blocks its faceplate co
   await faceplate.getByRole('button', { name: '管理 CWP-01 锁定' }).click();
   const dialog = page.getByRole('dialog', { name: '锁定 CWP-01？' });
   await dialog.getByText('检修锁定', { exact: true }).click();
-  await expect(dialog).toContainText('锁定后会撤回这台设备 1 条还没下发的指令');
+  await expect(dialog).toContainText('锁定后会撤回这台设备 1 条还未下发的指令');
   await dialog.getByRole('textbox', { name: '原因' }).fill('轴承异响，等维保');
   await dialog.getByRole('button', { name: '检修锁定' }).click();
 
@@ -191,7 +191,7 @@ test('a safe shutdown of the whole site asks for a reason, the code and a site c
   const dialog = page.getByRole('dialog', { name: '安全停机整个站点？' });
   // The recorded plant has no emergency release point, so only the ordered shutdown is offered.
   await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
-  await expect(dialog).toContainText('会撤回 1 条还没下发的指令');
+  await expect(dialog).toContainText('会撤回 1 条还未下发的指令');
   const submit = dialog.getByRole('button', { name: '执行安全停机' });
   await dialog.getByRole('textbox', { name: '原因' }).fill('冷冻水管漏水');
   await dialog.getByRole('textbox', { name: '动态口令' }).fill('112233');
@@ -252,7 +252,7 @@ test('a unit whose one-click sequence is on its way can be aborted and stopped i
   await unit.getByRole('button', { name: '中止…' }).click();
   const dialog = page.getByRole('dialog', { name: '中止CHILLER-01的一键启停？' });
   await expect(dialog).toContainText('控制方式不变，其他机组照常运行');
-  await expect(dialog).toContainText('会撤回 1 条还没下发的指令');
+  await expect(dialog).toContainText('会撤回 1 条还未下发的指令');
   await dialog.getByRole('textbox', { name: '原因' }).fill('现场发现冷却水阀未开');
   await dialog.getByRole('textbox', { name: '动态口令' }).fill('990011');
   await dialog.getByRole('checkbox', { name: '我已和现场确认可以停机' }).check();
@@ -456,8 +456,8 @@ test('control mode bar displays active auto-control lease badge and link when ar
 
   await page.goto(`/operations/control?site=${SITE_ID}`);
   const modeBar = page.getByRole('region', { name: '控制方式' });
-  await expect(modeBar).toContainText('自动控制租约生效中');
-  const manageLink = modeBar.getByRole('link', { name: '管理自动租约 ›' });
+  await expect(modeBar).toContainText('自动控制授权生效中');
+  const manageLink = modeBar.getByRole('link', { name: '管理自动授权 ›' });
   await expect(manageLink).toBeVisible();
   await manageLink.click();
   await expect(page).toHaveURL(/\/energy-analysis\/optimization/);
@@ -525,19 +525,19 @@ test('operators can acquire and release device priority locks and replay control
   await expect(page.getByText('已解除 CHILLER-01 的优先级锁定')).toBeVisible();
   await expect(chillerCard).not.toContainText('安全联锁 · 剩余');
 
-  await expect(page.getByRole('button', { name: /控制告警死信/ })).toHaveCount(0);
-  const dlqNotice = page.getByRole('status', { name: '控制告警死信提示' });
-  await expect(dlqNotice).toContainText('有 1 条控制告警投递失败待重投');
+  await expect(page.getByRole('button', { name: /发送失败的控制告警/ })).toHaveCount(0);
+  const dlqNotice = page.getByRole('status', { name: '控制告警发送失败提示' });
+  await expect(dlqNotice).toContainText('有 1 条控制告警投递失败待重新发送');
   await dlqNotice.getByRole('link', { name: '前往处理' }).click();
   await expect(page).toHaveURL(/\/system\?.*tab=governance/);
 
-  const dlqTable = page.getByRole('table', { name: '控制告警投递死信列表' });
+  const dlqTable = page.getByRole('table', { name: '发送失败的控制告警列表' });
   await expect(dlqTable).toContainText('CHILLER-01');
   await expect(dlqTable).toContainText('执行结果未知');
   await expect(dlqTable).toContainText('下游告警服务通信失败');
-  await dlqTable.getByRole('button', { name: '重新投递' }).click();
-  await expect(page.getByText('已重新提交到控制告警投递队列')).toBeVisible();
-  await expect(page.getByText('当前没有待重投的控制告警死信记录')).toBeVisible();
+  await dlqTable.getByRole('button', { name: '重新发送' }).click();
+  await expect(page.getByText('已重新发送')).toBeVisible();
+  await expect(page.getByText('没有发送失败的控制告警')).toBeVisible();
 });
 
 test('views switch between P&ID topology and Swiss track table, sidebar shows live count, and layout avoids horizontal overflow at 1280px', async ({ page }) => {

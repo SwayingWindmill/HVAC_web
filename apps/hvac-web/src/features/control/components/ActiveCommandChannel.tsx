@@ -138,7 +138,7 @@ export function ActiveCommandChannel({
                       已生效
                     </Button>
                     <Button type="button" variant="outline" disabled={actions.busy} onClick={() => actions.onReconcile(command.commandId, 'NOT_APPLIED')}>
-                      没生效
+                      未生效
                     </Button>
                   </>
                 ) : WITHDRAWABLE.has(command.status) ? (

@@ -163,7 +163,7 @@ test('gateway credential sheet handles empty certificate list, fingerprint fallb
 
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('等待接入');
-  await expect(sheet.getByRole('alert')).toContainText('已签发证书列表暂时读不到');
+  await expect(sheet.getByRole('alert')).toContainText('已签发证书列表暂时无法读取');
 
   failCredentials = false;
   await sheet.getByRole('button', { name: '重试', exact: true }).click();
@@ -327,11 +327,11 @@ test('gateway config shadow initializes mappings, recovers from 409 conflicts, a
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
 
   const sheet = page.getByRole('dialog');
-  const shadowSection = sheet.getByRole('region', { name: '配置影子' });
+  const shadowSection = sheet.getByRole('region', { name: '目标配置' });
   await expect(shadowSection).toContainText('未配置');
 
-  await shadowSection.getByRole('button', { name: '初始化配置影子' }).click();
-  const editor = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  await shadowSection.getByRole('button', { name: '初始化目标配置' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑网关目标配置' });
   await editor.getByRole('button', { name: '新增点位映射' }).click();
   await editor.getByPlaceholder('rs485-u1:reg1').fill('rs485-u1:r1');
   await editor.getByPlaceholder('chiller-01').first().fill('chiller-01');
@@ -352,8 +352,8 @@ test('gateway config shadow initializes mappings, recovers from 409 conflicts, a
   await captureVerifyScreenshot(page, 'p1-web-governance/p1-shadow-light.png');
 
   // Simulate concurrent revision advance to verify 409 conflict & reload button inside editor.
-  await shadowSection.getByRole('button', { name: '编辑配置影子' }).click();
-  const staleEditor = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  await shadowSection.getByRole('button', { name: '编辑目标配置' }).click();
+  const staleEditor = page.getByRole('dialog', { name: '编辑网关目标配置' });
   gateway.setGatewayShadowState(GATEWAY_ID, {
     tenantId: '018f3d00-0000-7000-8000-000000000001',
     gatewayId: GATEWAY_ID,
@@ -397,11 +397,11 @@ test('gateway config shadow initializes mappings, recovers from 409 conflicts, a
 
   await staleEditor.getByLabel('变更原因（必填）').fill('尝试覆盖保存');
   await staleEditor.getByRole('button', { name: '保存期望配置' }).click();
-  await expect(staleEditor.getByRole('alert')).toContainText('配置影子的期望修订已被其他操作更新');
-  await staleEditor.getByRole('button', { name: '加载最新影子修订' }).click();
+  await expect(staleEditor.getByRole('alert')).toContainText('目标配置的目标配置版本已被其他操作更新');
+  await staleEditor.getByRole('button', { name: '加载最新目标配置' }).click();
   await staleEditor.getByRole('button', { name: '取消' }).click();
 
-  await shadowSection.getByRole('button', { name: '刷新影子' }).click();
+  await shadowSection.getByRole('button', { name: '刷新目标配置' }).click();
   await expect(shadowSection).toContainText('配置存在漂移');
   await expect(shadowSection).toContainText('部分生效');
   await expect(shadowSection).toContainText('寄存器偏移未响应');
@@ -413,7 +413,7 @@ test('gateway config shadow initializes mappings, recovers from 409 conflicts, a
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
     .toBe('dark');
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
-  await expect(sheet.getByRole('region', { name: '配置影子' })).toContainText('配置存在漂移');
+  await expect(sheet.getByRole('region', { name: '目标配置' })).toContainText('配置存在漂移');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await captureVerifyScreenshot(page, 'p1-web-governance/p1-shadow-dark.png');
 });
@@ -459,11 +459,11 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
   const quarantineSection = sheet.locator('section[aria-label="接收隔离"]');
   await expect(quarantineSection).toContainText('上报速率超限');
 
-  const shadowSection = sheet.getByRole('region', { name: '配置影子' });
+  const shadowSection = sheet.getByRole('region', { name: '目标配置' });
   await expect(shadowSection).toContainText('未配置');
 
-  await shadowSection.getByRole('button', { name: '初始化配置影子' }).click();
-  const editor = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  await shadowSection.getByRole('button', { name: '初始化目标配置' }).click();
+  const editor = page.getByRole('dialog', { name: '编辑网关目标配置' });
 
   await editor.getByRole('button', { name: '新增协议驱动' }).click();
   const driverGroup = editor.getByRole('group', { name: '协议驱动 1' });
@@ -554,7 +554,7 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
 
   await shadowSection.scrollIntoViewIfNeeded();
   expect(await regTableRegion.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await expect(page.getByText(/配置影子已保存/)).toHaveCount(0);
+  await expect(page.getByText(/目标配置已保存/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await captureVerifyScreenshot(page, 'connectivity-p2-edge-autonomy/shadow-driver-autonomy-light.png');
 
@@ -567,7 +567,7 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
     driverConfigs: [],
     autonomyPolicy: null,
   });
-  await shadowSection.getByRole('button', { name: '刷新影子' }).click();
+  await shadowSection.getByRole('button', { name: '刷新目标配置' }).click();
   await expect(shadowSection).toContainText('配置存在漂移');
   await expect(shadowSection).toContainText('协议驱动点表 · chiller-01');
   await expect(shadowSection).toContainText('断网自治策略 · autonomyPolicy');
@@ -579,15 +579,15 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
     .toBe('dark');
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
-  const darkShadow = sheet.getByRole('region', { name: '配置影子' });
+  const darkShadow = sheet.getByRole('region', { name: '目标配置' });
   await expect(darkShadow).toContainText('配置存在漂移');
   await darkShadow.scrollIntoViewIfNeeded();
-  await expect(page.getByText(/配置影子已保存/)).toHaveCount(0);
+  await expect(page.getByText(/目标配置已保存/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await captureVerifyScreenshot(page, 'connectivity-p2-edge-autonomy/shadow-driver-autonomy-dark.png');
 
-  await darkShadow.getByRole('button', { name: '编辑配置影子' }).click();
-  const editModal = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  await darkShadow.getByRole('button', { name: '编辑目标配置' }).click();
+  const editModal = page.getByRole('dialog', { name: '编辑网关目标配置' });
   await editModal.getByRole('switch', { name: '启用断网本地自治' }).click();
   await editModal.getByLabel('变更原因（必填）').fill('切换为仅云端受控');
   await editModal.getByRole('button', { name: '保存期望配置' }).click();
@@ -595,8 +595,8 @@ test('gateway config shadow edits Modbus driver table and autonomy policy, rende
   await expect(darkShadow).toContainText('断网自治 · 仅云端受控');
   await expect(darkShadow).toContainText('协议驱动 1 台 · 3 寄存器');
 
-  await darkShadow.getByRole('button', { name: '编辑配置影子' }).click();
-  const clearModal = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  await darkShadow.getByRole('button', { name: '编辑目标配置' }).click();
+  const clearModal = page.getByRole('dialog', { name: '编辑网关目标配置' });
   await clearModal.getByRole('button', { name: '清空驱动点表' }).click();
   await clearModal.getByRole('button', { name: '清除自治策略' }).click();
   await clearModal.getByLabel('变更原因（必填）').fill('清空协议驱动与断网自治策略');
@@ -651,10 +651,10 @@ test('gateway config shadow supports BACnet/IP and OPC-UA multi-protocol driver 
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
 
   const sheet = page.getByRole('dialog');
-  const shadowSection = sheet.getByRole('region', { name: '配置影子' });
-  await shadowSection.getByRole('button', { name: '初始化配置影子' }).click();
+  const shadowSection = sheet.getByRole('region', { name: '目标配置' });
+  await shadowSection.getByRole('button', { name: '初始化目标配置' }).click();
 
-  const editor = page.getByRole('dialog', { name: '编辑网关配置影子' });
+  const editor = page.getByRole('dialog', { name: '编辑网关目标配置' });
 
   // Driver 1: BACnet/IP AHU controller
   await editor.getByRole('button', { name: '新增协议驱动' }).click();
@@ -752,7 +752,7 @@ test('gateway config shadow supports BACnet/IP and OPC-UA multi-protocol driver 
     concentratorConfigs: {},
     driverConfigs: writtenDrivers,
   });
-  await shadowSection.getByRole('button', { name: '刷新影子' }).click();
+  await shadowSection.getByRole('button', { name: '刷新目标配置' }).click();
   await expect(shadowSection).toContainText('云边已一致');
   await captureVerifyScreenshot(page, 'issue-959-web/bacnet-opcua-synced-light.png');
 
@@ -769,7 +769,7 @@ test('gateway config shadow supports BACnet/IP and OPC-UA multi-protocol driver 
     concentratorConfigs: {},
     driverConfigs: driftedDrivers,
   });
-  await shadowSection.getByRole('button', { name: '刷新影子' }).click();
+  await shadowSection.getByRole('button', { name: '刷新目标配置' }).click();
   await expect(shadowSection).toContainText('配置存在漂移');
   await expect(shadowSection).toContainText('协议驱动点表 · chiller-opcua-01');
 
@@ -780,7 +780,7 @@ test('gateway config shadow supports BACnet/IP and OPC-UA multi-protocol driver 
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
     .toBe('dark');
   await page.getByRole('button', { name: 'EG8200-COMMERCIAL-001' }).click();
-  const darkShadow = sheet.getByRole('region', { name: '配置影子' });
+  const darkShadow = sheet.getByRole('region', { name: '目标配置' });
   await expect(darkShadow).toContainText('配置存在漂移');
   await darkShadow.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

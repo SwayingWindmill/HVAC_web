@@ -123,7 +123,7 @@ export function DrawerHourlyHistorySection({
   }, [rows, timezone, windowFromMs, windowToMs]);
 
   const hasAnyValue = slots.some((slot) => slot.value !== null);
-  const metricLabel = isCounter ? '小时增量' : '每小时平均';
+  const metricLabel = isCounter ? '每小时增加量' : '每小时平均';
 
   return (
     <section className="flex flex-col gap-2.5 border-b border-divider px-6 py-4">
@@ -131,7 +131,7 @@ export function DrawerHourlyHistorySection({
         <div>
           <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">
-            近 24 小时{isCounter ? '逐时增量' : '每小时平均'}
+            近 24 小时{isCounter ? '每小时增加量' : '每小时平均'}
             {unit ? `（${unit}）` : ''}
           </p>
         </div>
@@ -247,7 +247,7 @@ export function DrawerHourlyHistorySection({
               <TableRow>
                 <TableHead className="pl-3">时段</TableHead>
                 <TableHead className="text-right">
-                  {isCounter ? '小时增量' : '均值'}
+                  {isCounter ? '每小时增加量' : '均值'}
                   {unit ? ` (${unit})` : ''}
                 </TableHead>
                 <TableHead className="pr-3 text-right">

@@ -29,11 +29,11 @@ export const userAdminApi = {
 };
 
 const MESSAGES: Readonly<Record<string, string>> = {
-  USERNAME_TAKEN: '这个用户名已经有人用了',
+  USERNAME_TAKEN: '该用户名已被使用',
   IAM_ADMIN_SELF_LOCKOUT: '不能停用自己，也不能去掉自己的管理员角色',
-  IAM_ADMIN_REVISION_CONFLICT: '这个用户刚被别人改过，请刷新后再试',
+  IAM_ADMIN_REVISION_CONFLICT: '该用户已被他人修改，请刷新后再试',
   IAM_ADMIN_FORBIDDEN: '只有管理员可以管理用户',
-  USER_ADMIN_REQUEST_INVALID: '填写的内容不完整或格式不对',
+  USER_ADMIN_REQUEST_INVALID: '填写的内容不完整或格式有误',
   USER_ADMIN_UNAVAILABLE: '用户管理暂时不可用',
 };
 

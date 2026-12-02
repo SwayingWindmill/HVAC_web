@@ -74,7 +74,7 @@ export function GatewayShadowSummaryCard({
   if (shadow.syncStatus === 'UNCONFIGURED' && !desired && !reported) {
     return (
       <div className="rounded-lg border border-dashed px-3.5 py-3 text-xs text-muted-foreground">
-        该网关尚未配置云边配置影子；可点击「初始化配置影子」下发协议驱动点表、断网自治策略、点位映射与采集周期，或在「无线测温集中器」页面离线暂存参数与 EID。
+        该网关尚未配置云边目标配置；可点击「初始化目标配置」下发协议驱动点表、断网自治策略、点位映射与采集周期，或在「无线测温集中器」页面离线暂存参数与 EID。
       </div>
     );
   }
@@ -83,7 +83,7 @@ export function GatewayShadowSummaryCard({
     <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3.5 text-xs">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         <div>
-          <dt className="text-muted-foreground">期望修订</dt>
+          <dt className="text-muted-foreground">目标配置版本</dt>
           <dd className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
             {desired ? `v${desired.desiredRevision}` : '未设置'}
           </dd>
@@ -143,7 +143,7 @@ export function GatewayShadowSummaryCard({
             </li>
           ))}
           {desired.pointMappings.length > 3 ? (
-            <li className="text-muted-foreground">其余 {desired.pointMappings.length - 3} 条可在「编辑配置影子」中查看</li>
+            <li className="text-muted-foreground">其余 {desired.pointMappings.length - 3} 条可在「编辑目标配置」中查看</li>
           ) : null}
         </ul>
       ) : null}
@@ -205,7 +205,7 @@ export function GatewayShadowSummaryCard({
 
       {stopped ? (
         <p className="text-[11px] text-muted-foreground">
-          该网关当前已停用，配置影子暂不可编辑或下发。
+          该网关当前已停用，目标配置暂不可编辑或下发。
         </p>
       ) : null}
     </div>

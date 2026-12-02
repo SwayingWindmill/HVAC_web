@@ -80,7 +80,7 @@ export function AssistantUsage({ sites, canRead, active }: {
         </Select>
         {usage.isSuccess ? (
           <span className="text-sm text-muted-foreground">
-            最近 14 天回答 {totalAsked} 次{totalUnfinished ? `，其中 ${totalUnfinished} 次没答完` : ''}
+            最近 14 天回答 {totalAsked} 次{totalUnfinished ? `，其中 ${totalUnfinished} 次未答完` : ''}
           </span>
         ) : null}
         <span className="ml-auto text-xs text-muted-foreground">按站点当地日期，每天从 0 点算起</span>
@@ -88,7 +88,7 @@ export function AssistantUsage({ sites, canRead, active }: {
       {forbidden ? <Notice>当前账号没有查看操作记录的权限，看不到 AI 助手的使用情况</Notice>
         : site === undefined ? <Notice>没有授权站点</Notice>
         : usage.isPending ? <div className="flex flex-col gap-2 p-4"><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
-        : usage.isError ? <Notice>AI 助手的使用情况暂时读不到</Notice>
+        : usage.isError ? <Notice>AI 助手的使用情况暂时无法读取</Notice>
         : totalAsked === 0 ? <Notice>最近 14 天没有人用 AI 助手</Notice>
         : (
           <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] divide-x divide-divider">
@@ -97,7 +97,7 @@ export function AssistantUsage({ sites, canRead, active }: {
                 <TableRow>
                   <TableHead className="pl-5">日期</TableHead>
                   <TableHead className="text-right">答完</TableHead>
-                  <TableHead>没答完</TableHead>
+                  <TableHead>未答完</TableHead>
                   <TableHead className="text-right">
                     <span className="inline-flex items-center gap-1">平均用时<InfoTip>按这天所有结束的回答算，包括出错和手动停止的</InfoTip></span>
                   </TableHead>
@@ -139,7 +139,7 @@ export function AssistantUsage({ sites, canRead, active }: {
                     <TableHead className="pl-5">查询操作</TableHead>
                     <TableHead className="text-right">次数</TableHead>
                     <TableHead className="text-right">失败</TableHead>
-                    <TableHead className="pr-5">没成功的原因</TableHead>
+                    <TableHead className="pr-5">未成功的原因</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

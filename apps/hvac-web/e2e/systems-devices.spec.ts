@@ -55,7 +55,7 @@ test('分析原因 opens the assistant with a question about the device in view'
   await page.goto(`/operations/systems-devices?site=${SITE_ID}&inspect=018f3e00-4000-7000-8000-000000000001`);
   await page.getByRole('dialog').getByRole('button', { name: '分析原因' }).click();
   const panel = page.getByRole('complementary', { name: 'AI 助手' });
-  await expect(panel.getByRole('textbox', { name: '向助手提问' })).toHaveValue('「CHILLER-01」最近 24 小时运行得怎么样？现在的读数有没有异常？');
+  await expect(panel.getByRole('textbox', { name: '向助手提问' })).toHaveValue('「CHILLER-01」最近 24 小时的运行情况如何？当前读数是否有异常？');
 });
 
 test('missing hourly buckets break the device inspector 24h curve instead of bridging across an outage', async ({ page, gateway }) => {

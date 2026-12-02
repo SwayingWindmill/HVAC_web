@@ -33,15 +33,15 @@ export type {
 };
 
 const AUTO_CONTROL_ERROR_MESSAGE: Readonly<Record<string, string>> = {
-  STEP_UP_REQUIRED: '开启限时自动控制租约需要先完成两步验证。',
-  CONTROL_EXIT_FORBIDDEN: '你没有开启或撤回自动控制租约的权限，请联系管理员。',
-  AUTO_CONTROL_LEASE_REQUEST_INVALID: '填写的租约边界参数或原因不完整，请核对后重试。',
-  REGISTRY_MUTATION_INVALID: '填写的租约边界参数超出允许范围，请核对后重试。',
-  REGISTRY_REVISION_CONFLICT: '刚才有人修改过自动控制租约，已刷新最新状态，请确认后再试。',
-  REGISTRY_IDEMPOTENCY_CONFLICT: '同一条租约请求重复提交了，请刷新查看最新状态。',
-  RESOURCE_NOT_FOUND: '当前站点没有生效中的自动控制租约。',
-  REGISTRY_UNAVAILABLE: '自动控制租约服务暂时不可用，请稍后再试。',
-  REGISTRY_TIMEOUT: '自动控制租约服务响应超时，请稍后再试。',
+  STEP_UP_REQUIRED: '开启限时自动控制需要先完成两步验证。',
+  CONTROL_EXIT_FORBIDDEN: '当前账号没有开启或撤回自动控制授权的权限，请联系管理员。',
+  AUTO_CONTROL_LEASE_REQUEST_INVALID: '填写的授权范围参数或原因不完整，请核对后重试。',
+  REGISTRY_MUTATION_INVALID: '填写的授权范围参数超出允许范围，请核对后重试。',
+  REGISTRY_REVISION_CONFLICT: '自动控制授权已被他人修改，页面已刷新为最新状态，请确认后再试。',
+  REGISTRY_IDEMPOTENCY_CONFLICT: '同一条授权请求重复提交，请刷新查看最新状态。',
+  RESOURCE_NOT_FOUND: '当前站点没有生效中的自动控制授权。',
+  REGISTRY_UNAVAILABLE: '自动控制授权服务暂时不可用，请稍后再试。',
+  REGISTRY_TIMEOUT: '自动控制授权服务响应超时，请稍后再试。',
   COMMAND_UNAVAILABLE: '指令服务暂时不可用，请稍后再试。',
 };
 
@@ -73,8 +73,8 @@ async function send<T>(path: string, request: GatewayRequest<T>): Promise<T> {
   const code = result.kind === 'unavailable' ? undefined : result.problem.code;
   const reason = result.kind === 'unavailable' ? undefined : result.problem.reason;
   const fallback = result.kind === 'unavailable'
-    ? '自动控制租约服务暂时不可用，请稍后再试'
-    : '自动控制租约操作未能完成，请刷新后重试';
+    ? '自动控制授权服务暂时不可用，请稍后再试'
+    : '自动控制授权操作未能完成，请刷新后重试';
   throw new AutoControlRequestError(
     failureStatus(result),
     code,

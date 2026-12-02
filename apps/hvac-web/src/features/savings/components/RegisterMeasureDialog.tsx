@@ -122,9 +122,9 @@ function MeasureFields({ machines, onCancel, onRegistered }: {
         <Select value={form.watch('boundary')} onValueChange={(value) => form.setValue('boundary', value)}>
           <SelectTrigger id="measure-boundary" className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value={PLANT_METER}>冷站总电表（IPMVP 选项 C）</SelectItem>
+            <SelectItem value={PLANT_METER}>冷站总电表</SelectItem>
             {(metered.machines ?? []).map((machine) => (
-              <SelectItem key={machine.deviceId} value={machine.deviceId}>{machine.name} 电表（IPMVP 选项 B）</SelectItem>
+              <SelectItem key={machine.deviceId} value={machine.deviceId}>{machine.name} 电表</SelectItem>
             ))}
           </SelectContent>
         </Select>

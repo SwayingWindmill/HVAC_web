@@ -509,7 +509,7 @@ test('dictionary labels, transition metadata, quality reasons, and 6-metric KPI 
   assert.equal(counterQualityMeta('SUSPECT').label, '可疑');
   assert.equal(counterQualityMeta('INVALID').label, '无效');
   assert.equal(formatCounterQualityReasons([]), '—');
-  assert.equal(formatCounterQualityReasons(['ZERO_DROP', 'SPIKE']), '累计示数突降为零、单步增量超出功率上限');
+  assert.equal(formatCounterQualityReasons(['ZERO_DROP', 'SPIKE']), '累计示数突降为零、单次读数增加量超出功率上限');
 
   const kpis = buildCounterAuditKpiMetrics({
     totalSamples: 1200,

@@ -171,10 +171,10 @@ export function SystemsDevicesWorkspace() {
       />
 
       {registry.isError ? (
-        <p className="rounded-lg border border-destructive-soft bg-destructive-soft/40 px-4 py-3 text-sm text-destructive-text">设备清单暂时读不到：{registry.error.message}</p>
+        <p className="rounded-lg border border-destructive-soft bg-destructive-soft/40 px-4 py-3 text-sm text-destructive-text">设备清单暂时无法读取：{registry.error.message}</p>
       ) : null}
       {currentUnavailable ? (
-        <p className="rounded-lg border border-warning-soft bg-warning-soft/50 px-4 py-3 text-sm text-warning-text">当前读数暂时读不到；设备清单已加载，运行状态和读数暂不显示。</p>
+        <p className="rounded-lg border border-warning-soft bg-warning-soft/50 px-4 py-3 text-sm text-warning-text">当前读数暂时无法读取；设备清单已加载，运行状态和读数暂不显示。</p>
       ) : null}
 
       {loading ? <Skeleton className="h-96 rounded-xl" /> : null}

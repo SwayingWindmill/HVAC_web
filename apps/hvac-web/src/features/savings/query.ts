@@ -23,7 +23,7 @@ const REFUSALS: Record<string, string> = {
   SAVINGS_BASELINE_LOCKED: '已发布统计结果，对比基线已固定，不能重新计算',
   SAVINGS_MEASURE_STATE_CONFLICT: '措施当前状态不允许此操作，请刷新后重试',
   SAVINGS_REQUEST_INVALID: '填写的内容不完整或超出范围，请检查后重试',
-  SAVINGS_MANAGE_FORBIDDEN: '你没有管理本站节能项目的权限',
+  SAVINGS_MANAGE_FORBIDDEN: '当前账号没有管理本站节能项目的权限',
 };
 
 const path = (template: string, siteId: string, measureId?: string) =>
