@@ -29,7 +29,7 @@ export const energyText = (value: number | null) => (value === null ? '—' : va
 export type ReportHeader = Omit<PageSkeletonProps['header'], 'meta'>;
 
 /** What an archived report says of a figure only its owner keeps, worked out now. */
-export const NOT_ARCHIVED = '未存档，按当前记录现算';
+export const NOT_ARCHIVED = '未存档，按当前记录计算';
 
 /** A month or year total for the big-number strip: kWh up to six figures, MWh beyond, so the strip never overflows. */
 export function energyFigure(value: number | null): { readonly value: string | null; readonly unit: string } {
@@ -96,7 +96,7 @@ function EnergyTrend({ rows, unitLabel, emptyText }: { readonly rows: readonly T
           </ComposedChart>
         </ChartContainer>
       ) : (
-        <p className="grid h-28 place-items-center text-xs text-muted-foreground">没有能效数据</p>
+        <p className="grid h-28 place-items-center text-xs text-muted-foreground">无能效数据</p>
       )}
     </div>
   );
@@ -119,7 +119,7 @@ export function TrendPanel({ title, caption, rows, unitLabel, emptyText, crossGa
       <div className="flex flex-col gap-2 px-4 pt-3 pb-4">
         {crossGapKWh && crossGapKWh > 0 ? (
           <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-            另有跨缺口电量 {formatDecimal(crossGapKWh, 1)} kWh
+            另有中断后补计电量 {formatDecimal(crossGapKWh, 1)} kWh
             <InfoTip>{crossGapInfo}</InfoTip>
           </p>
         ) : null}
@@ -145,7 +145,7 @@ export function CopTrendPanel({ rows, caption }: { readonly rows: readonly Trend
             <Line dataKey="cop" stroke="var(--color-cop)" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
           </ComposedChart>
         </ChartContainer>
-      ) : <p className="grid h-36 place-items-center text-sm text-muted-foreground">没有能效数据</p>}
+      ) : <p className="grid h-36 place-items-center text-sm text-muted-foreground">无能效数据</p>}
     </Panel>
   );
 }
@@ -242,7 +242,7 @@ export function CostPanel({ caption, siteId, children, bills }: {
 }) {
   return (
     <Panel role="region" aria-label="电费构成" className="break-inside-avoid">
-      <PanelHeader title="电费去哪了" caption={caption} action={<PanelLink to="/energy-analysis/billing" search={{ site: siteId }}>电费结算</PanelLink>} />
+      <PanelHeader title="电费构成" caption={caption} action={<PanelLink to="/energy-analysis/billing" search={{ site: siteId }}>电费结算</PanelLink>} />
       {children}
       {bills}
     </Panel>
@@ -290,12 +290,12 @@ export function SavingsPanel({ siteId, totals, note, footer }: {
       <div className="flex flex-1 flex-col gap-3 px-4 pt-3 pb-4">
         {totals === null ? <Skeleton className="h-11" /> : (
           <dl className="flex flex-wrap gap-x-6 gap-y-3">
-            <Fact label="节省电费" info={`对比没做措施时的预计用电（按实际供冷量与气候调整）；${totals ? costBasis(totals) : '按分时电价计算'}`}>{verified ? `¥${formatDecimal(totals.avoidedCost, 0)}` : '—'}</Fact>
+            <Fact label="节省电费" info={`对比未实施措施时的预计用电（按实际供冷量与气候调整）；${totals ? costBasis(totals) : '按分时电价计算'}`}>{verified ? `¥${formatDecimal(totals.avoidedCost, 0)}` : '—'}</Fact>
             <Fact label="节电量">{verified ? <>{formatDecimal(totals.avoidedKWh, 0)}<Unit>kWh</Unit></> : '—'}</Fact>
             <Fact label="节电率" info="节电量 ÷（冷站同期用电 + 节电量）">{rate === null ? '—' : <>{formatDecimal(rate * 100, 1)}<Unit>%</Unit></>}</Fact>
           </dl>
         )}
-        {totals === undefined ? <p className="text-xs text-muted-foreground">节能统计暂时读不到</p> : totals && !verified ? <p className="text-xs text-muted-foreground">这段时间没有统计结果</p> : null}
+        {totals === undefined ? <p className="text-xs text-muted-foreground">节能统计暂时无法读取</p> : totals && !verified ? <p className="text-xs text-muted-foreground">该时段无统计结果</p> : null}
         {footer ? <div className="border-t border-divider pt-3 text-xs leading-5 text-muted-foreground">{footer}</div> : null}
       </div>
     </Panel>
@@ -373,7 +373,7 @@ export function FindingsPanel({ siteId, findings, unavailable, note }: {
         action={<PanelLink to="/operations/diagnostics" search={{ site: siteId }}>故障诊断</PanelLink>}
       />
       {findings ? (
-        findings.count === 0 ? <p className="grid flex-1 place-items-center px-4 py-8 text-sm text-muted-foreground">这段时间没有检出问题</p> : (
+        findings.count === 0 ? <p className="grid flex-1 place-items-center px-4 py-8 text-sm text-muted-foreground">该时段未检出问题</p> : (
           <ul className="flex flex-col px-4 py-1.5 tabular-nums">
             {shown.map(([title, count]) => (
               <li key={title} className="flex items-baseline justify-between gap-3 border-b border-divider py-2 text-sm last:border-b-0">
@@ -384,7 +384,7 @@ export function FindingsPanel({ siteId, findings, unavailable, note }: {
             {rest > 0 ? <li className="py-2 text-xs text-muted-foreground">另有 {formatDecimal(rest, 0)} 条其他结论</li> : null}
           </ul>
         )
-      ) : unavailable ? <p className="px-4 py-8 text-sm text-muted-foreground">诊断结论暂时读不到</p> : <div className="p-4"><Skeleton className="h-20" /></div>}
+      ) : unavailable ? <p className="px-4 py-8 text-sm text-muted-foreground">诊断结论暂时无法读取</p> : <div className="p-4"><Skeleton className="h-20" /></div>}
     </Panel>
   );
 }
@@ -459,7 +459,7 @@ export function EfficiencyAndAnchorsPanel({
     figures.push({ key: 'meanLoadRatio', label: '平均负荷率', value: formatDecimal(conditionAnchors.meanLoadRatio * 100, 1), unit: '%', info: '运行期间平均冷负荷率' });
   }
   if (isFiniteNum(conditionAnchors?.aiClosedLoopShare)) {
-    figures.push({ key: 'aiClosedLoopShare', label: 'AI 闭环运行时长占比', value: formatDecimal(conditionAnchors.aiClosedLoopShare * 100, 1), unit: '%', info: 'AI 闭环控制时段占比' });
+    figures.push({ key: 'aiClosedLoopShare', label: 'AI 自动控制运行时长占比', value: formatDecimal(conditionAnchors.aiClosedLoopShare * 100, 1), unit: '%', info: 'AI 自动控制时段占比' });
   }
 
   const hasMeterBalance = Boolean(

@@ -93,7 +93,7 @@ function heroParts(figures: SummaryFigures, costLabel: string, costMissing: stri
       key: 'electricity',
       label: '空调用电',
       ...energyFigure(figures.electricityKWh.current),
-      missingReason: '没有计量数据',
+      missingReason: '无计量数据',
       delta: against ? relativeChange(figures.electricityKWh.current, figures.electricityKWh.previous) : null,
       invert: true,
       baseline: baseline(figures.electricityKWh.previous, energyText(figures.electricityKWh.previous)),
@@ -215,7 +215,7 @@ function ArchivedMonthlyReport({ stored, span, header }: { readonly stored: Stor
   const before = previous.data?.report ?? null;
   const copEval = sanitizeReportedCop(report.cop, report.coolingKWh, report.electricityKWh);
   const rows: TrendRow[] = snapshotDays(report).map((row) => ({ ...row, cop: sanitizeReportedCop(row.cop).cop }));
-  const costMissing = report.energyCostStatus === 'NO_TARIFF' ? '站点没有购电电价' : '月内有时段没有电价';
+  const costMissing = report.energyCostStatus === 'NO_TARIFF' ? '站点未配置购电电价' : '月内部分时段无电价';
   const periods = report.tariffPeriods.map((period) => ({ code: period.code, energyKWh: period.electricityKWh, cost: period.costCNY, rate: period.electricityKWh > 0 ? period.costCNY / period.electricityKWh : 0 }));
   const demandCost = charges?.reduce((sum, charge) => sum + (charge.charge ?? 0), 0) ?? 0;
   const monthNumber = monthNumberOf(report.month);
@@ -237,14 +237,14 @@ function ArchivedMonthlyReport({ stored, span, header }: { readonly stored: Stor
           kicker={`${monthNumber} 月小结`}
           sentence={sentence}
           figures={heroFigures}
-          comparisonTitle={before ? `和 ${monthNumberOf(previousMonth)} 月比` : '和上月比'}
+          comparisonTitle={before ? `与 ${monthNumberOf(previousMonth)} 月对比` : '与上月对比'}
           comparisons={comparisons}
           comparisonEmpty={previous.isPending ? '读取上月存档…' : previous.isError ? '上月存档暂不可用，无法对比' : '上月未存档，无法对比'}
           footer={(
             <>
               <HeroFact label="供冷量" {...energyFigure(report.coolingKWh)} />
               <HeroFact label="日均用电" {...energyFigure(report.daysWithData ? report.electricityKWh / report.daysWithData : null)} />
-              <HeroFact label="最大需量" value={peakDemand ? formatDecimal(peakDemand.demandKW, 1) : null} unit={peakDemand ? `kW · ${range.format(new Date(peakDemand.at))}` : undefined} missingReason={meter ? '统计未满 15 分钟' : '没有总电表'} />
+              <HeroFact label="最大需量" value={peakDemand ? formatDecimal(peakDemand.demandKW, 1) : null} unit={peakDemand ? `kW · ${range.format(new Date(peakDemand.at))}` : undefined} missingReason={meter ? '统计未满 15 分钟' : '未配置总电表'} />
             </>
           )}
         />
@@ -263,7 +263,7 @@ function ArchivedMonthlyReport({ stored, span, header }: { readonly stored: Stor
           {report.energyCostCNY !== null ? (
             <CostBreakdown periods={periods} charges={charges} chargesNote={`需量电费${NOT_ARCHIVED}`} energyKWh={report.electricityKWh} />
           ) : (
-            <CostMissing>{costMissing}，存档未计电费{demandCost ? `；需量电费现算 ${formatDecimal(demandCost, 0)} 元` : ''}。</CostMissing>
+            <CostMissing>{costMissing}，存档未计电费{demandCost ? `；需量电费按当前记录计算 ${formatDecimal(demandCost, 0)} 元` : ''}。</CostMissing>
           )}
         </CostPanel>
       )}
@@ -283,7 +283,7 @@ function ArchivedMonthlyReport({ stored, span, header }: { readonly stored: Stor
           </DetailRow>
         </>
       )}
-      footnote={<>生成于 {generated} · 用能、能效、电度电费、节能与诊断取自月结存档，之后数据再变化也不会改变；需量、告警与工单{NOT_ARCHIVED}{meter ? '' : '（站点没有总电表，没有需量）'}{(report.crossGapElectricityKWh ?? 0) > 0 ? `；空调用电含跨缺口电量 ${formatDecimal(report.crossGapElectricityKWh!, 1)} kWh` : ''}。正式电费以供电局结算为准。</>}
+      footnote={<>生成于 {generated} · 用能、能效、电度电费、节能与诊断取自月结存档，之后数据再变化也不会改变；需量、告警与工单{NOT_ARCHIVED}{meter ? '' : '（站点未配置总电表，无需量数据）'}{(report.crossGapElectricityKWh ?? 0) > 0 ? `；空调用电含中断后补计电量 ${formatDecimal(report.crossGapElectricityKWh!, 1)} kWh` : ''}。正式电费以供电局结算为准。</>}
     />
   );
 }
@@ -303,7 +303,7 @@ function LiveSavings({ siteId, month, span, timeZone }: { readonly siteId: strin
       siteId={siteId}
       totals={pending ? null : failed ? undefined : summary.data.totals}
       note={span.complete ? `本月 ${span.days} 天` : '每天 02:00 统计前一天'}
-      footer={pending || failed ? undefined : active.length === 0 ? '本月没有实施中的节能措施。' : (
+      footer={pending || failed ? undefined : active.length === 0 ? '本月无实施中的节能措施。' : (
         <ul className="flex flex-col gap-1">
           {active.map((measure) => (
             <li key={measure.id} className="flex items-baseline justify-between gap-3">
@@ -333,8 +333,8 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
   );
 
   const meta: ReactNode = !span.complete
-    ? <PageMeta dot="live">本月进行中 · 统计到当前</PageMeta>
-    : <PageMeta dot="warning">{archiveUnavailable ? '存档暂时读不到' : '还没有存档'} · 按当前记录现算</PageMeta>;
+    ? <PageMeta dot="live">本月进行中 · 统计至当前</PageMeta>
+    : <PageMeta dot="warning">{archiveUnavailable ? '存档暂时无法读取' : '未存档'} · 按当前记录计算</PageMeta>;
 
   if (energy.isPending) return <MonthLoading header={header} />;
   if (energy.isError || !energy.data || !costs) {
@@ -345,7 +345,7 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
           <Panel role="region" aria-label="小结">
             <PanelHeader title="小结" />
             <div className="flex h-80 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-              报告所需的能耗数据暂时读不到
+              报告所需的能耗数据暂时无法读取
               <Button type="button" variant="outline" size="sm" onClick={() => void energy.refetch()}><RefreshCw data-icon="inline-start" aria-hidden="true" />重试</Button>
             </div>
           </Panel>
@@ -362,7 +362,7 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
   // As the archive does: a month with electricity no Tariff period covers has no energy cost.
   const priced = cost.unpricedKWh === 0 && cost.energyKWh > 0;
   const previousPriced = costs.previous.unpricedKWh === 0 && costs.previous.energyKWh > 0;
-  const costMissing = cost.energyKWh > 0 && cost.unpricedKWh >= cost.energyKWh ? '站点没有购电电价' : '月内有时段没有电价';
+  const costMissing = cost.energyKWh > 0 && cost.unpricedKWh >= cost.energyKWh ? '站点未配置购电电价' : '月内部分时段无电价';
   // Every day of the month, so days without metering show as gaps.
   const byLabel = new Map(current.rows.map((row) => [row.label.split(' ')[0], row]));
   const monthNumber = monthNumberOf(month);
@@ -412,14 +412,14 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
           kicker={span.complete ? `${monthNumber} 月小结` : `${monthNumber} 月到目前`}
           sentence={sentence}
           figures={heroFigures}
-          comparisonTitle={span.complete ? `和 ${monthNumberOf(previousMonthOf(month))} 月比` : '和上月同期比'}
+          comparisonTitle={span.complete ? `与 ${monthNumberOf(previousMonthOf(month))} 月对比` : '与上月同期对比'}
           comparisons={comparisons}
-          comparisonEmpty="上月没有数据，无法对比"
+          comparisonEmpty="上月无数据，无法对比"
           footer={(
             <>
               <HeroFact label="供冷量" {...energyFigure(current.coolingKWh)} />
               <HeroFact label="日均用电" {...energyFigure(days.length ? (current.electricityKWh ?? 0) / days.length : null)} />
-              <HeroFact label="最大需量" value={peakDemand ? formatDecimal(peakDemand.demandKW, 1) : null} unit={peakDemand ? `kW · ${range.format(new Date(peakDemand.at))}` : undefined} missingReason={meter ? '统计未满 15 分钟' : '没有总电表'} />
+              <HeroFact label="最大需量" value={peakDemand ? formatDecimal(peakDemand.demandKW, 1) : null} unit={peakDemand ? `kW · ${range.format(new Date(peakDemand.at))}` : undefined} missingReason={meter ? '统计未满 15 分钟' : '未配置总电表'} />
             </>
           )}
         />
@@ -435,13 +435,13 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
         />
       )}
       cost={(
-        <CostPanel siteId={site.id} caption={tariff.data ? `${tariff.data.displayName} · 估算` : '站点还没有配置电价'} bills={<ConfirmedUtilityBills siteId={site.id} month={month} />}>
+        <CostPanel siteId={site.id} caption={tariff.data ? `${tariff.data.displayName} · 估算` : '站点未配置电价'} bills={<ConfirmedUtilityBills siteId={site.id} month={month} />}>
           {priced ? (
             <CostBreakdown periods={periods} charges={charges} energyKWh={cost.energyKWh} />
           ) : tariff.data === null ? (
             <CostMissing>为站点的电网进线发布电价后，报告按峰平谷单价与需量电价估算电费。</CostMissing>
           ) : (
-            <CostMissing>{costMissing}：有 {formatDecimal(cost.unpricedKWh, 0)} kWh 没有电价，电度电费未计。</CostMissing>
+            <CostMissing>{costMissing}：有 {formatDecimal(cost.unpricedKWh, 0)} kWh 无电价，电度电费未计。</CostMissing>
           )}
         </CostPanel>
       )}
@@ -458,7 +458,7 @@ function LiveMonthlyReport({ month, span, header, archiveUnavailable }: { readon
           <FindingsPanel siteId={site.id} findings={findings.data ? findingSummary(findings.data, span.from, span.to) : null} unavailable={findings.isError} />
         </DetailRow>
       )}
-      footnote={<>{span.complete ? '' : '本月结束后的 1 日 03:00 存档。'}空调用电、供冷量取自空调总电表和冷量表的有效读数；电费按每段用电所在时段当时生效的分时电价估算{current.crossGapElectricityKWh > 0 ? `，含跨缺口电量 ${formatDecimal(current.crossGapElectricityKWh, 1)} kWh` : ''}；需量按 15 分钟平均功率计，正式电费以供电局结算为准。</>}
+      footnote={<>{span.complete ? '' : '本月结束后的 1 日 03:00 存档。'}空调用电、供冷量取自空调总电表和冷量表的有效读数；电费按每段用电所在时段当时生效的分时电价估算{current.crossGapElectricityKWh > 0 ? `，含中断后补计电量 ${formatDecimal(current.crossGapElectricityKWh, 1)} kWh` : ''}；需量按 15 分钟平均功率计，正式电费以供电局结算为准。</>}
     />
   );
 }

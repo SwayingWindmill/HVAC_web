@@ -177,7 +177,7 @@ test('the summary sentence leads with cost, names the baseline, and tones each c
     cop: { current: 2.88, previous: 2.65 },
     previousLabel: '8 月',
   });
-  assert.equal(text(parts), '电费 ¥60,259，比 8 月少 7.1%；供冷多了 2.1%，用电少了 6.0%；综合能效升到 2.88。');
+  assert.equal(text(parts), '电费 ¥60,259，较 8 月减少 7.1%；供冷增加 2.1%，用电减少 6.0%；综合能效提升至 2.88。');
   assert.deepEqual(parts.filter((part) => part.tone).map((part) => part.tone), ['better', 'better', 'better']);
 
   // Without a Tariff or a month to compare, it says what there is and claims no change.
@@ -194,7 +194,7 @@ test('the summary sentence leads with cost, names the baseline, and tones each c
     coolingKWh: { current: null, previous: null },
     cop: { current: null, previous: null },
     previousLabel: '上月同期',
-  })), '这段时间没有计量数据。');
+  })), '该时段无计量数据。');
 });
 
 test('a month calendar starts on Monday and keeps every day, metered or not', () => {

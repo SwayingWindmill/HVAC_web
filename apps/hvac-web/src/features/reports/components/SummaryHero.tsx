@@ -125,7 +125,7 @@ export function SummaryHero({ kicker, sentence, figures, comparisonTitle, compar
             {comparisonTitle}
             {comparisons ? (
               <span className="ml-auto flex items-center gap-3 font-normal">
-                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" aria-hidden="true" />这一期</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" aria-hidden="true" />本期</span>
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-5" aria-hidden="true" />上一期</span>
               </span>
             ) : null}

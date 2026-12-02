@@ -17,7 +17,7 @@ import { HeroFact, SummaryHero, type HeroFigure } from './SummaryHero';
 
 const siteRoute = getRouteApi('/_app/_site');
 
-const SOURCE_LABEL: Record<YearRow['source'], string> = { snapshot: '已存档', live: '现算', none: '无数据' };
+const SOURCE_LABEL: Record<YearRow['source'], string> = { snapshot: '已存档', live: '按当前记录计算', none: '无数据' };
 const CROSS_GAP_INFO = '累计读数间隔超过 1 小时的恢复电量：已计入对应月份与全年空调用电及电度电费';
 
 const headCell = 'h-9 border-b border-divider px-4 text-xs font-medium whitespace-nowrap text-muted-foreground';
@@ -39,7 +39,7 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
           <Panel role="region" aria-label="逐月用电与能效">
             <PanelHeader title="逐月用电与能效" />
             <div className="flex h-80 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-              年度报告所需的数据暂时读不到
+              年度报告所需的数据暂时无法读取
               <Button
                 type="button"
                 variant="outline"
@@ -90,8 +90,8 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
   });
   if (peak?.electricityKWh) sentence.splice(sentence.length - 1, 0, { text: `；用电最多的是 ${Number(peak.month.slice(5, 7))} 月` });
   const figures: HeroFigure[] = [
-    { key: 'cost', label: '电度电费', value: totals.energyCost === null ? null : `¥${formatDecimal(totals.energyCost, 0)}`, missingReason: '有月份没有电价，全年未计', baseline: monthlyCost(totals.energyCost), info: '各月分时电度电费合计，不含需量电费；正式电费以供电局结算为准' },
-    { key: 'electricity', label: '空调用电', ...energyFigure(totals.electricityKWh), missingReason: '全年没有计量数据', baseline: monthly(totals.electricityKWh) },
+    { key: 'cost', label: '电度电费', value: totals.energyCost === null ? null : `¥${formatDecimal(totals.energyCost, 0)}`, missingReason: '部分月份无电价，全年未计', baseline: monthlyCost(totals.energyCost), info: '各月分时电度电费合计，不含需量电费；正式电费以供电局结算为准' },
+    { key: 'electricity', label: '空调用电', ...energyFigure(totals.electricityKWh), missingReason: '全年无计量数据', baseline: monthly(totals.electricityKWh) },
     { key: 'cop', label: '综合能效 COP', value: totals.cop === null ? null : formatDecimal(totals.cop, 2), missingReason: '供冷量或用电不全', baseline: '全年供冷量 ÷ 全年空调用电' },
   ];
 
@@ -101,7 +101,7 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
         ...header,
         meta: liveMonths === 0 && archived.length > 0
           ? <PageMeta icon={<Archive aria-hidden="true" />}>全年已存档</PageMeta>
-          : <PageMeta dot={running ? 'live' : 'idle'}>{archived.length} 个月已存档 · {liveMonths} 个月现算</PageMeta>,
+          : <PageMeta dot={running ? 'live' : 'idle'}>{archived.length} 个月已存档 · {liveMonths} 个月按当前记录计算</PageMeta>,
       }}
       main={(
         <SummaryHero
@@ -132,7 +132,7 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
           caption={lastMonth === 0 ? '本年尚未开始' : `1 月至 ${lastMonth} 月${running ? '（本月进行中）' : ''}${peak?.electricityKWh ? ` · 最多 ${Number(peak.month.slice(5, 7))} 月 ${energyText(peak.electricityKWh)}` : ''}`}
           rows={rows.map((row) => ({ label: `${Number(row.month.slice(5, 7))}月`, electricityKWh: row.electricityKWh === null ? null : Math.round(row.electricityKWh), cop: row.cop === null ? null : Number(row.cop.toFixed(2)) }))}
           unitLabel="空调用电 · kWh（每月）"
-          emptyText="这一年没有用电与能效数据"
+          emptyText="该年度无用电与能效数据"
           crossGapKWh={totals.crossGapElectricityKWh}
           crossGapInfo={CROSS_GAP_INFO}
         />
@@ -171,7 +171,7 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
             </div>
           </Panel>
           <ReportFootnote>
-            已存档的月份取自月结后保存的结果，其余月份按当前记录现算；电度电费按每段用电所在时段的分时电价计算，不含需量电费，正式电费以结算为准。节能与诊断只合计已存档月份。
+            已存档的月份取自月结后保存的结果，其余月份按当前记录计算；电度电费按每段用电所在时段的分时电价计算，不含需量电费，正式电费以结算为准。节能与诊断只合计已存档月份。
           </ReportFootnote>
         </div>
       )}

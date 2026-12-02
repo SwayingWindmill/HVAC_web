@@ -1,10 +1,10 @@
 # Energy reports
 
-The `/reports` route lays out monthly and annual printable energy, TOU cost, operations, and verified-savings reports from either archived `report-service` snapshots (`已存档`) or live owner queries (`未存档，按当前记录现算`).
+The `/reports` route lays out monthly and annual printable energy, TOU cost, operations, and verified-savings reports from either archived `report-service` snapshots (`已存档`) or live owner queries (`未存档，按当前记录计算`).
 
 ## Sub-features
 
-- `reports-live-month` sums daily priced electricity, cooling, TOU periods, unpriced warnings (`有 100 kWh 没有电价，电度电费未计`), operations, and savings when no snapshot is archived.
+- `reports-live-month` sums daily priced electricity, cooling, TOU periods, unpriced warnings (`有 100 kWh 无电价，电度电费未计`), operations, and savings when no snapshot is archived.
 - `reports-archived-snapshot` reads closed-month snapshots (`/api/v1/sites/{siteId}/reports/monthly/{month}`) cleanly without issuing redundant `/api/v1/analytics/energy-series` queries.
 - `reports-annual-summary` switches to `view=year&year=2026` (`逐月明细`) displaying mixed archived (`已存档`) and live rows across 12 months.
 
@@ -23,4 +23,4 @@ Preconditions:
 
 ## Gotchas
 
-- Closed months lacking a snapshot stay live-computed; verify both `已存档` and `未存档，按当前记录现算` copy on archived views because some comparative fields (e.g. previous-month delta) fall back honestly when prior snapshots do not exist.
+- Closed months lacking a snapshot stay live-computed; verify both `已存档` and `未存档，按当前记录计算` copy on archived views because some comparative fields (e.g. previous-month delta) fall back honestly when prior snapshots do not exist.
