@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 386,
+  "maxTotal": 372,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -36,8 +36,6 @@
     "apps/hvac-web/src/features/control/components/DeviceFaceplate.tsx": 8,
     "apps/hvac-web/src/features/control/components/PlantSwissTable.tsx": 3,
     "apps/hvac-web/src/features/control/components/PlantTopologyCanvas.tsx": 6,
-    "apps/hvac-web/src/features/diagnostics/components/DiagnosticsWorkspace.tsx": 7,
-    "apps/hvac-web/src/features/diagnostics/components/FindingDetail.tsx": 7,
     "apps/hvac-web/src/features/diagnostics/components/WaveformCaptureChartDialog.tsx": 1,
     "apps/hvac-web/src/features/energy-analysis/consumption/components/LayeredEfficiencyStrip.tsx": 3,
     "apps/hvac-web/src/features/integrations/components/ConcentratorEidSection.tsx": 1,
