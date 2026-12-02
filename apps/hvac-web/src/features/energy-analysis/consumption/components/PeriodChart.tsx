@@ -17,7 +17,7 @@ import {
 } from "../model";
 import type { useEnergyComparison } from "../query";
 
-export type ConsumptionMetric = "electricityKWh" | "coolingKWh" | "cop" | "cost";
+export type ConsumptionMetric = "electricityKWh" | "coolingKWh" | "cop";
 export type Comparison = NonNullable<ReturnType<typeof useEnergyComparison>["data"]>;
 
 /** Each bucket as the owner priced it, the previous period's lined up with the current one's. */
@@ -35,7 +35,6 @@ export const GRANULARITY_COPY: Readonly<Record<Granularity, {
   readonly peakLabel: string;
   readonly averageLabel: string;
   readonly coolingAverageLabel: string;
-  readonly costAverageLabel: string;
   readonly incompleteScope: string;
   readonly crossGapNote: string;
 }>> = {
@@ -45,7 +44,6 @@ export const GRANULARITY_COPY: Readonly<Record<Granularity, {
     peakLabel: "用电最高时段",
     averageLabel: "每小时平均",
     coolingAverageLabel: "每小时平均供冷",
-    costAverageLabel: "每小时平均电费",
     incompleteScope: "所选时段内部分小时",
     crossGapNote: "期间内另有跨缺口恢复电量已计入上方总量与分时电费，不摊入逐时明细",
   },
@@ -55,7 +53,6 @@ export const GRANULARITY_COPY: Readonly<Record<Granularity, {
     peakLabel: "最高用电日",
     averageLabel: "日均用电",
     coolingAverageLabel: "日均供冷",
-    costAverageLabel: "日均电费",
     incompleteScope: "所选时段内部分日期",
     crossGapNote: "期间内另有跨缺口恢复电量已计入上方总量与分时电费，不摊入每日明细",
   },
@@ -65,30 +62,28 @@ export const GRANULARITY_COPY: Readonly<Record<Granularity, {
     peakLabel: "最高用电月",
     averageLabel: "月均用电",
     coolingAverageLabel: "月均供冷",
-    costAverageLabel: "月均电费",
     incompleteScope: "所选时段内部分月份",
     crossGapNote: "",
   },
 };
 
 const CHART_TITLE: Readonly<Record<Granularity, Readonly<Record<ConsumptionMetric, string>>>> = {
-  hour: { electricityKWh: "每小时空调用电", coolingKWh: "每小时供冷量", cop: "逐时综合能效走势", cost: "每小时估算电费" },
-  day: { electricityKWh: "每日空调用电", coolingKWh: "每日供冷量", cop: "每日综合能效走势", cost: "每日估算电费" },
-  month: { electricityKWh: "每月空调用电", coolingKWh: "每月供冷量", cop: "每月综合能效走势", cost: "每月估算电费" },
+  hour: { electricityKWh: "每小时空调用电", coolingKWh: "每小时供冷量", cop: "逐时综合能效走势" },
+  day: { electricityKWh: "每日空调用电", coolingKWh: "每日供冷量", cop: "每日综合能效走势" },
+  month: { electricityKWh: "每月空调用电", coolingKWh: "每月供冷量", cop: "每月综合能效走势" },
 };
 
 /**
- * The chart's unit for the selected metric. Large buckets step up (kWh → MWh, 元 → 万元) so the y-axis keeps
+ * The chart's unit for the selected metric. Large buckets step up (kWh → MWh) so the y-axis keeps
  * short ticks instead of clipping seven-digit labels.
  */
 function chartUnit(metric: ConsumptionMetric, largest: number): { readonly divisor: number; readonly unit: string } {
   if (metric === "cop") return { divisor: 1, unit: "COP" };
-  if (metric === "cost") return largest >= 100_000 ? { divisor: 10_000, unit: "万元" } : { divisor: 1, unit: "元" };
   return largest >= 10_000 ? { divisor: 1000, unit: "MWh" } : { divisor: 1, unit: "kWh" };
 }
 
 const COMPARE_KEY: Readonly<Record<ConsumptionMetric, string>> = {
-  electricityKWh: "previousElectricityKWh", coolingKWh: "previousCoolingKWh", cop: "previousCop", cost: "previousCost",
+  electricityKWh: "previousElectricityKWh", coolingKWh: "previousCoolingKWh", cop: "previousCop",
 };
 
 /** Energy in kWh, or in MWh once `scale` (the largest figure shown beside it) reaches 10,000 kWh. */
@@ -119,12 +114,12 @@ function peakOf<T>(entries: readonly T[], value: (entry: T) => number): T | null
 }
 
 /**
- * The page's anchor: four metric tabs (electricity, cooling, efficiency, estimated cost) that each answer
- * "how much, compared with the same span before", driving one bar chart of the period bucket by bucket.
+ * The page's anchor: three metric tabs (electricity, cooling, efficiency) that each answer
+ * "how much, compared with the same span before", driving one bar chart of the period bucket by bucket with
+ * the span before marked over each bar. The estimated cost has its own card beside the chart.
  */
-export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetricChange, timeZone }: {
+export function PeriodChart({ comparison, previousLabel, metric, onMetricChange, timeZone }: {
   readonly comparison: Comparison;
-  readonly pricing: Pricing | null;
   readonly previousLabel: string;
   readonly metric: ConsumptionMetric;
   readonly onMetricChange: (metric: ConsumptionMetric) => void;
@@ -155,11 +150,9 @@ export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetr
     previousElectricityKWh: bucket.previousElectricityKWh,
     previousCoolingKWh: bucket.previousCoolingKWh,
     previousCop: bucket.previousCop === null ? null : Number(bucket.previousCop.toFixed(2)),
-    previousCost: pricing?.previousByLabel.get(bucket.label)?.total ?? null,
     ...split(bucket, "electricityKWh", bucket.electricityKWh),
     ...split(bucket, "coolingKWh", bucket.coolingKWh),
     ...split(bucket, "cop", bucket.cop === null ? null : Number(bucket.cop.toFixed(2))),
-    ...split(bucket, "cost", pricing?.byLabel.get(bucket.label)?.total ?? null),
   }));
 
   const electricityCaption = current.missingMeters.length > 0
@@ -172,9 +165,6 @@ export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetr
     : current.missingMeters.length > 0 || current.incompleteBuckets > 0
       ? <Warn title={current.missingMeters.length > 0 ? `缺 ${missingAll}，综合能效可能偏高` : undefined}>能效可能偏高</Warn>
       : `${previousLabel} ${previous.cop === null ? "—" : formatDecimal(previous.cop, 2)}`;
-
-  const pricedKWh = pricing ? pricing.current.energyKWh - pricing.current.unpricedKWh : 0;
-  const previousPricedKWh = pricing ? pricing.previous.energyKWh - pricing.previous.unpricedKWh : 0;
 
   const metrics: MetricTab<ConsumptionMetric>[] = [
     {
@@ -197,13 +187,6 @@ export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetr
       delta: relativeChange(current.cop, previous.cop),
       caption: copCaption,
     },
-    ...(pricing ? [{
-      key: "cost", label: "估算电费", compareKey: "previousCost", partialKey: "costPartial", info: "按站点电价估算，正式电费以结算为准",
-      value: pricedKWh > 0 ? `¥${formatDecimal(pricing.current.total, 0)}` : null,
-      fractionDigits: 0, invertDelta: true,
-      delta: pricedKWh > 0 && previousPricedKWh > 0 ? relativeChange(pricing.current.total, pricing.previous.total) : null,
-      caption: pricedKWh > 0 ? `均价 ${formatDecimal(pricing.current.total / pricedKWh, 3)} 元/kWh` : "暂无计量数据",
-    } satisfies MetricTab<ConsumptionMetric>] : []),
   ];
   const active = metrics.find((candidate) => candidate.key === metric) ?? metrics[0];
   const seriesKeys = [active.key, `${active.key}Partial`, COMPARE_KEY[active.key]];
@@ -238,17 +221,7 @@ export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetr
       const values = current.rows.map((row) => row.cop).filter((value): value is number => value !== null);
       return values.length > 0 ? <Fact label="波动范围" value={`${formatDecimal(Math.min(...values), 2)} – ${formatDecimal(Math.max(...values), 2)} COP`} /> : null;
     }
-    const costs = pricing
-      ? buckets.map((bucket) => ({ label: bucket.label, cost: pricing.byLabel.get(bucket.label)?.total ?? null }))
-        .filter((entry): entry is { label: string; cost: number } => entry.cost !== null && entry.cost > 0)
-      : [];
-    const peak = peakOf(costs, (entry) => entry.cost);
-    return (
-      <>
-        {peak ? <Fact label="电费最高" at={peak.label} value={`¥${formatDecimal(peak.cost, 0)}`} /> : null}
-        {costs.length > 0 ? <Fact label={copy.costAverageLabel} value={`¥${formatDecimal(costs.reduce((sum, entry) => sum + entry.cost, 0) / costs.length, 0)}`} /> : null}
-      </>
-    );
+    return null;
   })();
 
   return (
@@ -260,14 +233,15 @@ export function PeriodChart({ comparison, pricing, previousLabel, metric, onMetr
       selected={active.key}
       onSelectedChange={onMetricChange}
       color="var(--chart-1)"
-      compareColor="var(--chart-5)"
+      compareColor="var(--muted-foreground)"
       compareLabel={previousLabel}
       chartType="bar"
+      compareStyle="tick"
       onPointClick={(index) => setPicked(buckets[index]?.label ?? null)}
       showYAxis
       showLegend
       yDomain="zero"
-      chartClassName="h-[280px]"
+      chartClassName="h-[340px]"
       empty="所选时段暂无计量数据"
       metrics={metrics}
       chartTitle={(

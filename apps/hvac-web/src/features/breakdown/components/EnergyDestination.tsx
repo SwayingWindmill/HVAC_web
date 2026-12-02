@@ -1,5 +1,5 @@
 import { Workflow } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Layer, Rectangle, Sankey, type SankeyNodeProps } from 'recharts';
 import { Panel, PanelHeader } from '@/blocks/panel';
 import { InfoTip } from '@/components/info-tip';
@@ -19,14 +19,14 @@ import type { useEnergyBreakdown } from '../query';
 // subsystem and machine, each machine's share against the period before, and each category's
 // energy bucket by bucket.
 
-const CATEGORY_LABEL: Readonly<Record<EquipmentCategory, string>> = {
+export const CATEGORY_LABEL: Readonly<Record<EquipmentCategory, string>> = {
   CHILLER: '冷水机组',
   CHILLED_WATER_PUMP: '冷冻水泵',
   COOLING_WATER_PUMP: '冷却水泵',
   COOLING_TOWER: '冷却塔',
 };
 
-const CATEGORY_COLOR: Readonly<Record<EquipmentCategory | 'UNALLOCATED', string>> = {
+export const CATEGORY_COLOR: Readonly<Record<EquipmentCategory | 'UNALLOCATED', string>> = {
   CHILLER: 'var(--chart-1)',
   CHILLED_WATER_PUMP: 'var(--chart-2)',
   COOLING_WATER_PUMP: 'var(--chart-3)',
@@ -41,7 +41,7 @@ const SUBSYSTEMS: readonly { name: string; categories: readonly EquipmentCategor
   { name: '散热系统', categories: ['COOLING_TOWER'] },
 ];
 
-const UNALLOCATED = '未单独计量';
+export const UNALLOCATED = '未单独计量';
 
 const chartConfig = Object.fromEntries(
   EQUIPMENT_ORDER.map((category) => [category, { label: CATEGORY_LABEL[category], color: CATEGORY_COLOR[category] }]),
@@ -211,44 +211,63 @@ function ShareBar({ share, color }: { readonly share: number; readonly color: st
   );
 }
 
+/**
+ * The 用电去向 frame: a panel of its own, or bare inside a page's detail tabs (no border inside a border),
+ * where the caption leads the content instead of sitting in a title bar.
+ */
+function Frame({ bare, title, caption, children }: { readonly bare: boolean; readonly title: ReactNode; readonly caption?: ReactNode; readonly children: ReactNode }) {
+  if (bare) {
+    return (
+      <div role="region" aria-label="用电去向">
+        {caption ? <p className="px-4 pt-3 text-xs text-muted-foreground">{caption}</p> : null}
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Panel aria-label="用电去向">
+      <PanelHeader title={title} caption={caption} />
+      {children}
+    </Panel>
+  );
+}
+
 /** The 用电去向 panel: the flow from the total meter and each machine's energy beside the period before. */
-export function EnergyDestination({ result, previousLabel }: { readonly result: BreakdownResult; readonly previousLabel: string }) {
+export function EnergyDestination({ result, previousLabel, bare = false }: { readonly result: BreakdownResult; readonly previousLabel: string; readonly bare?: boolean }) {
   const { machines, registry, query, previous } = result;
   const breakdown = query.data;
   if (registry.isPending || (machines !== null && machines.length > 0 && query.isPending)) return <Skeleton className="h-[400px] rounded-xl" />;
   if (machines !== null && machines.length === 0) {
     return (
-      <Panel aria-label="用电去向">
-        <PanelHeader title="用电去向" />
+      <Frame bare={bare} title="用电去向">
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Workflow className="size-[18px]" aria-hidden="true" /></span>
-          <p className="text-sm font-semibold">冷站没有登记用电设备</p>
+          <p className="text-sm font-semibold">冷站未登记用电设备</p>
           <p className="text-xs text-muted-foreground">冷机、水泵与冷却塔登记并接入设备电表后，这里按设备统计用电</p>
         </div>
-      </Panel>
+      </Frame>
     );
   }
   if (query.isError || !breakdown) {
     return (
-      <Panel aria-label="用电去向">
-        <PanelHeader title="用电去向" />
+      <Frame bare={bare} title="用电去向">
         <div className="flex flex-col items-start gap-2 px-5 py-8">
-          <p className="text-sm font-semibold">各设备用电暂时读不到</p>
+          <p className="text-sm font-semibold">暂时无法获取各设备用电</p>
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button>
         </div>
-      </Panel>
+      </Frame>
     );
   }
   const before = new Map((previous.data?.items ?? []).map((item) => [item.deviceId, item.energyKWh]));
   const whole = breakdown.totalKWh ?? breakdown.subMeteredKWh;
   return (
-    <Panel aria-label="用电去向">
-      <PanelHeader
-        title={<span className="flex items-center gap-1.5">用电去向<InfoTip>空调总电表的用电流向各设备；各设备电表没覆盖的部分记为未单独计量</InfoTip></span>}
-        caption={breakdown.unallocatedKWh !== null && breakdown.unallocatedKWh < 0
+    <Frame
+      bare={bare}
+      title={<span className="flex items-center gap-1.5">用电去向<InfoTip>空调总电表的用电流向各设备；各设备电表没覆盖的部分记为未单独计量</InfoTip></span>}
+      caption={breakdown.unallocatedKWh !== null && breakdown.unallocatedKWh < 0
           ? `各设备电表合计比总电表多 ${kWh(-breakdown.unallocatedKWh)}`
           : `空调总用电 ${breakdown.totalKWh === null ? '—' : kWh(breakdown.totalKWh)} · 设备电表合计 ${kWh(breakdown.subMeteredKWh)}`}
-      />
+    >
       <div className="px-5 pt-3" role="region" aria-label="能流">
         <EnergyFlow breakdown={breakdown} />
       </div>
@@ -278,7 +297,7 @@ export function EnergyDestination({ result, previousLabel }: { readonly result: 
           })}
           {breakdown.unmetered.map((machine) => (
             <TableRow key={machine.deviceId}>
-              <TableCell className="pl-5"><MachineCell name={machine.name} note={`${CATEGORY_LABEL[machine.category]} · 没有电表，用电计入未单独计量`} color="var(--muted)" /></TableCell>
+              <TableCell className="pl-5"><MachineCell name={machine.name} note={`${CATEGORY_LABEL[machine.category]} · 未接电表，用电计入未单独计量`} color="var(--muted)" /></TableCell>
               <TableCell className="text-right">{dash}</TableCell>
               <TableCell>{dash}</TableCell>
               <TableCell className="text-right">{dash}</TableCell>
@@ -296,7 +315,7 @@ export function EnergyDestination({ result, previousLabel }: { readonly result: 
           ) : null}
         </TableBody>
       </Table>
-    </Panel>
+    </Frame>
   );
 }
 

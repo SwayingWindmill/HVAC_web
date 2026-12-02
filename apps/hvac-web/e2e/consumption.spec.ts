@@ -21,28 +21,29 @@ test('energy consumption compares the period with the same span before it, per S
   // Every hour was read, so there is no status row; the page stays quiet.
   await expect(page.getByTestId('consumption-incomplete-notice')).toHaveCount(0);
 
-  // The owner prices each hour: 10:00 and 13:00 in peak periods, 11:00 and 12:00 in a flat one,
-  // and 100 kWh of 13:00 that no Tariff period covers stays unpriced rather than free.
-  const estimate = energy.getByRole('tab', { name: /估算电费/ });
-  await expect(estimate).toContainText('¥745');
-  await expect(estimate).toContainText('均价 0.910 元/kWh');
+  // Beside the chart, the cost card. The owner prices each hour: 10:00 and 13:00 in peak periods, 11:00 and
+  // 12:00 in a flat one, and 100 kWh of 13:00 that no Tariff period covers stays unpriced rather than free.
+  await expect(energy.getByRole('tab', { name: /估算电费/ })).toHaveCount(0);
+  const cost = page.getByRole('region', { name: '估算电费' });
+  await expect(cost).toContainText('两部制分时电价');
+  await expect(cost).toContainText('¥745');
+  await expect(cost).toContainText('0.910 元/kWh');
+  const periods = cost.getByRole('table', { name: '分时段电费' }).getByRole('row');
+  await expect(periods.filter({ hasText: '峰' }).first()).toContainText('325 kWh');
+  await expect(periods.filter({ hasText: '峰' }).first()).toContainText('¥390');
+  await expect(periods.filter({ hasText: '平' }).first()).toContainText('494 kWh');
+  await expect(periods.filter({ hasText: '平' }).first()).toContainText('¥356');
+  await expect(cost).toContainText('有 100 kWh 落在电价未覆盖的时段，未计入电费');
+
   const details = page.getByRole('region', { name: '能耗明细' });
   // Switching a tab further down the page keeps the reader's place instead of jumping to the top.
   await details.scrollIntoViewIfNeeded();
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);
-  await details.getByRole('tab', { name: '分时电费' }).click();
-  await expect(page).toHaveURL(/view=tou/);
-  // The tab's content may differ in height by a pixel or two; a jump to the top would read 0.
+  await details.getByRole('tab', { name: '用电去向' }).click();
+  await expect(page).toHaveURL(/view=flow/);
+  // The tab's content may differ in height; a jump to the top would read 0.
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 40);
-  await expect(details).toContainText('两部制分时电价');
-  const cost = details.getByRole('region', { name: '分时电费' });
-  const periods = cost.getByRole('table', { name: '分时段电费' }).getByRole('row');
-  await expect(periods.filter({ hasText: '峰' }).first()).toContainText('325kWh');
-  await expect(periods.filter({ hasText: '峰' }).first()).toContainText('¥390');
-  await expect(periods.filter({ hasText: '平' }).first()).toContainText('494kWh');
-  await expect(periods.filter({ hasText: '平' }).first()).toContainText('¥356');
-  await expect(cost).toContainText('有 100 kWh 落在电价未覆盖的时段，未计入电费');
 
   // Newest first; each hour's energy also lands in its tariff period's column.
   await details.getByRole('tab', { name: '逐时明细' }).click();
@@ -51,10 +52,11 @@ test('energy consumption compares the period with the same span before it, per S
   // The first cell carries the row's 分析原因 action.
   await expect(rows.last().getByRole('cell')).toHaveText(['10:00分析原因', '177.5', '177.5', '0.0%', '178', '—', '—', '607.1', '3.42']);
 
-  // Today and the same hours yesterday, each as electricity (already priced) and cooling
-  // (the machines' split is read on its own, see below).
+  // Today and the same hours yesterday, each as electricity (already priced) and cooling, plus the last
+  // seven days' electricity for the hourly rhythm (the machines' split is read on its own, see below).
+  await expect(page.getByRole('region', { name: '近 7 天用电节律' })).toBeVisible();
   const queries = gateway.writes.filter((write) => write.path === '/api/v1/analytics/energy-series' && !write.body?.breakdown);
-  expect(queries.map((write) => write.body?.energyType).sort()).toEqual(['cooling', 'cooling', 'electricity', 'electricity']);
+  expect(queries.map((write) => write.body?.energyType).sort()).toEqual(['cooling', 'cooling', 'electricity', 'electricity', 'electricity']);
   for (const write of queries) {
     expect(write.body).toMatchObject({ siteId: SITE_ID, granularity: 'hour', timezone: 'Asia/Shanghai', qualityPolicy: 'VALID_ONLY' });
     // Both periods start at Site-local midnight (UTC+8), whatever the browser timezone.
@@ -72,11 +74,20 @@ const COOLING_TOWER = '018f3e00-4000-7000-8000-000000000004';
 test('the same page splits the plant\'s electricity by machine from each one\'s own sub-meter', async ({ page, gateway }) => {
   await page.goto(`/energy-analysis/consumption?site=${SITE_ID}`);
 
+  // The period's split by category, each against the same span before.
+  const composition = page.getByRole('region', { name: '用电构成' });
+  await expect(composition.getByRole('img', { name: '用电构成，合计 3,649 kWh' })).toBeVisible();
+  await expect(composition.getByRole('row').filter({ hasText: '冷水机组' })).toContainText('1,852');
+  await expect(composition.getByRole('row').filter({ hasText: '冷水机组' })).toContainText('50.7%');
+
+  // The flow from the total meter to each machine lives in the detail tabs.
+  await page.getByRole('region', { name: '能耗明细' }).getByRole('tab', { name: '用电去向' }).click();
+  await expect(page).toHaveURL(/view=flow/);
   const flow = page.getByRole('region', { name: '用电去向' });
   await expect(flow).toContainText('空调总用电 3,649 kWh · 设备电表合计 3,601 kWh');
   await expect(flow.getByRole('region', { name: '能流' })).toContainText('未单独计量');
 
-  // Beside the flow: each layer's efficiency, and whether the sub-meters add up to the total meter.
+  // Beside the chart each layer's efficiency; under the split, whether the sub-meters add up to the total meter.
   const layered = page.getByRole('region', { name: '分层能效' });
   await expect(layered).toContainText('冷机 COP');
   await expect(layered).toContainText('冷冻泵输送系数');
@@ -84,8 +95,8 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
   await expect(layered).toContainText('冷却塔电耗占比');
   const balance = page.getByRole('region', { name: '计量校核' });
   await expect(balance).toContainText('● 平衡');
-  await expect(balance).toContainText('空调总电表3,649 kWh');
-  await expect(balance).toContainText('设备电表合计3,601 kWh');
+  await expect(balance).toContainText('总电表 3,649 kWh');
+  await expect(balance).toContainText('设备电表合计 3,601 kWh');
   await expect(balance).toContainText('+48 kWh（+1.3%）');
 
   const machines = flow.getByRole('table', { name: '设备用电' }).getByRole('row');
@@ -93,6 +104,7 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
   await expect(machines.nth(1)).toContainText('50.7%');
   await expect(machines.last()).toContainText('未单独计量总电表减各设备电表48');
 
+  await page.getByRole('region', { name: '能耗明细' }).getByRole('tab', { name: '分项趋势' }).click();
   await expect(page.getByRole('region', { name: '分项趋势' }).getByRole('img', { name: /^冷水机组每小时用电/ })).toBeVisible();
 
   // An hourly read of the total meter with each machine's sub-meter from the Site's midnight, and the same for yesterday; no power estimate.
@@ -110,21 +122,20 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
 
 test('a machine without a sub-meter is shown unmetered and its energy stays unallocated', async ({ page, gateway }) => {
   gateway.unmeteredDeviceIds = [COOLING_TOWER];
-  await page.goto(`/energy-analysis/consumption?site=${SITE_ID}`);
+  await page.goto(`/energy-analysis/consumption?site=${SITE_ID}&view=flow`);
 
   const machines = page.getByRole('table', { name: '设备用电' }).getByRole('row');
-  await expect(machines.filter({ hasText: 'CT-01' })).toContainText('没有电表，用电计入未单独计量');
+  await expect(machines.filter({ hasText: 'CT-01' })).toContainText('未接电表，用电计入未单独计量');
   await expect(machines.last()).toContainText('总电表减各设备电表224');
 
   await expect(page.getByRole('region', { name: '计量校核' })).toContainText('■ 未计量差额偏大');
-  await expect(page.getByRole('region', { name: '分层能效' })).toContainText('冷却塔电耗占比未单独计量—');
+  await expect(page.getByRole('region', { name: '分层能效' })).toContainText('未单独计量');
 });
 
 test('without a Tariff on its grid import, the Site energy is not priced', async ({ page, gateway }) => {
   gateway.tariff = null;
   await page.goto(`/energy-analysis/consumption?site=${SITE_ID}`);
-  await page.getByRole('region', { name: '能耗明细' }).getByRole('tab', { name: '分时电费' }).click();
-  await expect(page.getByRole('region', { name: '分时电费' })).toContainText('站点还没有配置电价');
+  await expect(page.getByRole('region', { name: '估算电费' })).toContainText('站点未配置电价');
 });
 
 test('consumption detail tabs stay focused on operator energy views without counter cleaning audit', async ({ page }) => {
@@ -132,9 +143,9 @@ test('consumption detail tabs stay focused on operator energy views without coun
   await page.goto(`/energy-analysis/consumption?site=${SITE_ID}`);
 
   const details = page.getByRole('region', { name: '能耗明细' });
-  await expect(details.getByRole('tab', { name: '分项趋势' })).toBeVisible();
-  await expect(details.getByRole('tab', { name: '分时电费' })).toBeVisible();
   await expect(details.getByRole('tab', { name: '逐时明细' })).toBeVisible();
+  await expect(details.getByRole('tab', { name: '用电去向' })).toBeVisible();
+  await expect(details.getByRole('tab', { name: '分项趋势' })).toBeVisible();
   await expect(details.getByRole('tab', { name: '异常清洗留痕' })).toHaveCount(0);
 });
 
@@ -158,16 +169,17 @@ test('empty period renders energy flow empty state without SVG NaN console error
     },
   });
 
-  await page.goto(`/energy-analysis/consumption?site=${SITE_ID}`);
+  await page.goto(`/energy-analysis/consumption?site=${SITE_ID}&view=flow`);
 
   const flow = page.getByRole('region', { name: '用电去向' });
   await expect(flow).toContainText('所选时段暂无设备用电流向数据');
+  await expect(page.getByRole('region', { name: '用电构成' })).toContainText('所选时段暂无设备电表读数');
   const energy = page.getByRole('region', { name: '期间用能' });
   const copTab = energy.getByRole('tab', { name: /综合能效/ });
-  const costTab = energy.getByRole('tab', { name: /估算电费/ });
   await expect(copTab).toContainText('—');
   await expect(copTab).not.toContainText('--');
-  await expect(costTab).toContainText('—');
-  await expect(costTab).not.toContainText('¥0');
+  const cost = page.getByRole('region', { name: '估算电费' });
+  await expect(cost).toContainText('—');
+  await expect(cost).not.toContainText('¥0');
   expect(consoleErrors.filter((entry) => entry.includes('NaN'))).toEqual([]);
 });

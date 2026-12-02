@@ -1,12 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router";
-import { Download, ReceiptText, RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
-import type { SiteTariff } from "@/api/generated/platformGateway.gen";
 import { Panel, PanelLink } from "@/blocks/panel";
 import { DataFreshness } from "@/components/hvac/data-freshness";
-import { MainWithAside, PageSkeleton } from "@/components/hvac/page-skeleton";
-import { InfoTip } from "@/components/info-tip";
+import { PageSkeleton } from "@/components/hvac/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { PeriodTabs, type PeriodOption } from "@/components/ui/period-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +13,6 @@ import { CategoryTrend, destinationCsv, EnergyDestination } from "@/features/bre
 import { useEnergyBreakdown } from "@/features/breakdown/query";
 import { DataGapBanner } from "@/features/data-gaps/DataGapBanner";
 import { dataGapsKeys } from "@/features/data-gaps/query";
-import { TouCostDetail } from "@/features/tariff/components/TouCostDetail";
 import { siteTariffQuery } from "@/api/site-tariff";
 import { PERIOD_LABEL, PERIOD_ORDER, sumCosts, type SiteTariffWithCalendar } from "@/features/tariff/tariff-model";
 import { wallTime } from "@/lib/site-time";
@@ -23,7 +20,9 @@ import { isOneOf } from "@/lib/typed";
 import { ENERGY_PERIODS, missingMetersText, periodWindow, summaryCostBuckets, type BucketComparison, type EnergyPeriod, type EnergySummary } from "../model";
 import { useEnergyComparison } from "../query";
 import { ConsumptionDetailTable } from "./ConsumptionDetailTable";
-import { EfficiencyLayersPanel, MeterBalancePanel } from "./EfficiencyPanels";
+import { CompositionPanel, RhythmPanel } from "./CompositionPanels";
+import { CostPanel } from "./CostPanel";
+import { EfficiencyLayersPanel } from "./EfficiencyPanels";
 import { GRANULARITY_COPY, PeriodChart, type Comparison, type ConsumptionMetric, type Pricing } from "./PeriodChart";
 
 const siteRoute = getRouteApi("/_app/_site");
@@ -34,8 +33,8 @@ const PERIOD_OPTIONS: readonly PeriodOption<EnergyPeriod>[] = ENERGY_PERIOD_KEYS
 /** What the period is compared with: the same span of the period before. */
 const PREVIOUS_LABEL: Record<EnergyPeriod, string> = { today: "昨日同时段", "7d": "前 7 天", month: "上月同期", year: "去年同期" };
 
-type ConsumptionView = "trend" | "tou" | "detail";
-const CONSUMPTION_VIEWS = ["trend", "tou", "detail"] as const satisfies readonly ConsumptionView[];
+type ConsumptionView = "detail" | "flow" | "trend";
+const CONSUMPTION_VIEWS = ["detail", "flow", "trend"] as const satisfies readonly ConsumptionView[];
 
 /** Meter series arrive bucket by bucket: a watermark older than two hours means the meters stopped reporting. */
 const ENERGY_REFRESH_MS = 60 * 60 * 1000;
@@ -56,10 +55,10 @@ function rangeLabel(period: EnergyPeriod, timeZone: string): string {
 const tariffCodes = (tariff: SiteTariffWithCalendar) => PERIOD_ORDER.filter((code) => tariff.periods.some((period) => period.periodCode === code));
 
 /**
- * 能耗分析 answers one question (DESIGN.md §5.3, 分析): how much did the plant use in the chosen period, compared
- * with the same span before, and where did it go? The metric tabs carry the four numbers and drive the anchor
- * chart; 用电去向 splits the electricity by machine, with each layer's efficiency and the meter check beside it;
- * the detail tabs hold what the chart does not show.
+ * 能耗分析 answers one question (DESIGN.md §5.3, 分析): how much did the plant use in the chosen period against
+ * the same span before, and why? The metric tabs drive the anchor chart; the column beside it reads the chart
+ * (what it cost, how each layer of the plant did, whether the meters agree); below sit the period's split by
+ * category and the last week's hourly rhythm, then the detail tabs with what the charts do not show.
  */
 export function ConsumptionWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
@@ -68,7 +67,7 @@ export function ConsumptionWorkspace() {
   const navigate = useNavigate({ from: "/energy-analysis/consumption" });
   const period: EnergyPeriod = search.period ?? "today";
   const metric: ConsumptionMetric = search.metric ?? "electricityKWh";
-  const view: ConsumptionView = search.view ?? "trend";
+  const view: ConsumptionView = search.view ?? "detail";
   const previousLabel = PREVIOUS_LABEL[period];
   const query = useEnergyComparison(period);
   const tariff = useQuery(siteTariffQuery(site.id));
@@ -182,27 +181,35 @@ export function ConsumptionWorkspace() {
           ) : query.isError || !comparison ? (
             <Panel aria-label="期间用能">
               <div className="flex flex-col items-start gap-2 px-5 py-8">
-                <p className="text-sm font-semibold">能耗数据暂时读不到</p>
-                <p className="text-xs text-muted-foreground">暂时未能获取所选时段的能耗数据。</p>
+                <p className="text-sm font-semibold">暂时无法获取能耗数据</p>
+                <p className="text-xs text-muted-foreground">稍后点击重试，或更换统计期间。</p>
                 <Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button>
               </div>
             </Panel>
           ) : (
-            <PeriodChart comparison={comparison} pricing={pricing} previousLabel={previousLabel} metric={metric} onMetricChange={(next) => setSearch({ metric: next })} timeZone={site.timezone} />
+            <PeriodChart comparison={comparison} previousLabel={previousLabel} metric={metric} onMetricChange={(next) => setSearch({ metric: next })} timeZone={site.timezone} />
           )}
         </>
       )}
+      asideFrom="5xl"
+      aside={(
+        <>
+          <CostPanel tariff={tariff} pricing={pricing} previousLabel={previousLabel} timeZone={site.timezone} onRetry={() => void tariff.refetch()} />
+          <EfficiencyLayersPanel
+            summary={comparison?.current ?? null}
+            breakdown={destination.query.data}
+            previousSummary={comparison?.previous ?? null}
+            previousBreakdown={destination.previous.data}
+            previousLabel={previousLabel}
+            isPending={breakdownPending || query.isPending}
+          />
+        </>
+      )}
       breakdown={(
-        <MainWithAside
-          aria-label="能效与计量"
-          main={<EnergyDestination result={destination} previousLabel={previousLabel} />}
-          aside={(
-            <>
-              <EfficiencyLayersPanel summary={comparison?.current ?? null} breakdown={destination.query.data} isPending={breakdownPending || query.isPending} />
-              <MeterBalancePanel breakdown={destination.query.data} isPending={breakdownPending} />
-            </>
-          )}
-        />
+        <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-5">
+          <div className="min-w-0 *:h-full @5xl/main:col-span-2"><CompositionPanel result={destination} previousLabel={previousLabel} /></div>
+          <div className="min-w-0 *:h-full @5xl/main:col-span-3"><RhythmPanel /></div>
+        </div>
       )}
       detail={comparison ? (
         <DetailTabs
@@ -210,11 +217,9 @@ export function ConsumptionWorkspace() {
           view={view}
           onViewChange={(next) => setSearch({ view: next })}
           destination={destination}
-          tariff={tariff}
           pricing={pricing}
           previousLabel={previousLabel}
           timeZone={site.timezone}
-          isCurrentDay={period === "today"}
         />
       ) : null}
     />
@@ -230,16 +235,14 @@ function incompleteStatus(summary: EnergySummary): string | null {
     : `计量不完整：${scope}有 ${summary.incompleteBuckets} 个时段读数不完整`;
 }
 
-function DetailTabs({ comparison, view, onViewChange, destination, tariff, pricing, previousLabel, timeZone, isCurrentDay }: {
+function DetailTabs({ comparison, view, onViewChange, destination, pricing, previousLabel, timeZone }: {
   readonly comparison: Comparison;
   readonly view: ConsumptionView;
   readonly onViewChange: (view: ConsumptionView) => void;
   readonly destination: ReturnType<typeof useEnergyBreakdown>;
-  readonly tariff: { readonly data?: SiteTariff | null; readonly isError: boolean; readonly isPending: boolean };
   readonly pricing: Pricing | null;
   readonly previousLabel: string;
   readonly timeZone: string;
-  readonly isCurrentDay: boolean;
 }) {
   const granularity = comparison.current.granularity;
   const copy = GRANULARITY_COPY[granularity];
@@ -248,24 +251,14 @@ function DetailTabs({ comparison, view, onViewChange, destination, tariff, prici
       <Tabs value={view} onValueChange={(value) => { if (isOneOf(CONSUMPTION_VIEWS, value)) onViewChange(value); }} className="gap-0">
         <header className="flex h-12 shrink-0 items-center gap-4 border-b border-divider px-4">
           <TabsList variant="line" className="h-12 gap-5 p-0">
-            <TabsTrigger value="trend" className="h-12 flex-none px-0 after:bottom-0!">分项趋势</TabsTrigger>
-            <TabsTrigger value="tou" className="h-12 flex-none px-0 after:bottom-0!">分时电费</TabsTrigger>
             <TabsTrigger value="detail" className="h-12 flex-none px-0 after:bottom-0!">{copy.detailTitle}</TabsTrigger>
+            <TabsTrigger value="flow" className="h-12 flex-none px-0 after:bottom-0!">用电去向</TabsTrigger>
+            <TabsTrigger value="trend" className="h-12 flex-none px-0 after:bottom-0!">分项趋势</TabsTrigger>
           </TabsList>
-          <span className="ml-auto flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
-            {view === "tou"
-              ? (tariff.data ? <>{tariff.data.displayName}<InfoTip>按站点电价估算，正式电费以结算为准</InfoTip></> : null)
-              : view === "detail"
-                ? "kWh · 最新在前"
-                : null}
+          <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+            {view === "detail" ? "kWh · 最新在前" : view === "flow" ? "按设备电表" : null}
           </span>
         </header>
-        <TabsContent value="trend">
-          <CategoryTrend result={destination} granularity={granularity} timeZone={timeZone} />
-        </TabsContent>
-        <TabsContent value="tou">
-          <TouSection tariff={tariff} pricing={pricing} timeZone={timeZone} isCurrentDay={isCurrentDay} />
-        </TabsContent>
         <TabsContent value="detail" className="overflow-x-auto">
           <ConsumptionDetailTable
             comparison={comparison}
@@ -277,29 +270,13 @@ function DetailTabs({ comparison, view, onViewChange, destination, tariff, prici
             crossGapNote={copy.crossGapNote}
           />
         </TabsContent>
+        <TabsContent value="flow">
+          <EnergyDestination result={destination} previousLabel={previousLabel} bare />
+        </TabsContent>
+        <TabsContent value="trend">
+          <CategoryTrend result={destination} granularity={granularity} timeZone={timeZone} />
+        </TabsContent>
       </Tabs>
     </Panel>
   );
-}
-
-function TouSection({ tariff, pricing, timeZone, isCurrentDay }: {
-  readonly tariff: { readonly data?: SiteTariff | null; readonly isError: boolean; readonly isPending: boolean };
-  readonly pricing: Pricing | null;
-  readonly timeZone: string;
-  readonly isCurrentDay: boolean;
-}) {
-  if (tariff.isPending) return <Skeleton className="m-4 h-[140px] rounded-lg" />;
-  if (tariff.data === null) {
-    return (
-      <div role="region" aria-label="分时电费" className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"><ReceiptText className="size-[18px]" aria-hidden="true" /></span>
-        <p className="text-sm font-semibold">站点还没有配置电价</p>
-        <p className="text-xs text-muted-foreground">为站点的电网进线发布电价后，这里按峰平谷时段估算电费</p>
-      </div>
-    );
-  }
-  if (tariff.isError || !tariff.data || !pricing) {
-    return <p role="region" aria-label="分时电费" className="px-5 py-8 text-center text-sm text-muted-foreground">电价暂时读不到</p>;
-  }
-  return <TouCostDetail tariff={tariff.data} cost={pricing.current} timeZone={timeZone} isCurrentDay={isCurrentDay} />;
 }

@@ -7,6 +7,7 @@ import {
   Line,
   ReferenceDot,
   ReferenceLine,
+  Scatter,
   XAxis,
   YAxis,
 } from "recharts"
@@ -27,7 +28,8 @@ export interface ComposedSeries {
   /** Key in each data row. */
   key: string
   label: string
-  type?: "area" | "line" | "bar"
+  /** "tick" draws a short level mark per bucket, e.g. the previous period over this period's bar. */
+  type?: "area" | "line" | "bar" | "tick"
   /** Any CSS color. Defaults to chart-1 through chart-5 in order. */
   color?: string
   /** Plot against the right axis. */
@@ -307,6 +309,23 @@ const ComposedChart = React.memo(function ComposedChart({
                 stroke={s.pattern === "hatched" ? color : undefined}
                 strokeWidth={s.pattern === "hatched" ? 1 : 0}
                 radius={s.stackId && !s.rounded ? 0 : barRadius}
+              />
+            )
+          }
+          if (s.type === "tick") {
+            return (
+              <Scatter
+                key={s.key}
+                dataKey={s.key}
+                yAxisId={s.axis ?? "left"}
+                isAnimationActive={false}
+                shape={(point: { cx?: number; cy?: number }) =>
+                  point.cx === undefined || point.cy === undefined || !Number.isFinite(point.cy) ? (
+                    <g />
+                  ) : (
+                    <line x1={point.cx - 11} x2={point.cx + 11} y1={point.cy} y2={point.cy} stroke={color} strokeWidth={2} strokeLinecap="round" />
+                  )
+                }
               />
             )
           }
