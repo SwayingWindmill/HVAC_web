@@ -1,5 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 'recharts';
-import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { formatDecimal } from '@/lib/operator-format';
 
 // Each day's highest quarter-hour this month, the month's highest marked, and tomorrow's forecast
@@ -25,7 +25,7 @@ export function DailyPeaks({ bars, monthPeakKW }: { readonly bars: readonly Dail
       </span>
       <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
         <BarChart data={[...bars]} margin={{ left: 4, right: 8, top: 12 }}>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
           <YAxis tickLine={false} axisLine={false} width={44} domain={[0, 'auto']} />
           <ChartTooltip

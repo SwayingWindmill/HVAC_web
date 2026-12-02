@@ -9,7 +9,7 @@ import { InfoTip } from '@/components/info-tip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -130,7 +130,7 @@ function VerifiedDays({ measure }: { readonly measure: Measure }) {
     <div className="flex flex-col gap-3">
       <ChartContainer config={dayConfig} className="aspect-auto h-[180px] w-full" aria-label="每日节电量">
         <BarChart data={[...rows]} margin={{ left: 4, right: 8, top: 8 }}>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
           <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={(value: number) => formatDecimal(value, 0)} />
           <ReferenceLine y={0} stroke="var(--border)" />
