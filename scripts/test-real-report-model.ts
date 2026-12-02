@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alarmSummary, findingSummary, recentMonths, reportWindow, snapshotDays, snapshotPeak, workOrderSummary, yearMonths, yearRows, yearTotals } from '../apps/hvac-web/src/features/reports/report-model.ts';
+import { alarmSummary, findingSummary, monthCalendar, recentMonths, summarySentence, reportWindow, snapshotDays, snapshotPeak, workOrderSummary, yearMonths, yearRows, yearTotals } from '../apps/hvac-web/src/features/reports/report-model.ts';
 
 type AlarmsArg = Parameters<typeof alarmSummary>[0];
 type OrdersArg = Parameters<typeof workOrderSummary>[0];
@@ -166,4 +166,42 @@ test("a snapshot's days fill the month's axis, with gaps for days without meteri
   assert.deepEqual(days[1], { label: '9/2', electricityKWh: 20, cop: 4 });
   assert.deepEqual(days[0], { label: '9/1', electricityKWh: null, cop: null });
   assert.deepEqual(snapshotPeak(stored.report), { label: '9/2 周三', electricityKWh: 20 });
+});
+
+test('the summary sentence leads with cost, names the baseline, and tones each change by whether it helps', () => {
+  const text = (parts: ReturnType<typeof summarySentence>) => parts.map((part) => part.text).join('');
+  const parts = summarySentence({
+    costCNY: { current: 60259, previous: 64880 },
+    electricityKWh: { current: 72697, previous: 77310 },
+    coolingKWh: { current: 209459, previous: 205100 },
+    cop: { current: 2.88, previous: 2.65 },
+    previousLabel: '8 月',
+  });
+  assert.equal(text(parts), '电费 ¥60,259，比 8 月少 7.1%；供冷多了 2.1%，用电少了 6.0%；综合能效升到 2.88。');
+  assert.deepEqual(parts.filter((part) => part.tone).map((part) => part.tone), ['better', 'better', 'better']);
+
+  // Without a Tariff or a month to compare, it says what there is and claims no change.
+  assert.equal(text(summarySentence({
+    costCNY: { current: null, previous: null },
+    electricityKWh: { current: 919, previous: 919 },
+    coolingKWh: { current: 3198, previous: null },
+    cop: { current: 3.48, previous: null },
+    previousLabel: null,
+  })), '空调用电 919 kWh；综合能效 3.48。');
+  assert.equal(text(summarySentence({
+    costCNY: { current: null, previous: null },
+    electricityKWh: { current: null, previous: 10 },
+    coolingKWh: { current: null, previous: null },
+    cop: { current: null, previous: null },
+    previousLabel: '上月同期',
+  })), '这段时间没有计量数据。');
+});
+
+test('a month calendar starts on Monday and keeps every day, metered or not', () => {
+  const calendar = monthCalendar('2026-09', [{ electricityKWh: 100, cop: 3 }]);
+  assert.equal(calendar.leading, 1); // 2026-09-01 is a Tuesday
+  assert.equal(calendar.days.length, 30);
+  assert.deepEqual(calendar.days[0], { day: 1, weekday: '周二', electricityKWh: 100, cop: 3 });
+  assert.equal(calendar.days[29].electricityKWh, null);
+  assert.equal(monthCalendar('2026-11', []).leading, 6); // a Sunday
 });

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 405,
+  "maxTotal": 396,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 4,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -72,7 +72,6 @@
     "apps/hvac-web/src/features/optimization/components/StagingPanel.tsx": 14,
     "apps/hvac-web/src/features/overview/AttentionPanel.tsx": 3,
     "apps/hvac-web/src/features/overview/SavingsPanel.tsx": 1,
-    "apps/hvac-web/src/features/reports/components/ReportParts.tsx": 9,
     "apps/hvac-web/src/features/savings/components/SavingsWorkspace.tsx": 5,
     "apps/hvac-web/src/features/schedules/components/SchedulesWorkspace.tsx": 1,
     "apps/hvac-web/src/features/schedules/components/WeeklyScheduleGrid.tsx": 11,

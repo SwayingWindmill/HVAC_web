@@ -1,6 +1,7 @@
 import type { Alarm, AlarmSeverity } from '../alarms/alarm-api';
 import type { WorkOrder } from '../../api/work-orders';
 import type { Finding } from '../diagnostics/diagnostics-model';
+import { formatDecimal } from '../../lib/operator-format.ts';
 import { siteMidnight, wallTime } from '../../lib/site-time.ts';
 
 // A Site's monthly report. A closed month reads from its snapshot, kept by report-service once the
@@ -277,5 +278,92 @@ export function yearTotals(rows: readonly YearRow[]): {
     coolingKWh,
     cop: ratioOf(coolingKWh, electricityKWh),
     energyCost: priced ? withData.reduce((sum, row) => sum + (row.energyCost ?? 0), 0) : null,
+  };
+}
+
+/** A piece of the summary sentence; a toned piece is a change the reader should weigh. */
+export interface SentencePart {
+  readonly text: string;
+  readonly tone?: 'better' | 'worse';
+}
+
+export interface SummaryFigures {
+  readonly costCNY: { readonly current: number | null; readonly previous: number | null };
+  readonly electricityKWh: { readonly current: number | null; readonly previous: number | null };
+  readonly coolingKWh: { readonly current: number | null; readonly previous: number | null };
+  readonly cop: { readonly current: number | null; readonly previous: number | null };
+  /** What the period is compared with, e.g. "8 月" or "上月同期"; null when there is nothing to compare. */
+  readonly previousLabel: string | null;
+}
+
+const changeOf = (current: number | null, previous: number | null) =>
+  current === null || previous === null || previous <= 0 ? null : (current - previous) / previous;
+const percent = (change: number) => `${formatDecimal(Math.abs(change) * 100, 1)}%`;
+const flat = (change: number) => Math.abs(change) < 0.0005;
+
+/**
+ * The report's answer in one sentence: the cost (or, without a Tariff, the electricity) against the period before,
+ * what cooling and electricity did, and where efficiency ended up. Numbers only; every change names its baseline.
+ */
+export function summarySentence(figures: SummaryFigures): SentencePart[] {
+  const parts: SentencePart[] = [];
+  // "比 8 月" but "比上月同期": a space only before a digit.
+  const against = figures.previousLabel === null ? null : /^\d/.test(figures.previousLabel) ? ` ${figures.previousLabel}` : figures.previousLabel;
+  const push = (text: string, tone?: SentencePart['tone']) => parts.push(tone ? { text, tone } : { text });
+  const lead = figures.costCNY.current !== null
+    ? { label: `电费 ¥${formatDecimal(figures.costCNY.current, 0)}`, change: changeOf(figures.costCNY.current, figures.costCNY.previous) }
+    : figures.electricityKWh.current !== null
+      ? { label: `空调用电 ${formatDecimal(figures.electricityKWh.current, 0)} kWh`, change: changeOf(figures.electricityKWh.current, figures.electricityKWh.previous) }
+      : null;
+  if (lead === null) return [{ text: '这段时间没有计量数据。' }];
+
+  push(lead.label);
+  if (against && lead.change !== null) {
+    if (flat(lead.change)) push(`，和${against}持平`);
+    else {
+      push(`，比${against}`);
+      push(`${lead.change < 0 ? '少' : '多'} ${percent(lead.change)}`, lead.change < 0 ? 'better' : 'worse');
+    }
+  }
+
+  const cooling = changeOf(figures.coolingKWh.current, figures.coolingKWh.previous);
+  const electricity = changeOf(figures.electricityKWh.current, figures.electricityKWh.previous);
+  if (against && cooling !== null && electricity !== null && figures.costCNY.current !== null) {
+    push(`；供冷${flat(cooling) ? '持平' : `${cooling < 0 ? '少' : '多'}了 ${percent(cooling)}`}，用电`);
+    if (flat(electricity)) push('持平');
+    else push(`${electricity < 0 ? '少' : '多'}了 ${percent(electricity)}`, electricity < 0 ? 'better' : 'worse');
+  }
+
+  const cop = figures.cop.current;
+  if (cop !== null) {
+    const copChange = changeOf(cop, figures.cop.previous);
+    if (against && copChange !== null && !flat(copChange)) {
+      push('；综合能效');
+      push(`${copChange > 0 ? '升到' : '降到'} ${formatDecimal(cop, 2)}`, copChange > 0 ? 'better' : 'worse');
+    } else push(`；综合能效 ${formatDecimal(cop, 2)}`);
+  }
+  push('。');
+  return parts;
+}
+
+export interface CalendarDay {
+  readonly day: number;
+  readonly weekday: string;
+  readonly electricityKWh: number | null;
+  readonly cop: number | null;
+}
+
+/** A month laid out as a Monday-first calendar: how many blank cells lead, then every day with its figures. */
+export function monthCalendar(month: string, days: readonly { readonly electricityKWh: number | null; readonly cop: number | null }[]): { leading: number; days: CalendarDay[] } {
+  const [year, number] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(year, number - 1, 1)).getUTCDay();
+  return {
+    leading: (first + 6) % 7,
+    days: Array.from({ length: daysIn(month) }, (_, index) => ({
+      day: index + 1,
+      weekday: WEEKDAYS[(first + index) % 7],
+      electricityKWh: days[index]?.electricityKWh ?? null,
+      cop: days[index]?.cop ?? null,
+    })),
   };
 }
