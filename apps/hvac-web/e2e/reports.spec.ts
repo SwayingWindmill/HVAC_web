@@ -6,14 +6,15 @@ test('a month\'s report sums energy, priced cost and operations from their owner
   await page.goto(`/reports?site=${SITE_ID}`);
 
   await expect(page.getByRole('heading', { level: 1, name: '报告' })).toBeVisible();
-  const metrics = page.locator('[data-slot="page-metrics"]');
-  await expect(metrics).toContainText('空调用电919kWh');
+  const summary = page.getByRole('region', { name: '小结' });
+  await expect(summary).toContainText('空调用电919kWh');
   // 100 kWh of the month has no Tariff period, so like an archived month it carries no energy cost.
-  await expect(metrics).toContainText('月内有时段没有电价，未计');
+  await expect(summary).toContainText('月内有时段没有电价，未计');
   const cost = page.getByRole('region', { name: '电费构成' });
   await expect(cost).toContainText('有 100 kWh 没有电价，电度电费未计');
   await expect(cost).toContainText('两部制分时电价');
-  await expect(page.getByRole('region', { name: '运行与维护' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '告警与工单' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '诊断结论' })).toBeVisible();
   await expect(page.getByRole('region', { name: '节能成效' })).toContainText('本月没有实施中的节能措施。');
 
   // The month runs from the Site's midnight on the 1st; its days come priced, so nothing is read by hour.
@@ -34,13 +35,15 @@ test('a closed month with a snapshot reads from it, and says what was not archiv
   await page.goto(`/reports?site=${SITE_ID}&month=2026-09`);
 
   await expect(page.getByText('已存档 · 第 1 版')).toBeVisible();
-  const metrics = page.locator('[data-slot="page-metrics"]');
-  await expect(metrics).toContainText('16 / 30 天有计量');
-  await expect(metrics).toContainText('空调用电72,697kWh上月未存档');
+  const summary = page.getByRole('region', { name: '小结' });
+  await expect(summary).toContainText('电费 ¥60,259');
+  await expect(summary).toContainText('空调用电72,697kWh');
+  await expect(summary).toContainText('上月未存档，无法对比');
   const cost = page.getByRole('region', { name: '电费构成' });
-  await expect(cost).toContainText('峰时段电度电费29,820 kWh1.20 元/kWh');
-  await expect(cost).toContainText('¥35,784');
-  await expect(page.getByRole('region', { name: '每日用电与能效' })).toContainText(/最多 9\/16 周三 · [\d,]+ kWh/);
+  await expect(cost).toContainText('峰时段29,820 kWh · 1.20 元¥35,784');
+  const calendar = page.getByRole('region', { name: '每日用电' });
+  await expect(calendar).toContainText(/最多 9\/16 周三 · [\d,]+ kWh · 16 \/ 30 天有计量/);
+  await expect(calendar.getByLabel(/^9 月 1 日 周二：没有计量$/)).toBeVisible();
   await expect(page.getByText(/需量、告警与工单未存档，按当前记录现算/)).toBeVisible();
 
   // The archived month's energy is the snapshot's, not read again from the series.
@@ -133,7 +136,7 @@ test('an empty month shows clear empty-month notice and chart empty state withou
   await page.goto(`/reports?site=${SITE_ID}`);
 
   await expect(page.locator('[data-slot="page-status"]')).toContainText('所选月份暂无计量数据，待冷站表计读数接入后自动汇总');
-  await expect(page.getByRole('region', { name: '每日用电与能效' })).toContainText('所选月份暂无日用电与能效计量数据');
+  await expect(page.getByRole('region', { name: '每日用电' })).toContainText('所选月份暂无日用电计量数据');
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
@@ -186,7 +189,7 @@ test('switching to another site keeps that site selected after visiting benchmar
 test('malformed search parameters recover instead of crashing the route', async ({ page }) => {
   await page.goto(`/reports?site=${SITE_ID}&view=invalid&year=not-a-number`);
 
-  await expect(page.getByRole('region', { name: '每日用电与能效' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '小结' })).toBeVisible();
   await expect(page.getByText('Something went wrong!')).toHaveCount(0);
   await expect(page.getByTestId('real-route-unexpected-error')).toHaveCount(0);
 });
