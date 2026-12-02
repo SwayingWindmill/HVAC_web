@@ -41,3 +41,52 @@ export function alarmsInWindow(alarms: readonly Alarm[], timeZone: string, days:
   const first = siteDay(now - (days - 1) * 86_400_000, timeZone);
   return alarms.filter((alarm) => siteDay(Date.parse(alarm.firstOccurredAt), timeZone) >= first);
 }
+
+const SEVERITY_RANK: Readonly<Record<AlarmSeverity, number>> = { CRITICAL: 0, MAJOR: 1, MINOR: 2, WARNING: 3, INFO: 4 };
+const TONE: Readonly<Record<AlarmSeverity, 'critical' | 'major' | 'minor' | 'warning' | 'info'>> = {
+  CRITICAL: 'critical', MAJOR: 'major', MINOR: 'minor', WARNING: 'warning', INFO: 'info',
+};
+
+export interface AlarmPageStatus {
+  readonly tone: 'normal' | 'critical' | 'major' | 'minor' | 'warning' | 'info';
+  readonly text: string;
+  /** Unacknowledged alarms exist, so the row offers to show only those. */
+  readonly unacknowledged: number;
+}
+
+/**
+ * The 告警 page's one-line answer to "what waits on me?": the active alarms nobody has acknowledged, toned by
+ * the worst of them. Nothing is said while the active list loads, so the page never claims "all clear" early.
+ */
+export function alarmPageStatus(
+  active: readonly Alarm[] | undefined,
+  { pending, failed }: { readonly pending: boolean; readonly failed: boolean },
+): AlarmPageStatus | null {
+  if (!active) {
+    if (pending) return null;
+    return failed ? { tone: 'warning', text: '活动告警暂时无法读取，无法确认是否有待处理的告警', unacknowledged: 0 } : null;
+  }
+  const waiting = active.filter((alarm) => !alarm.acknowledgement);
+  if (waiting.length === 0) {
+    return active.length === 0
+      ? { tone: 'normal', text: '当前没有活动告警', unacknowledged: 0 }
+      : { tone: 'normal', text: `${active.length} 条活动告警均已确认，正在跟进`, unacknowledged: 0 };
+  }
+  const worst = [...waiting].sort((left, right) => SEVERITY_RANK[left.currentSeverity] - SEVERITY_RANK[right.currentSeverity])[0]!;
+  const critical = waiting.filter((alarm) => alarm.currentSeverity === 'CRITICAL').length;
+  return {
+    tone: TONE[worst.currentSeverity],
+    text: `${waiting.length} 条告警未确认${critical > 0 ? `，${critical} 条紧急` : ''}`,
+    unacknowledged: waiting.length,
+  };
+}
+
+/** The active alarm that has waited longest without anyone acknowledging it; null when none waits. */
+export function oldestUnacknowledged(active: readonly Alarm[]): Alarm | null {
+  let oldest: Alarm | null = null;
+  for (const alarm of active) {
+    if (alarm.acknowledgement || alarm.condition !== 'ACTIVE') continue;
+    if (!oldest || Date.parse(alarm.firstOccurredAt) < Date.parse(oldest.firstOccurredAt)) oldest = alarm;
+  }
+  return oldest;
+}
