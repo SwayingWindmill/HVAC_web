@@ -1,4 +1,4 @@
-import type { SiteAssetModel } from '../../api/generated/platformGateway.gen.ts';
+import type { OperatingException, SiteAssetModel } from '../../api/generated/platformGateway.gen.ts';
 import type { DeviceHistoryAggregateBucket } from '../../api/generated/s2Telemetry.gen.ts';
 import type { CreateWorkOrderInput, WorkOrder, WorkOrderSourceReference } from '../../api/work-orders.ts';
 import type { TrendsSearch } from '../operations/trends/trends-search.ts';
@@ -6,7 +6,8 @@ import {
   DAY_OF_WEEK_LABELS,
   formatMinuteOfDay,
   type EffectiveScheduleDay,
-  type EffectiveScheduleWeek,
+  type EffectiveScheduleRange,
+  type EffectiveCoolingSlot,
 } from './schedule-calendar-model.ts';
 
 export {
@@ -22,7 +23,9 @@ export {
   mondayOfWeek,
   nextDayOfWeek,
   parseTimeInputToMinute,
-  resolveEffectiveWeek,
+  isoDayOfWeek,
+  resolveEffectiveRange,
+  summarizeWeeklyRule,
   siteLocalDateString,
   splitScheduleSlotDraft,
   validateCoolingSlotRowInput,
@@ -31,7 +34,8 @@ export type {
   EditableScheduleSpan,
   EffectiveCoolingSlot,
   EffectiveScheduleDay,
-  EffectiveScheduleWeek,
+  EffectiveScheduleRange,
+  WeeklyRuleLine,
   ScheduleSlotDraft,
   ValidatedSlotRowResult,
 } from './schedule-calendar-model.ts';
@@ -188,27 +192,27 @@ function isStateBucketRunning(bucket: DeviceHistoryAggregateBucket | undefined):
 const QUARTER_HOUR_MS = 15 * 60_000;
 const FALLBACK_CHILLER_RUNNING_MIN_KW = 10;
 
-export function detectUnscheduledRunningDeviations(input: {
-  readonly siteId: string;
-  readonly week: EffectiveScheduleWeek;
+/** One 15-minute bucket in which at least one monitored chiller or chilled-water pump was running. */
+export interface RunningBucket {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly day: EffectiveScheduleDay;
+  readonly runningDeviceIds: readonly string[];
+  readonly runningDeviceNames: readonly string[];
+  readonly totalChillerPowerKw: number | null;
+}
+
+/**
+ * Every finished 15-minute bucket inside the range where a monitored device was running, by its run state
+ * or (for chillers without one) by active power above 10% of rated power.
+ */
+export function classifyRunningBuckets(input: {
+  readonly range: EffectiveScheduleRange;
   readonly targets: readonly SchedulePlantMonitorTarget[];
   readonly bucketsByDevice: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>;
   readonly nowMs: number;
-}): ScheduleDeviation[] {
+}): RunningBucket[] {
   if (input.targets.length === 0) return [];
-
-  // Build permitted intervals across the week: [startMs - preCoolLead, endMs + coastDownLag].
-  const preCoolMs = input.week.preCoolLeadMinutes * 60_000;
-  const coastDownMs = input.week.coastDownLagMinutes * 60_000;
-  const permittedWindows = input.week.days.flatMap((day) =>
-    day.effectiveSlots.map((slot) => ({
-      startMs: slot.startMs - preCoolMs,
-      endMs: slot.endMs + coastDownMs,
-    })),
-  );
-
-  const isBucketPermitted = (bucketStartMs: number, bucketEndMs: number): boolean =>
-    permittedWindows.some((win) => bucketStartMs < win.endMs && bucketEndMs > win.startMs);
 
   // Index aggregate buckets by `${deviceId}:${telemetryKey}:${bucketStartMs}`
   const indexed = new Map<string, DeviceHistoryAggregateBucket>();
@@ -220,30 +224,17 @@ export function detectUnscheduledRunningDeviations(input: {
       const startMs = Date.parse(bucket.periodStart);
       const endMs = Date.parse(bucket.periodEnd);
       if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
-      if (startMs < input.week.startMs || endMs > input.week.endMs || endMs > input.nowMs) continue;
+      if (startMs < input.range.startMs || endMs > input.range.endMs || endMs > input.nowMs) continue;
       indexed.set(`${target.deviceId}:${bucket.telemetryKey}:${startMs}`, bucket);
       candidateStarts.add(startMs);
     }
   }
 
-  interface FlaggedBucket {
-    readonly startMs: number;
-    readonly endMs: number;
-    readonly day: EffectiveScheduleDay;
-    readonly runningDeviceIds: readonly string[];
-    readonly runningDeviceNames: readonly string[];
-    readonly totalChillerPowerKw: number | null;
-  }
-
-  const flagged: FlaggedBucket[] = [];
-  const sortedStarts = [...candidateStarts].sort((a, b) => a - b);
-
-  for (const startMs of sortedStarts) {
+  const running: RunningBucket[] = [];
+  for (const startMs of [...candidateStarts].sort((a, b) => a - b)) {
     const endMs = startMs + QUARTER_HOUR_MS;
     if (endMs > input.nowMs) continue;
-    if (isBucketPermitted(startMs, endMs)) continue;
-
-    const day = input.week.days.find((d) => startMs >= d.startMs && startMs < d.endMs);
+    const day = input.range.days.find((d) => startMs >= d.startMs && startMs < d.endMs);
     if (!day) continue;
 
     const runningIds: string[] = [];
@@ -259,7 +250,7 @@ export function detectUnscheduledRunningDeviations(input: {
         ? indexed.get(`${target.deviceId}:${target.runStateKey}:${startMs}`)
         : undefined;
 
-      let running = false;
+      let isRunning = false;
       const avgPower = powerBucket?.gauge?.average;
       if (target.role === 'CHILLER') {
         const feederAuxKw =
@@ -275,29 +266,29 @@ export function detectUnscheduledRunningDeviations(input: {
             : FALLBACK_CHILLER_RUNNING_MIN_KW);
         if (runStateBucket?.state != null) {
           if (isStateBucketRunning(runStateBucket)) {
-            running = true;
+            isRunning = true;
             if (typeof avgPower === 'number' && Number.isFinite(avgPower)) {
               chillerPowerSum += avgPower;
               hasChillerPower = true;
             }
           }
         } else if (typeof avgPower === 'number' && Number.isFinite(avgPower) && avgPower >= minKw) {
-          running = true;
+          isRunning = true;
           chillerPowerSum += avgPower;
           hasChillerPower = true;
         }
       } else if (isStateBucketRunning(runStateBucket)) {
-        running = true;
+        isRunning = true;
       }
 
-      if (running) {
+      if (isRunning) {
         runningIds.push(target.deviceId);
         runningNames.push(target.assetName);
       }
     }
 
     if (runningIds.length > 0) {
-      flagged.push({
+      running.push({
         startMs,
         endMs,
         day,
@@ -307,6 +298,64 @@ export function detectUnscheduledRunningDeviations(input: {
       });
     }
   }
+  return running;
+}
+
+/** The time the plant actually ran on one date, as minutes of that day. */
+export interface ActualRunSegment {
+  readonly date: string;
+  readonly startMinute: number;
+  readonly endMinute: number;
+}
+
+/** Contiguous running buckets merged per calendar date, for the "actual" line under each day's plan. */
+export function buildActualRunSegments(buckets: readonly RunningBucket[]): ActualRunSegment[] {
+  const segments: ActualRunSegment[] = [];
+  let current: { date: string; dayStartMs: number; startMs: number; endMs: number } | null = null;
+  const flush = () => {
+    if (!current) return;
+    segments.push({
+      date: current.date,
+      startMinute: Math.max(0, Math.round((current.startMs - current.dayStartMs) / 60_000)),
+      endMinute: Math.min(1440, Math.round((current.endMs - current.dayStartMs) / 60_000)),
+    });
+  };
+  for (const bucket of buckets) {
+    if (current && current.date === bucket.day.date && current.endMs === bucket.startMs) {
+      current.endMs = bucket.endMs;
+      continue;
+    }
+    flush();
+    current = { date: bucket.day.date, dayStartMs: bucket.day.startMs, startMs: bucket.startMs, endMs: bucket.endMs };
+  }
+  flush();
+  return segments;
+}
+
+export function detectUnscheduledRunningDeviations(input: {
+  readonly siteId: string;
+  readonly range: EffectiveScheduleRange;
+  readonly targets: readonly SchedulePlantMonitorTarget[];
+  readonly bucketsByDevice: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>;
+  readonly nowMs: number;
+  /** Already classified buckets, so a caller that also draws the actual-running line classifies once. */
+  readonly runningBuckets?: readonly RunningBucket[];
+}): ScheduleDeviation[] {
+  // Permitted intervals: [startMs - preCoolLead, endMs + coastDownLag] for every effective slot.
+  const preCoolMs = input.range.preCoolLeadMinutes * 60_000;
+  const coastDownMs = input.range.coastDownLagMinutes * 60_000;
+  const permittedWindows = input.range.days.flatMap((day) =>
+    day.effectiveSlots.map((slot) => ({
+      startMs: slot.startMs - preCoolMs,
+      endMs: slot.endMs + coastDownMs,
+    })),
+  );
+  const isBucketPermitted = (bucketStartMs: number, bucketEndMs: number): boolean =>
+    permittedWindows.some((win) => bucketStartMs < win.endMs && bucketEndMs > win.startMs);
+
+  const flagged = (input.runningBuckets ?? classifyRunningBuckets(input)).filter(
+    (bucket) => !isBucketPermitted(bucket.startMs, bucket.endMs),
+  );
 
   // Merge contiguous 15m flagged buckets within the same calendar day into a single deviation episode.
   const deviations: ScheduleDeviation[] = [];
@@ -358,6 +407,99 @@ export function detectUnscheduledRunningDeviations(input: {
   }
 
   return deviations;
+}
+
+/**
+ * Chiller energy used outside the plan, estimated as average chiller power × duration. Null when the episode
+ * was found from run state only and no power was read.
+ */
+export function estimateDeviationEnergyKwh(deviation: ScheduleDeviation): number | null {
+  if (deviation.averagePowerKw === null) return null;
+  return (deviation.averagePowerKw * deviation.durationMinutes) / 60;
+}
+
+export interface DeviationTotals {
+  readonly count: number;
+  readonly minutes: number;
+  /** Sum over the episodes that have power; null when none has. */
+  readonly energyKwh: number | null;
+  /** True when some episodes had no power reading, so energyKwh is a lower bound. */
+  readonly energyPartial: boolean;
+}
+
+export function summarizeDeviations(deviations: readonly ScheduleDeviation[]): DeviationTotals {
+  let minutes = 0;
+  let energy = 0;
+  let withEnergy = 0;
+  for (const deviation of deviations) {
+    minutes += deviation.durationMinutes;
+    const kwh = estimateDeviationEnergyKwh(deviation);
+    if (kwh !== null) {
+      energy += kwh;
+      withEnergy += 1;
+    }
+  }
+  return {
+    count: deviations.length,
+    minutes,
+    energyKwh: withEnergy > 0 ? energy : null,
+    energyPartial: withEnergy > 0 && withEnergy < deviations.length,
+  };
+}
+
+/** What a pending request would do to one date in view: the cooling times it asks for (empty = shut down all day). */
+export interface PendingDayChange {
+  readonly exception: OperatingException;
+  readonly proposedSlots: readonly { readonly startMinute: number; readonly endMinute: number }[];
+  /** More pending requests cover the same date; the earliest submitted is shown. */
+  readonly otherPendingCount: number;
+}
+
+export function pendingChangesByDate(
+  range: EffectiveScheduleRange,
+  exceptions: readonly OperatingException[],
+): ReadonlyMap<string, PendingDayChange> {
+  const pending = exceptions
+    .filter((item) => item.status === 'PENDING_APPROVAL')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const result = new Map<string, PendingDayChange>();
+  for (const day of range.days) {
+    const covering = pending.filter((item) => item.startDate <= day.date && day.date <= item.endDate);
+    const first = covering[0];
+    if (!first) continue;
+    result.set(day.date, {
+      exception: first,
+      proposedSlots:
+        first.kind === 'OVERTIME_COOLING'
+          ? [...first.replacementSlots]
+              .sort((a, b) => a.startMinute - b.startMinute)
+              .map((slot) => ({ startMinute: slot.startMinute, endMinute: slot.endMinute }))
+          : [],
+      otherPendingCount: covering.length - 1,
+    });
+  }
+  return result;
+}
+
+export type PlantPlanState =
+  | { readonly kind: 'COOLING'; readonly slot: EffectiveCoolingSlot; readonly stopMs: number }
+  | { readonly kind: 'OFF'; readonly nextStart: EffectiveCoolingSlot | null };
+
+/**
+ * Where "now" sits in the plan: inside a cooling slot (and when it stops, following back-to-back slots across
+ * midnight), or outside one (and the next start within the range, if any).
+ */
+export function resolvePlanState(range: EffectiveScheduleRange, nowMs: number): PlantPlanState {
+  const slots = range.days.flatMap((day) => day.effectiveSlots).sort((a, b) => a.startMs - b.startMs);
+  const currentIndex = slots.findIndex((slot) => slot.startMs <= nowMs && nowMs < slot.endMs);
+  if (currentIndex >= 0) {
+    let stopMs = slots[currentIndex].endMs;
+    for (let i = currentIndex + 1; i < slots.length && slots[i].startMs === stopMs; i += 1) {
+      stopMs = slots[i].endMs;
+    }
+    return { kind: 'COOLING', slot: slots[currentIndex], stopMs };
+  }
+  return { kind: 'OFF', nextStart: slots.find((slot) => slot.startMs > nowMs) ?? null };
 }
 
 export function buildDeviationTrendsSearch(

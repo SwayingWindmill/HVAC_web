@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 331,
+  "maxTotal": 319,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -66,8 +66,6 @@
     "apps/hvac-web/src/features/optimization/components/OptimizationShadowPanels.tsx": 10,
     "apps/hvac-web/src/features/overview/AttentionPanel.tsx": 3,
     "apps/hvac-web/src/features/overview/SavingsPanel.tsx": 1,
-    "apps/hvac-web/src/features/schedules/components/SchedulesWorkspace.tsx": 1,
-    "apps/hvac-web/src/features/schedules/components/WeeklyScheduleGrid.tsx": 11,
     "apps/hvac-web/src/features/system/registry-admin/RegistryAdministration.tsx": 3,
     "apps/hvac-web/src/features/system/registry-admin/RegistryImportExportWorkbench.tsx": 1,
     "apps/hvac-web/src/features/system/registry-admin/resource-table-columns.tsx": 3,
