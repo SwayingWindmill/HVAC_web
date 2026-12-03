@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { NavUser } from './NavUser';
 import { ScopeSwitcher } from './ScopeSwitcher';
-import { useWaitingAlarmCount } from '@/features/alarms/use-waiting-alarm-count';
+import { useNotifications } from '@/features/notifications/use-notifications';
 import { ControlModeChip } from '@/features/control/components/ControlModeChip';
 import { BrandMark } from '@/components/brand-mark';
 import { cn } from '@/lib/utils';
@@ -53,8 +53,8 @@ export function AppHeader({
   const [commandMounted, setCommandMounted] = useState(false);
   const snapshot = useShellSnapshot();
   const { setOpenMobile } = useSidebar();
-  const canListAlarms = snapshot.principal?.authorization.capabilities.includes('alarm.list') ?? false;
-  const waiting = useWaitingAlarmCount(siteId);
+  const canReadSite = snapshot.principal?.authorization.capabilities.includes('site.read') ?? false;
+  const { unread } = useNotifications(siteId);
   const linkSiteId = siteId ?? preferredSiteId;
   const overviewHref = siteTarget('/overview', linkSiteId);
   const notificationsHref = siteTarget('/notifications', linkSiteId);
@@ -124,24 +124,26 @@ export function AppHeader({
               <span className="max-sm:hidden">AI 助手</span>
             </Button>
           ) : null}
-          {linkSiteId && canListAlarms ? (
+          {linkSiteId && canReadSite ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
                   className="relative text-muted-foreground"
-                  aria-label={waiting > 0 ? `通知，${waiting} 条告警待确认` : '通知'}
+                  aria-label={unread > 0 ? `通知，${unread} 条未读` : '通知'}
                   onClick={() => onNavigate(notificationsHref)}
                 >
                   <Bell className="size-[15px]" />
-                  {waiting > 0 ? (
-                    <span className="absolute top-1.5 right-[7px] size-[7px] rounded-full bg-primary ring-2 ring-card" aria-hidden="true" />
+                  {unread > 0 ? (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 font-mono text-micro leading-4 font-semibold text-primary-foreground tabular-nums ring-2 ring-card" aria-hidden="true">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
                   ) : null}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {waiting > 0 ? `通知 · ${waiting} 条告警待确认` : '查看通知'}
+                {unread > 0 ? `通知 · ${unread} 条未读` : '查看通知'}
               </TooltipContent>
             </Tooltip>
           ) : null}

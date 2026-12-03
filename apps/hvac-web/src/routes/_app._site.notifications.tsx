@@ -4,8 +4,8 @@ import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 
 export const Route = createFileRoute('/_app/_site/notifications')({
   validateSearch: z.object({
-    unack: z.boolean().optional().catch(undefined),
-    inspect: z.string().optional().catch(undefined),
+    view: z.enum(['unread', 'mine', 'all']).optional().catch(undefined),
+    source: z.enum(['alarm', 'work', 'command']).optional().catch(undefined),
   }),
   staticData: { title: '通知' },
   component: NotificationCenter,
