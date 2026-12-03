@@ -51,7 +51,7 @@ const scheduleEditorSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, '请填写 1–100 字以内的周运行计划名称')
+    .min(1, '请填写 1–100 字以内的每周规则名称')
     .max(100, '计划名称不能超过 100 字'),
   preCoolLeadMinutes: z.coerce
     .number({ message: '预冷提前时间须为 0–120 之间的整数分钟' })
@@ -162,14 +162,14 @@ export function ScheduleEditorDialog({
         location: null,
       });
       void queryClient.invalidateQueries({ queryKey: scheduleKeys.schedule(siteId) });
-      notifySuccess('已保存周运行计划');
+      notifySuccess('已保存每周规则');
       onOpenChange(false);
     },
     onError: (error) => {
       if (isRevisionConflictError(error)) {
         setConflictDetected(true);
       }
-      setSlotError(scheduleErrorMessage(error, '保存周运行计划失败，请稍后重试', 'schedule'));
+      setSlotError(scheduleErrorMessage(error, '保存每周规则失败，请稍后重试', 'schedule'));
     },
   });
 
@@ -209,7 +209,7 @@ export function ScheduleEditorDialog({
       form.reset(toDefaultValues(latest));
       setConflictDetected(false);
       setSlotError(null);
-      notifyInfo('已加载最新周运行计划，请核对后重新保存');
+      notifyInfo('已加载最新每周规则，请核对后重新保存');
     }
   };
 
@@ -271,7 +271,7 @@ export function ScheduleEditorDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {schedule.revision === 0 ? '如何配置站点周运行计划？' : '如何调整站点周运行计划？'}
+            {schedule.revision === 0 ? '如何配置站点每周规则？' : '如何调整站点每周规则？'}
           </DialogTitle>
           <DialogDescription>
             按站点时区（{schedule.timezone}）设定每周各日预期供冷窗口。目标冷冻水供水温度仅作冷站值班交接参考，平台不会据此自动下发设备指令。
@@ -283,7 +283,7 @@ export function ScheduleEditorDialog({
             <Alert variant="destructive">
               <AlertTitle>检测到版本冲突</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>其他成员刚刚更新了本站点的周运行计划。</span>
+                <span>其他成员刚刚更新了本站点的每周规则。</span>
                 <Button type="button" size="sm" variant="outline" onClick={() => void handleReloadConflict()}>
                   <RefreshCw data-icon="inline-start" />
                   刷新最新计划
@@ -512,7 +512,7 @@ export function ScheduleEditorDialog({
               取消
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? '正在保存…' : '保存周计划'}
+              {mutation.isPending ? '正在保存…' : '保存每周规则'}
             </Button>
           </DialogFooter>
         </form>

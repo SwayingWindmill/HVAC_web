@@ -83,9 +83,10 @@ export interface EffectiveScheduleDay {
   readonly effectiveSlots: readonly EffectiveCoolingSlot[];
 }
 
-export interface EffectiveScheduleWeek {
-  readonly mondayDate: string;
-  readonly sundayDate: string;
+/** The plan resolved onto consecutive calendar dates: the weekly rule with approved exceptions applied. */
+export interface EffectiveScheduleRange {
+  readonly startDate: string;
+  readonly endDate: string;
   readonly startMs: number;
   readonly endMs: number;
   readonly timezone: string;
@@ -358,21 +359,30 @@ function slotStartEndMs(
   return { startMs, endMs };
 }
 
-export function resolveEffectiveWeek(input: {
+/** ISO day of week for a calendar date: 1 = Monday … 7 = Sunday. */
+export function isoDayOfWeek(isoDate: string): number {
+  const { year, month, day } = parseIsoCalendarDate(isoDate);
+  const utcDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return utcDay === 0 ? 7 : utcDay;
+}
+
+export function resolveEffectiveRange(input: {
   readonly schedule: OperatingSchedule;
   readonly exceptions: readonly OperatingException[];
-  readonly anchorDate: string;
+  readonly startDate: string;
+  readonly dayCount: number;
   readonly timezone?: string;
-}): EffectiveScheduleWeek {
+}): EffectiveScheduleRange {
+  if (!Number.isInteger(input.dayCount) || input.dayCount < 1) {
+    throw new Error(`dayCount must be a positive integer, got ${input.dayCount}`);
+  }
   const timezone = input.timezone ?? input.schedule.timezone;
-  const mondayDate = mondayOfWeek(input.anchorDate);
-  const sundayDate = addCalendarDays(mondayDate, 6);
   const approvedExceptions = input.exceptions.filter((item) => item.status === 'APPROVED');
 
   const days: EffectiveScheduleDay[] = [];
-  for (let offset = 0; offset < 7; offset += 1) {
-    const dayOfWeek = offset + 1;
-    const date = addCalendarDays(mondayDate, offset);
+  for (let offset = 0; offset < input.dayCount; offset += 1) {
+    const date = addCalendarDays(input.startDate, offset);
+    const dayOfWeek = isoDayOfWeek(date);
     const { year, month, day } = parseIsoCalendarDate(date);
     const startMs = siteMidnight(year, month, day, timezone).getTime();
     const endMs = siteMidnight(year, month, day + 1, timezone).getTime();
@@ -439,13 +449,63 @@ export function resolveEffectiveWeek(input: {
   }
 
   return {
-    mondayDate,
-    sundayDate,
+    startDate: input.startDate,
+    endDate: days[days.length - 1].date,
     startMs: days[0].startMs,
-    endMs: days[6].endMs,
+    endMs: days[days.length - 1].endMs,
     timezone,
     preCoolLeadMinutes: input.schedule.preCoolLeadMinutes,
     coastDownLagMinutes: input.schedule.coastDownLagMinutes,
     days,
   };
+}
+
+export interface WeeklyRuleLine {
+  /** "周一至周五", "周六", "周日". */
+  readonly days: string;
+  /** Empty when those days have no cooling. */
+  readonly ranges: readonly string[];
+  /** Minutes of each covered day for the mini bar; cross-midnight spans are cut at 24:00. */
+  readonly bars: readonly { readonly startMinute: number; readonly endMinute: number }[];
+}
+
+function dayRunLabel(first: number, last: number): string {
+  const a = DAY_OF_WEEK_LABELS[first] ?? '';
+  if (first === last) return a;
+  const b = DAY_OF_WEEK_LABELS[last] ?? '';
+  return last === first + 1 ? `${a}、${b}` : `${a}至${b}`;
+}
+
+/**
+ * The weekly rule in words: consecutive days with the same cooling times share one line
+ * ("周一至周五 08:00–21:00"), days without cooling read as an empty `ranges` list.
+ */
+export function summarizeWeeklyRule(
+  slots: readonly (OperatingScheduleSlot | OperatingScheduleSlotInput)[],
+): WeeklyRuleLine[] {
+  const spans = mergeWeeklyScheduleSpans(slots);
+  const perDay = new Map<number, { ranges: string[]; bars: { startMinute: number; endMinute: number }[] }>();
+  for (let dow = 1; dow <= 7; dow += 1) perDay.set(dow, { ranges: [], bars: [] });
+  for (const span of [...spans].sort((a, b) => a.startMinute - b.startMinute)) {
+    const entry = perDay.get(span.dayOfWeek);
+    if (!entry) continue;
+    entry.ranges.push(
+      span.crossesMidnight
+        ? `${formatMinuteOfDay(span.startMinute)}–次日 ${formatMinuteOfDay(span.endMinute)}`
+        : `${formatMinuteOfDay(span.startMinute)}–${formatMinuteOfDay(span.endMinute)}`,
+    );
+    entry.bars.push({ startMinute: span.startMinute, endMinute: span.crossesMidnight ? 1440 : span.endMinute });
+  }
+
+  const lines: WeeklyRuleLine[] = [];
+  let runStart = 1;
+  for (let dow = 2; dow <= 8; dow += 1) {
+    const prev = perDay.get(dow - 1);
+    const current = perDay.get(dow);
+    if (current && prev && current.ranges.join('|') === prev.ranges.join('|')) continue;
+    const first = perDay.get(runStart);
+    if (first) lines.push({ days: dayRunLabel(runStart, dow - 1), ranges: first.ranges, bars: first.bars });
+    runStart = dow;
+  }
+  return lines;
 }

@@ -78,11 +78,11 @@ test('empty state configures weekly schedule (with cross-midnight slot), detects
 
   // 1. Empty state on unconfigured weekly schedule
   await expect(page.getByRole('heading', { name: '运行计划', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '尚未配置周运行计划', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '尚未配置每周规则', exact: true })).toBeVisible();
 
   // Open editor from empty state CTA, fill workday preset + add a Saturday cross-midnight slot
-  await page.getByRole('button', { name: '配置默认周计划' }).click();
-  const editorDialog = page.getByRole('dialog', { name: '如何配置站点周运行计划？' });
+  await page.getByRole('button', { name: '配置每周规则' }).click();
+  const editorDialog = page.getByRole('dialog', { name: '如何配置站点每周规则？' });
   await expect(editorDialog).toBeVisible();
 
   await editorDialog.getByRole('button', { name: '填充工作日 08:00–21:00' }).click();
@@ -93,12 +93,17 @@ test('empty state configures weekly schedule (with cross-midnight slot), detects
   await editorDialog.getByRole('checkbox', { name: '第 6 行跨日' }).click();
   await editorDialog.getByRole('textbox', { name: '第 6 行结束时间' }).fill('02:00');
   await editorDialog.getByLabel('变更原因').fill('配置夏季工作日与周末夜间活动供冷窗口');
-  await editorDialog.getByRole('button', { name: '保存周计划' }).click();
+  await editorDialog.getByRole('button', { name: '保存每周规则' }).click();
   await expect(editorDialog).toBeHidden();
 
-  // 2. Verify L1 7x24h grid renders slots, cross-midnight split badge, and zero horizontal overflow at 1440px
-  await expect(page.getByText('发现 1 段计划外开机，点击色块核查')).toBeVisible();
-  await expect(page.getByText('跨日').first()).toBeVisible();
+  // 2. The two-week timeline (10-08 to 10-21 around today) shows the slots, the cross-midnight split, the
+  // status line and the weekly rule in words, with zero horizontal overflow at 1440px.
+  await expect(page.getByText('1 项需要处理：1 段计划外开机待核查')).toBeVisible();
+  await expect(page.getByRole('button', { name: /（跨日）/ }).first()).toBeVisible();
+  const ruleCard = page.getByRole('complementary').filter({ hasText: '每周规则' });
+  await expect(ruleCard.getByText('周一至周五')).toBeVisible();
+  await expect(ruleCard.getByText('22:00–次日 02:00')).toBeVisible();
+  await expect(page.getByText('计划外多用电（估算）')).toBeVisible();
 
   const hasHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -134,10 +139,8 @@ test('empty state configures weekly schedule (with cross-midnight slot), detects
   await expect(devSheet.getByRole('link', { name: /查看关联工单/ })).toBeVisible();
   await devSheet.getByRole('button', { name: '关闭' }).click();
 
-  // 4. Switch to L3 运行例外 -> submit PENDING_APPROVAL OVERTIME_COOLING for 2026-10-13 -> approve it -> verify deviation clears!
-  await page.getByRole('tab', { name: /运行例外/ }).click();
-  await expect(page).toHaveURL(/view=exceptions/);
-
+  // 4. Submit a PENDING_APPROVAL OVERTIME_COOLING for 2026-10-13, see its preview on the timeline, approve it from
+  // the exceptions table and verify the deviation clears.
   await page.getByRole('main').getByRole('button', { name: '申请运行例外' }).first().click();
   const excDialog = page.getByRole('dialog', { name: '要申请哪几天的运行例外？' });
   await expect(excDialog).toBeVisible();
@@ -153,6 +156,13 @@ test('empty state configures weekly schedule (with cross-midnight slot), detects
   await excDialog.getByRole('checkbox', { name: '提交并立即生效' }).click();
   await excDialog.getByRole('button', { name: '提交申请' }).click();
   await expect(excDialog).toBeHidden();
+
+  await expect(page.getByRole('button', { name: /2026-10-13 周二 待审批：周二夜间展厅延时供冷/ })).toBeVisible();
+  await page.getByRole('button', { name: /查看 2026-10-13 的待审批申请/ }).click();
+  const pendingSheet = page.getByRole('dialog', { name: '周二夜间展厅延时供冷' });
+  await expect(pendingSheet.getByText('批准前后')).toBeVisible();
+  await expect(pendingSheet.getByText('这几天按申请的时段供冷，期间运行不算计划外开机')).toBeVisible();
+  await pendingSheet.getByRole('button', { name: '关闭' }).click();
 
   const excRow = page.getByRole('row', { name: /周二夜间展厅延时供冷/ });
   await expect(excRow).toContainText('待审批');
@@ -176,10 +186,9 @@ test('empty state configures weekly schedule (with cross-midnight slot), detects
   ).toBeVisible();
   await overlapDialog.getByRole('button', { name: '取消' }).click();
 
-  // Return to L1 周运行计划: Tuesday is now overridden by 加班供冷 (08:00–23:00) and UNSCHEDULED_RUNNING is cleared!
-  await page.getByRole('tab', { name: '周运行计划' }).click();
-  await expect(page.getByText('含 1 天例外覆盖')).toBeVisible();
-  await expect(page.getByText('已核查时段无计划外开机')).toBeVisible();
+  // Tuesday now follows the approved 加班供冷 (08:00–23:00) and the unscheduled running is cleared.
+  await expect(page.getByRole('button', { name: /2026-10-13 周二 例外供冷（周二夜间展厅延时供冷） 08:00–23:00/ })).toBeVisible();
+  await expect(page.getByText('已过去的日期都按计划运行')).toBeVisible();
   await expect(page.getByRole('button', { name: /计划外开机：2026-10-13/ })).toHaveCount(0);
 });
 
@@ -203,8 +212,8 @@ test('operator with schedule.request (without schedule.manage) can submit and wi
     },
   };
 
-  await page.goto(`/operations/schedules?site=${SITE_ID}&view=exceptions`);
-  await expect(page.getByRole('button', { name: /配置默认周计划|编辑周计划/ })).toHaveCount(0);
+  await page.goto(`/operations/schedules?site=${SITE_ID}`);
+  await expect(page.getByRole('button', { name: /配置每周规则|编辑每周规则/ })).toHaveCount(0);
 
   await page.getByRole('main').getByRole('button', { name: '申请运行例外' }).first().click();
   const excDialog = page.getByRole('dialog', { name: '要申请哪几天的运行例外？' });
@@ -252,9 +261,7 @@ test('viewer without schedule.request or schedule.manage sees read-only schedule
   await page.goto(`/operations/schedules?site=${SITE_ID}`);
   await expect(page.getByRole('heading', { name: '运行计划', exact: true })).toBeVisible();
   await expect(page.getByText('只读查看')).toBeVisible();
-  await expect(page.getByText('当前账号为只读权限，请联系运维主管或管理员配置周运行计划。')).toBeVisible();
-  await expect(page.getByRole('button', { name: /配置默认周计划|编辑周计划|申请运行例外/ })).toHaveCount(0);
-
-  await page.getByRole('tab', { name: /运行例外/ }).click();
-  await expect(page.getByRole('button', { name: '申请运行例外' })).toHaveCount(0);
+  await expect(page.getByText('当前账号为只读权限，请联系运维主管或管理员配置每周规则。')).toBeVisible();
+  await expect(page.getByRole('button', { name: /配置每周规则|编辑每周规则|申请运行例外|审批通过|撤回/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '运行例外记录' })).toBeVisible();
 });

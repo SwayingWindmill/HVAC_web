@@ -1,24 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
-import { notifySuccess } from '@/lib/toast';
+import { CalendarClock, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { OperatingExceptionStatus } from '@/api/generated/platformGateway.gen';
-import { PageHeader, PageMeta } from '@/blocks/page-header';
-import { StateCard } from '@/blocks/state/state-card';
-import { InfoTip } from '@/components/info-tip';
-import { Main } from '@/components/layout/Main';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { wallTime } from '@/lib/site-time';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
 import { siteTariffQuery } from '@/api/site-tariff';
+import { Panel } from '@/blocks/panel';
+import { StateCard } from '@/blocks/state/state-card';
+import { PageSkeleton } from '@/components/hvac/page-skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
-import { cn } from '@/lib/utils';
+import { wallTime } from '@/lib/site-time';
+import { notifySuccess } from '@/lib/toast';
 import {
   deviationWorkOrdersQuery,
   scheduleErrorMessage,
@@ -29,28 +25,31 @@ import {
 } from '../query';
 import {
   addCalendarDays,
+  buildActualRunSegments,
   buildDeviationWorkOrderDraft,
+  classifyRunningBuckets,
   detectUnscheduledRunningDeviations,
   extractSchedulePlantMonitorTargets,
-  mondayOfWeek,
-  resolveEffectiveWeek,
+  pendingChangesByDate,
+  resolveEffectiveRange,
   siteLocalDateString,
   type ScheduleDeviation,
 } from '../schedule-model';
-import {
-  ExceptionRequestDialog,
-  type ExceptionRequestInitial,
-} from './ExceptionRequestDialog';
+import { buildScheduleSummary } from '../schedule-summary';
+import { ExceptionDecisionDialog, type ExceptionDecisionRequest } from './ExceptionDecisionDialog';
+import { ExceptionRequestDialog, type ExceptionRequestInitial } from './ExceptionRequestDialog';
+import { ExceptionsSummaryCard, WeeklyRuleCard } from './ScheduleAside';
 import { ScheduleEditorDialog } from './ScheduleEditorDialog';
 import { ScheduleExceptionsTab } from './ScheduleExceptionsTab';
-import {
-  resolveScheduleInspection,
-  ScheduleInspectorDrawer,
-} from './ScheduleInspectorDrawer';
-import { WeeklyScheduleGrid } from './WeeklyScheduleGrid';
+import { resolveScheduleInspection, ScheduleInspectorDrawer } from './ScheduleInspectorDrawer';
+import { ScheduleRangeTimeline } from './ScheduleRangeTimeline';
 
 const siteRoute = getRouteApi('/_app/_site');
 const pageRoute = getRouteApi('/_app/_site/operations/schedules');
+
+/** Days shown before the anchor date (today by default) and after it: the past week to check, the next week to plan. */
+const DAYS_BEFORE = 6;
+const DAY_COUNT = 14;
 
 export function SchedulesWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
@@ -61,27 +60,16 @@ export function SchedulesWorkspace() {
 
   const capabilities = principal.authorization.capabilities;
   const canManageSchedule = capabilities.includes('schedule.manage');
-  const canRequestException =
-    canManageSchedule || capabilities.includes('schedule.request');
+  const canRequestException = canManageSchedule || capabilities.includes('schedule.request');
   const canReadTelemetryHistory = capabilities.includes('telemetry.history.read');
   const canListWorkOrders = capabilities.includes('work-order.list');
   const canCreateWorkOrder = capabilities.includes('work-order.create');
 
-  const activeView = search.view === 'exceptions' ? 'exceptions' : 'week';
-  const todayDate = useMemo(
-    () => siteLocalDateString(new Date(nowMs), site.timezone),
-    [nowMs, site.timezone],
-  );
-  const currentMondayDate = useMemo(() => mondayOfWeek(todayDate), [todayDate]);
-  const selectedMondayDate = useMemo(
-    () => mondayOfWeek(search.week ?? todayDate),
-    [search.week, todayDate],
-  );
-  const selectedSundayDate = useMemo(
-    () => addCalendarDays(selectedMondayDate, 6),
-    [selectedMondayDate],
-  );
-  const currentMinuteOfDay = useMemo(() => {
+  const todayDate = useMemo(() => siteLocalDateString(new Date(nowMs), site.timezone), [nowMs, site.timezone]);
+  const anchorDate = search.date ?? todayDate;
+  const startDate = addCalendarDays(anchorDate, -DAYS_BEFORE);
+  const endDate = addCalendarDays(startDate, DAY_COUNT - 1);
+  const nowMinute = useMemo(() => {
     const local = wallTime(new Date(nowMs), site.timezone);
     return local.hour * 60 + local.minute;
   }, [nowMs, site.timezone]);
@@ -90,45 +78,38 @@ export function SchedulesWorkspace() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestInitial, setRequestInitial] = useState<ExceptionRequestInitial | null>(null);
   const [workOrderDeviation, setWorkOrderDeviation] = useState<ScheduleDeviation | null>(null);
+  const [decision, setDecision] = useState<ExceptionDecisionRequest | null>(null);
 
   const scheduleQuery = useQuery(siteOperatingScheduleQuery(site.id));
-  const weekExceptionsQuery = useQuery(
-    siteOperatingExceptionsWindowQuery(site.id, selectedMondayDate, selectedSundayDate),
-  );
-  const pendingExceptionsQuery = useQuery(
-    siteOperatingExceptionsListQuery(site.id, 'PENDING_APPROVAL'),
-  );
-  const tabExceptionsQuery = useQuery({
-    ...siteOperatingExceptionsListQuery(site.id, search.status),
-    enabled: activeView === 'exceptions',
-  });
+  const windowExceptionsQuery = useQuery(siteOperatingExceptionsWindowQuery(site.id, startDate, endDate));
+  const pendingExceptionsQuery = useQuery(siteOperatingExceptionsListQuery(site.id, 'PENDING_APPROVAL'));
+  const approvedExceptionsQuery = useQuery(siteOperatingExceptionsListQuery(site.id, 'APPROVED'));
+  const tableExceptionsQuery = useQuery(siteOperatingExceptionsListQuery(site.id, search.status));
   const tariffQuery = useQuery(siteTariffQuery(site.id));
   const assetModelQuery = useQuery(siteAssetModelQuery(site.id));
 
   const monitorTargets = useMemo(
-    () =>
-      assetModelQuery.data ? extractSchedulePlantMonitorTargets(assetModelQuery.data) : [],
+    () => (assetModelQuery.data ? extractSchedulePlantMonitorTargets(assetModelQuery.data) : []),
     [assetModelQuery.data],
   );
 
-  const effectiveWeek = useMemo(() => {
+  const range = useMemo(() => {
     if (!scheduleQuery.data) return null;
-    return resolveEffectiveWeek({
+    return resolveEffectiveRange({
       schedule: scheduleQuery.data,
-      exceptions: weekExceptionsQuery.data ?? [],
-      anchorDate: selectedMondayDate,
+      exceptions: windowExceptionsQuery.data ?? [],
+      startDate,
+      dayCount: DAY_COUNT,
       timezone: site.timezone,
     });
-  }, [scheduleQuery.data, weekExceptionsQuery.data, selectedMondayDate, site.timezone]);
+  }, [scheduleQuery.data, windowExceptionsQuery.data, startDate, site.timezone]);
 
-  const historyToMs = effectiveWeek ? Math.min(effectiveWeek.endMs, nowMs) : 0;
-  const historyFromMs = effectiveWeek ? effectiveWeek.startMs : 0;
-  const hasScheduleConfigured = Boolean(
-    scheduleQuery.data &&
-      (scheduleQuery.data.revision > 0 ||
-        (weekExceptionsQuery.data ?? []).some((item) => item.status === 'APPROVED')),
+  const schedule = scheduleQuery.data;
+  const isConfigured = Boolean(
+    schedule && (schedule.revision > 0 || (windowExceptionsQuery.data ?? []).some((item) => item.status === 'APPROVED')),
   );
-
+  const historyFromMs = range?.startMs ?? 0;
+  const historyToMs = range ? Math.min(range.endMs, nowMs) : 0;
   const plantAggregateQuery = useQuery(
     schedulePlantAggregateQuery({
       siteId: site.id,
@@ -138,344 +119,254 @@ export function SchedulesWorkspace() {
       fromMs: historyFromMs,
       toMs: historyToMs,
       enabled:
-        canReadTelemetryHistory &&
-        effectiveWeek !== null &&
-        hasScheduleConfigured &&
-        !weekExceptionsQuery.isError &&
-        historyToMs > historyFromMs,
+        canReadTelemetryHistory && range !== null && isConfigured && !windowExceptionsQuery.isError && historyToMs > historyFromMs,
     }),
   );
+  const historyRead = Boolean(plantAggregateQuery.data && !plantAggregateQuery.isError && !windowExceptionsQuery.isError);
 
-  const deviations = useMemo(() => {
-    if (
-      !effectiveWeek ||
-      !plantAggregateQuery.data ||
-      plantAggregateQuery.isError ||
-      weekExceptionsQuery.isError ||
-      !hasScheduleConfigured
-    ) {
-      return [];
+  const { deviations, actualSegments } = useMemo(() => {
+    if (!range || !plantAggregateQuery.data || !historyRead || !isConfigured) {
+      return { deviations: [], actualSegments: [] };
     }
-    return detectUnscheduledRunningDeviations({
-      siteId: site.id,
-      week: effectiveWeek,
-      targets: monitorTargets,
-      bucketsByDevice: plantAggregateQuery.data,
-      nowMs,
-    });
-  }, [
-    effectiveWeek,
-    plantAggregateQuery.data,
-    plantAggregateQuery.isError,
-    weekExceptionsQuery.isError,
-    hasScheduleConfigured,
-    site.id,
-    monitorTargets,
-    nowMs,
-  ]);
+    const input = { range, targets: monitorTargets, bucketsByDevice: plantAggregateQuery.data, nowMs };
+    const runningBuckets = classifyRunningBuckets(input);
+    return {
+      deviations: detectUnscheduledRunningDeviations({ ...input, siteId: site.id, runningBuckets }),
+      actualSegments: buildActualRunSegments(runningBuckets),
+    };
+  }, [range, plantAggregateQuery.data, historyRead, isConfigured, monitorTargets, nowMs, site.id]);
 
+  const pendingExceptions = useMemo(() => pendingExceptionsQuery.data ?? [], [pendingExceptionsQuery.data]);
+  const pendingByDate = useMemo(
+    () => (range ? pendingChangesByDate(range, windowExceptionsQuery.data ?? []) : new Map()),
+    [range, windowExceptionsQuery.data],
+  );
+  const upcomingApproved = useMemo(
+    () =>
+      (approvedExceptionsQuery.data ?? [])
+        .filter((item) => item.endDate >= todayDate)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    [approvedExceptionsQuery.data, todayDate],
+  );
+
+  const allKnownExceptions = useMemo(
+    () => [
+      ...(windowExceptionsQuery.data ?? []),
+      ...pendingExceptions,
+      ...(approvedExceptionsQuery.data ?? []),
+      ...(tableExceptionsQuery.data ?? []),
+    ],
+    [windowExceptionsQuery.data, pendingExceptions, approvedExceptionsQuery.data, tableExceptionsQuery.data],
+  );
   const inspectionTarget = useMemo(
-    () =>
-      effectiveWeek
-        ? resolveScheduleInspection(search.inspect, effectiveWeek, deviations)
-        : null,
-    [effectiveWeek, search.inspect, deviations],
+    () => (range ? resolveScheduleInspection(search.inspect, range, deviations, allKnownExceptions) : null),
+    [range, search.inspect, deviations, allKnownExceptions],
   );
-
-  const inspectedDeviation =
-    inspectionTarget?.kind === 'deviation' ? inspectionTarget.deviation : null;
-  const externalWorkOrdersQuery = useQuery(
-    deviationWorkOrdersQuery(site.id, inspectedDeviation, canListWorkOrders),
-  );
-
+  const inspectedDeviation = inspectionTarget?.kind === 'deviation' ? inspectionTarget.deviation : null;
+  const externalWorkOrdersQuery = useQuery(deviationWorkOrdersQuery(site.id, inspectedDeviation, canListWorkOrders));
   const workOrderDraft = useMemo(
-    () =>
-      workOrderDeviation ? buildDeviationWorkOrderDraft(site.id, workOrderDeviation) : null,
+    () => (workOrderDeviation ? buildDeviationWorkOrderDraft(site.id, workOrderDeviation) : null),
     [site.id, workOrderDeviation],
   );
 
-  const pendingCount = pendingExceptionsQuery.data?.length ?? 0;
+  const historyError = plantAggregateQuery.isError || assetModelQuery.isError || windowExceptionsQuery.isError;
+  const summary = range && isConfigured
+    ? buildScheduleSummary({
+        range,
+        todayDate,
+        nowMs,
+        timezone: site.timezone,
+        deviations,
+        historyState: !canReadTelemetryHistory ? 'forbidden' : historyError ? 'error' : historyRead ? 'read' : 'loading',
+        pendingExceptions,
+      })
+    : null;
 
-  const setWeekAnchor = (nextMonday: string) => {
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        week: nextMonday === currentMondayDate ? undefined : nextMonday,
-        inspect: undefined,
-      }),
-    });
+  const setInspect = (id: string | undefined) => {
+    void navigate({ search: (prev) => ({ ...prev, inspect: id }) });
+  };
+  const setAnchor = (next: string) => {
+    void navigate({ search: (prev) => ({ ...prev, date: next === todayDate ? undefined : next, inspect: undefined }) });
   };
 
   if (scheduleQuery.isError) {
     return (
-      <Main>
-        <PageHeader title="运行计划" />
-        <StateCard
-          tone="danger"
-          title={<h2 className="text-base font-semibold">无法读取站点运行计划</h2>}
-          description={scheduleErrorMessage(scheduleQuery.error, '请检查网络连接或稍后重试', 'schedule')}
-        >
-          <Button variant="outline" size="sm" onClick={() => void scheduleQuery.refetch()}>
-            重试
-          </Button>
-        </StateCard>
-      </Main>
+      <PageSkeleton
+        header={{ title: '运行计划' }}
+        main={
+          <StateCard
+            tone="danger"
+            title={<h2 className="text-base font-semibold">无法读取站点运行计划</h2>}
+            description={scheduleErrorMessage(scheduleQuery.error, '请检查网络连接或稍后重试', 'schedule')}
+          >
+            <Button variant="outline" size="sm" onClick={() => void scheduleQuery.refetch()}>
+              重试
+            </Button>
+          </StateCard>
+        }
+      />
     );
   }
 
-  const schedule = scheduleQuery.data;
+  const readOnly = !canManageSchedule && !canRequestException;
+  const retryHistory = () => {
+    if (assetModelQuery.isError) void assetModelQuery.refetch();
+    if (plantAggregateQuery.isError) void plantAggregateQuery.refetch();
+    if (windowExceptionsQuery.isError) void windowExceptionsQuery.refetch();
+  };
 
   return (
-    <Main className="gap-4">
-      <PageHeader
-        title="运行计划"
-        meta={
-          <PageMeta>
-            {schedule?.name ?? '标准供冷周计划'} · {site.timezone}
-          </PageMeta>
-        }
-        description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-            {schedule ? (
-              <span className="inline-flex items-center gap-1">
-                预冷提前 {schedule.preCoolLeadMinutes} 分钟 / 停机滞后 {schedule.coastDownLagMinutes} 分钟
-                <InfoTip>
-                  供冷时段仅代表站点预期运行窗口，目标冷冻水供水温度仅作冷站值班交接参考，平台不会据此自动下发设备启停或设定值指令；计划外开机核查按 15 分钟历史遥测桶判定，并自动排除预冷提前窗与停机余冷滞后窗。
-                </InfoTip>
-              </span>
-            ) : null}
-            {!canManageSchedule && !canRequestException ? (
-              <span className="text-subtle-foreground">· 只读查看</span>
-            ) : null}
-          </span>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {activeView === 'week' ? (
-              <div className="inline-flex items-center rounded-md border border-border bg-card p-0.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="上一周"
-                  onClick={() => setWeekAnchor(addCalendarDays(selectedMondayDate, -7))}
-                >
-                  <ChevronLeft className="size-4" />
+    <>
+      <PageSkeleton
+        header={{
+          title: '运行计划',
+          description: readOnly ? `${site.displayName} · 只读查看` : site.displayName,
+          actions: (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5 shadow-xs">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="往前一周" onClick={() => setAnchor(addCalendarDays(anchorDate, -7))}>
+                  <ChevronLeft />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setWeekAnchor(currentMondayDate)}
-                  className={cn(
-                    'px-2.5 text-xs tabular-nums',
-                    selectedMondayDate === currentMondayDate && 'bg-muted font-medium text-foreground',
-                  )}
-                >
-                  {selectedMondayDate === currentMondayDate
-                    ? `本周 · ${selectedMondayDate.slice(5)}–${selectedSundayDate.slice(5)}`
-                    : `${selectedMondayDate} 至 ${selectedSundayDate}`}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="下一周"
-                  onClick={() => setWeekAnchor(addCalendarDays(selectedMondayDate, 7))}
-                >
-                  <ChevronRight className="size-4" />
+                <span className="px-2 font-mono text-xs text-secondary-foreground">
+                  {startDate.slice(5)} 至 {endDate.slice(5)}
+                </span>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="往后一周" onClick={() => setAnchor(addCalendarDays(anchorDate, 7))}>
+                  <ChevronRight />
                 </Button>
               </div>
-            ) : null}
-
-            {canRequestException ? (
-              <Button
-                variant={activeView === 'exceptions' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => {
-                  setRequestInitial(null);
-                  setRequestOpen(true);
-                }}
-              >
-                <Plus data-icon="inline-start" />
-                申请运行例外
-              </Button>
-            ) : null}
-
-            {canManageSchedule && schedule && (hasScheduleConfigured || activeView === 'exceptions') ? (
-              <Button
-                variant={activeView === 'week' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setEditorOpen(true)}
-              >
-                <Pencil data-icon="inline-start" />
-                {schedule.revision === 0 ? '配置默认周计划' : '编辑周计划'}
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-
-      <Tabs
-        value={activeView}
-        onValueChange={(next) => {
-          void navigate({
-            search: (prev) => ({
-              ...prev,
-              view: next === 'exceptions' ? 'exceptions' : undefined,
-              inspect: undefined,
-            }),
-          });
-        }}
-      >
-        <div className="border-b border-divider">
-          <TabsList variant="line">
-            <TabsTrigger value="week">周运行计划</TabsTrigger>
-            <TabsTrigger value="exceptions">
-              运行例外
-              {pendingCount > 0 ? (
-                <span className="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-warning-soft px-1.5 py-0.2 text-[11px] font-semibold text-warning-text tabular-nums">
-                  {pendingCount}
-                </span>
-              ) : null}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="week" className="mt-3 space-y-3">
-          {weekExceptionsQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>无法读取本周运行例外覆盖记录</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {scheduleErrorMessage(
-                    weekExceptionsQuery.error,
-                    '由于运行例外状态未知，已暂停本周计划外开机核查以避免误报。',
-                    'exception',
-                  )}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void weekExceptionsQuery.refetch()}
-                >
-                  重试
+              {anchorDate !== todayDate ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setAnchor(todayDate)}>
+                  回到今天
                 </Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          {!schedule || !effectiveWeek ? (
-            <Skeleton className="h-[460px] w-full rounded-xl" />
+              ) : null}
+              {canRequestException ? (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setRequestInitial(null);
+                    setRequestOpen(true);
+                  }}
+                >
+                  <Plus data-icon="inline-start" />
+                  申请运行例外
+                </Button>
+              ) : null}
+            </div>
+          ),
+        }}
+        status={
+          summary
+            ? {
+                tone: summary.status.tone,
+                text: summary.status.text,
+                ...(summary.status.tone !== 'normal' && historyError
+                  ? { action: <Button type="button" variant="link" size="xs" onClick={retryHistory}>重试</Button> }
+                  : {}),
+              }
+            : undefined
+        }
+        metrics={summary?.metrics}
+        main={
+          !schedule || !range ? (
+            <Skeleton className="h-[600px] w-full rounded-xl" />
+          ) : !isConfigured ? (
+            <Panel>
+              <StateCard
+                icon={CalendarClock}
+                tone="primary"
+                title={<h2 className="text-base font-semibold">尚未配置每周规则</h2>}
+                description="写好每周哪几天、几点到几点供冷后，平台按每 15 分钟的历史读数检查停机时段内有没有开机。平台不会按计划自动启停设备。"
+              >
+                {canManageSchedule ? (
+                  <Button size="sm" onClick={() => setEditorOpen(true)}>
+                    <Plus data-icon="inline-start" />
+                    配置每周规则
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">当前账号为只读权限，请联系运维主管或管理员配置每周规则。</p>
+                )}
+              </StateCard>
+            </Panel>
           ) : (
-            <WeeklyScheduleGrid
-              schedule={schedule}
-              week={effectiveWeek}
-              tariff={tariffQuery.data ?? null}
-              deviations={deviations}
-              inspectedId={search.inspect}
+            <ScheduleRangeTimeline
+              range={range}
               todayDate={todayDate}
-              currentMinuteOfDay={currentMinuteOfDay}
-              hasEvaluatedHistory={Boolean(
-                plantAggregateQuery.data &&
-                  !plantAggregateQuery.isError &&
-                  !weekExceptionsQuery.isError &&
-                  historyToMs > historyFromMs,
-              )}
-              historyError={plantAggregateQuery.isError || assetModelQuery.isError}
-              canManageSchedule={canManageSchedule}
-              onInspect={(id) => {
-                void navigate({
-                  search: (prev) => ({
-                    ...prev,
-                    inspect: prev.inspect === id ? undefined : id,
-                  }),
-                });
-              }}
-              onOpenEditor={() => setEditorOpen(true)}
-              onRetryHistory={() => {
-                if (assetModelQuery.isError) void assetModelQuery.refetch();
-                if (plantAggregateQuery.isError) void plantAggregateQuery.refetch();
-              }}
+              nowMinute={nowMinute}
+              deviations={deviations}
+              actualSegments={actualSegments}
+              historyRead={historyRead}
+              pendingByDate={pendingByDate}
+              inspectedId={search.inspect}
+              onInspect={(id) => setInspect(search.inspect === id ? undefined : id)}
             />
-          )}
-        </TabsContent>
-
-        <TabsContent value="exceptions" className="mt-3">
+          )
+        }
+        aside={
+          schedule && isConfigured ? (
+            <>
+              <WeeklyRuleCard schedule={schedule} canManageSchedule={canManageSchedule} onEdit={() => setEditorOpen(true)} />
+              <ExceptionsSummaryCard
+                pending={pendingExceptions}
+                upcoming={upcomingApproved}
+                onInspect={(exceptionId) => setInspect(`exception:${exceptionId}`)}
+              />
+            </>
+          ) : undefined
+        }
+        detail={
           <ScheduleExceptionsTab
-            siteId={site.id}
             timezone={site.timezone}
-            csrfToken={principal.session.csrfToken}
             currentPrincipalId={principal.principalId}
-            items={tabExceptionsQuery.data ?? []}
-            isLoading={tabExceptionsQuery.isLoading}
-            isError={tabExceptionsQuery.isError}
-            error={tabExceptionsQuery.error}
+            items={tableExceptionsQuery.data ?? []}
+            isLoading={tableExceptionsQuery.isLoading}
+            isError={tableExceptionsQuery.isError}
+            error={tableExceptionsQuery.error}
             statusFilter={search.status}
             page={search.page ?? 1}
             pageSize={search.pageSize ?? 20}
             canManageSchedule={canManageSchedule}
-            onRetry={() => void tabExceptionsQuery.refetch()}
+            onRetry={() => void tableExceptionsQuery.refetch()}
             onStatusFilterChange={(next: OperatingExceptionStatus | undefined) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  status: next,
-                  page: undefined,
-                }),
-              });
+              void navigate({ search: (prev) => ({ ...prev, status: next, page: undefined }), hash: 'schedule-exceptions' });
             }}
             onPageChange={(nextPage) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  page: nextPage <= 1 ? undefined : nextPage,
-                }),
-              });
+              void navigate({ search: (prev) => ({ ...prev, page: nextPage <= 1 ? undefined : nextPage }), hash: 'schedule-exceptions' });
             }}
+            onDecide={(item, nextDecision) => setDecision({ item, decision: nextDecision })}
           />
-        </TabsContent>
-      </Tabs>
+        }
+      />
 
-      {effectiveWeek ? (
+      {range ? (
         <ScheduleInspectorDrawer
           siteId={site.id}
           timezone={site.timezone}
           target={inspectionTarget}
-          week={effectiveWeek}
+          range={range}
           tariff={tariffQuery.data ?? null}
           monitorTargets={monitorTargets}
           externalWorkOrders={externalWorkOrdersQuery.data?.items ?? []}
           canManageSchedule={canManageSchedule}
           canRequestException={canRequestException}
           canCreateWorkOrder={canCreateWorkOrder}
-          onClose={() => {
-            void navigate({
-              search: (prev) => ({ ...prev, inspect: undefined }),
-            });
-          }}
+          currentPrincipalId={principal.principalId}
+          onDecide={setDecision}
+          onClose={() => setInspect(undefined)}
           onOpenEditor={() => setEditorOpen(true)}
-          onOpenExceptionsTab={() => {
-            void navigate({
-              search: (prev) => ({
-                ...prev,
-                view: 'exceptions',
-                inspect: undefined,
-              }),
-            });
-          }}
           onCreateDeviationWorkOrder={(deviation) => setWorkOrderDeviation(deviation)}
           onRequestOvertimeForDate={(date) => {
-            setRequestInitial({
-              kind: 'OVERTIME_COOLING',
-              startDate: date,
-              endDate: date,
-            });
+            setRequestInitial({ kind: 'OVERTIME_COOLING', startDate: date, endDate: date });
             setRequestOpen(true);
           }}
         />
       ) : null}
+
+      <ExceptionDecisionDialog
+        siteId={site.id}
+        csrfToken={principal.session.csrfToken}
+        request={decision}
+        onClose={() => setDecision(null)}
+      />
 
       {schedule && canManageSchedule ? (
         <ScheduleEditorDialog
@@ -518,6 +409,6 @@ export function SchedulesWorkspace() {
           }}
         />
       ) : null}
-    </Main>
+    </>
   );
 }
