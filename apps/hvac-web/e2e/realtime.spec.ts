@@ -57,7 +57,7 @@ test('the plant machines open from the running count in the equipment ledger', a
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await page.getByRole('link', { name: /主要设备/ }).click();
   await expect(page).toHaveURL(/\/operations\/systems-devices\?/);
-  await expect(page.getByRole('button', { name: /CHWP-01/ })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '设备目录' }).getByRole('link', { name: /CHWP-01/ })).toBeVisible();
 });
 
 test('missing quarter-hour buckets break the realtime trend curve instead of bridging across an outage', async ({ page, gateway }) => {
@@ -205,8 +205,8 @@ test('displays banquet indoor temperature and wireless concentrator telemetry wi
   }
 
   await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  await page.getByText('无线测温集中器 (UID 20)').first().click();
-  const inspector = page.getByRole('dialog');
+  await page.getByRole('navigation', { name: '设备目录' }).getByRole('link', { name: /无线测温集中器 \(UID 20\)/ }).click();
+  const inspector = page.getByRole('article', { name: '无线测温集中器 (UID 20)' });
   await expect(inspector).toContainText('无线测温集中器 (UID 20)');
   await expect(inspector).toContainText('33.8');
   await expect(inspector).toContainText('31.2');
@@ -488,10 +488,10 @@ test('deduplicates dual-bound chiller assets and excludes PROVISIONAL_READINGS h
   await expect(overviewNumbers).toContainText('11 / 11 在线');
   await expect(page.getByRole('region', { name: '冷站此刻' }).getByRole('group', { name: /^冷水机组 1 台运行，共 1 台$/ })).toBeVisible();
 
-  // 3. Systems & Devices wall: single CHILLER-01 tile showing 2 bound devices under 冷站主设备.
+  // 3. Devices page: one CHILLER-01 entry whose file lists its 2 bound devices.
   await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  const mainSection = page.getByRole('region', { name: '冷站主设备' });
-  await expect(mainSection).toContainText('4 台');
-  await expect(mainSection.getByRole('button', { name: /CHILLER-01/ })).toHaveCount(1);
-  await expect(mainSection.getByRole('button', { name: /CHILLER-01/ })).toContainText('2 个接入设备');
+  const directory = page.getByRole('navigation', { name: '设备目录' });
+  await expect(directory.getByRole('link', { name: /CHILLER-01/ })).toHaveCount(1);
+  await directory.getByRole('link', { name: /CHILLER-01/ }).click();
+  await expect(page.getByRole('article', { name: 'CHILLER-01' }).getByRole('list', { name: '接入设备' }).getByRole('listitem')).toHaveCount(2);
 });

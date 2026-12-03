@@ -84,5 +84,5 @@ test('an order raised against equipment links back to the device', async ({ page
   await page.goto(`/operations/work-center?site=${SITE_ID}&inspect=${DEVICE_ORDER}`);
   await page.getByRole('region', { name: '工单详情' }).getByRole('link', { name: 'CT-01' }).click();
   await expect(page).toHaveURL(/\/operations\/systems-devices\?.*inspect=/);
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'CT-01' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'CT-01' }).getByRole('heading', { name: 'CT-01' })).toBeVisible();
 });
