@@ -36,6 +36,18 @@ import {
   utilityBillFormSchema,
 } from '../apps/hvac-web/src/features/billing/utility-bill-form.ts';
 import type { CostPeriod } from '../apps/hvac-web/src/features/tariff/tariff-model.ts';
+import type { SiteCalendarHoliday } from '../apps/hvac-web/src/api/accounting-config.ts';
+import {
+  billingStatusTone,
+  buildBillingAttention,
+  holidayYearsToCheck,
+  invalidReadingDayKeys,
+  nonWorkdayKeys,
+  pickPrimaryMonthBill,
+  summarizeBillCheck,
+  summarizeReadingAnomalies,
+} from '../apps/hvac-web/src/features/billing/billing-check-model.ts';
+import { siteDayKey } from '../apps/hvac-web/src/features/energy-analysis/consumption/model.ts';
 
 const SITE_ID = '018f3e00-1000-7000-8000-000000000001';
 const TENANT_ID = '018f3d00-0000-7000-8000-000000000001';
@@ -743,4 +755,104 @@ test('utility-bill form defaults, schema validation, and payload builder preserv
     });
     assert.equal(res.success, false);
   }
+});
+
+test('pickPrimaryMonthBill prefers confirmed bills, then the chiller-plant meter', () => {
+  const draftPlant = makeBill({ id: 'a', status: 'DRAFT', meterScope: 'CHILLER_PLANT' });
+  const confirmedBuilding = makeBill({ id: 'b', status: 'CONFIRMED', meterScope: 'WHOLE_BUILDING' });
+  const confirmedPlant = makeBill({ id: 'c', status: 'CONFIRMED', meterScope: 'CHILLER_PLANT' });
+  assert.equal(pickPrimaryMonthBill([]), null);
+  assert.equal(pickPrimaryMonthBill([draftPlant, confirmedBuilding])?.id, 'b');
+  assert.equal(pickPrimaryMonthBill([draftPlant, confirmedBuilding, confirmedPlant])?.id, 'c');
+});
+
+test('summarizeBillCheck flags chiller-plant variance beyond ±2% and refuses >100% building allocation', () => {
+  const bill = makeBill({ billedEnergyKwh: 102_100 });
+  const series = makeDailyElectricitySeries([{ dateUtcStart: '2026-09-24T16:00:00.000Z', energyKWh: 100_000, peakCost: 80_000 }]);
+  assert.deepEqual(summarizeBillCheck(null, null), { kind: 'NONE' });
+  assert.deepEqual(summarizeBillCheck(bill, null), { kind: 'PENDING' });
+  const over = summarizeBillCheck(bill, reconcileUtilityBill(bill, series));
+  assert.equal(over.kind, 'DIRECT');
+  assert.ok(over.kind === 'DIRECT' && over.exceeds && Math.abs((over.varianceRatio ?? 0) - 0.021) < 1e-9);
+  const within = makeBill({ billedEnergyKwh: 101_900 });
+  const inside = summarizeBillCheck(within, reconcileUtilityBill(within, series));
+  assert.ok(inside.kind === 'DIRECT' && !inside.exceeds);
+
+  const building = makeBill({ meterScope: 'WHOLE_BUILDING', billedEnergyKwh: 90_000 });
+  const exceeds = summarizeBillCheck(building, reconcileUtilityBill(building, series));
+  assert.ok(exceeds.kind === 'ALLOCATION' && exceeds.meterExceedsBuilding && exceeds.shareRatio === null);
+  const overridden = makeBill({ meterScope: 'WHOLE_BUILDING', billedEnergyKwh: 90_000, chillerShareOverrideRatio: 0.35 });
+  const finance = summarizeBillCheck(overridden, reconcileUtilityBill(overridden, series));
+  assert.ok(finance.kind === 'ALLOCATION' && !finance.meterExceedsBuilding && finance.financeOverride && finance.shareRatio === 0.35);
+});
+
+test('reading anomalies split thrown-out readings from joined resets and mark site-local days', () => {
+  assert.deepEqual(
+    summarizeReadingAnomalies({ totalSamples: 900, anomalyCount: 6, zeroDropCount: 1, spikeCount: 2, resetCount: 1, rolloverCount: 1, invalidDecreaseCount: 1 }),
+    { invalid: 4, joined: 2 },
+  );
+  const days = invalidReadingDayKeys(
+    [
+      { periodEnd: '2026-10-20T16:00:00.000Z', transitionType: 'INVALID_SPIKE' },
+      { periodEnd: '2026-10-22T03:15:00.000Z', transitionType: 'RESET' },
+      { periodEnd: '2026-10-23T03:15:00.000Z', transitionType: 'INVALID_ZERO_DROP' },
+    ],
+    (instant) => siteDayKey(instant, TIMEZONE),
+  );
+  assert.deepEqual([...days].sort(), ['2026-10-20', '2026-10-23']);
+});
+
+test('nonWorkdayKeys applies weekends, site holidays and make-up working days', () => {
+  const holiday = (holidayDate: string, dayType: SiteCalendarHoliday['dayType']) =>
+    ({ holidayDate, dayType }) as SiteCalendarHoliday;
+  const keys = nonWorkdayKeys('2026-10', 31, [holiday('2026-10-01', 'HOLIDAY'), holiday('2026-10-10', 'WEEKDAY')]);
+  assert.ok(keys.has('2026-10-01'));
+  assert.ok(keys.has('2026-10-04'));
+  assert.ok(!keys.has('2026-10-10'));
+  assert.ok(!keys.has('2026-10-12'));
+  assert.deepEqual(holidayYearsToCheck('2026-10'), [2026]);
+  assert.deepEqual(holidayYearsToCheck('2026-11'), [2026, 2027]);
+});
+
+test('buildBillingAttention orders problems by severity and gives each one action', () => {
+  const now = new Date('2026-11-03T04:00:00.000Z');
+  const series = makeDailyElectricitySeries(
+    [{ dateUtcStart: '2026-09-30T16:00:00.000Z', energyKWh: 100_000, peakCost: 120_000 }],
+    '2026-10-31T16:00:00.000Z',
+  );
+  const summary = summarizeMonthlyBudgetProgress({ electricity: series, billingMonth: '2026-10', budget: makeBudget(110_000), now, timeZone: TIMEZONE });
+  const bill = makeBill({ billedEnergyKwh: 103_000 });
+  const items = buildBillingAttention({
+    summary,
+    electricityReady: true,
+    monthBills: [bill],
+    primaryBill: bill,
+    billCheck: summarizeBillCheck(bill, reconcileUtilityBill(bill, series)),
+    anomalies: { invalid: 3, joined: 1 },
+    ratioChanges: [{ effectiveDay: '10-18', ctRatio: 60, ptRatio: 1 }],
+    yearsWithoutHolidays: [2027],
+    canManageBilling: true,
+  });
+  assert.deepEqual(
+    items.map((item) => item.key),
+    ['budget-exceeded', 'bill-variance', 'reading-invalid', 'bill-draft', 'ratio-change', 'holidays-2027'],
+  );
+  assert.equal(items[0]!.title, '估算电费已超预算 ¥10,000');
+  assert.equal(items[1]!.title, '电费单电量比平台多 3.0%');
+  assert.deepEqual(items[1]!.action, { kind: 'inspect-bill', billId: bill.id, label: '核对电费单' });
+  assert.equal(billingStatusTone(items), 'major');
+
+  const quiet = buildBillingAttention({
+    summary: summarizeMonthlyBudgetProgress({ electricity: series, billingMonth: '2026-10', budget: makeBudget(200_000), now, timeZone: TIMEZONE }),
+    electricityReady: true,
+    monthBills: [makeBill({ status: 'CONFIRMED', billedEnergyKwh: 100_500 })],
+    primaryBill: null,
+    billCheck: { kind: 'NONE' },
+    anomalies: { invalid: 0, joined: 2 },
+    ratioChanges: [],
+    yearsWithoutHolidays: [],
+    canManageBilling: false,
+  });
+  assert.deepEqual(quiet, []);
+  assert.equal(billingStatusTone(quiet), 'normal');
 });
