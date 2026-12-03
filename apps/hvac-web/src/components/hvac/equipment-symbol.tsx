@@ -132,11 +132,11 @@ export function EquipmentSymbol({ kind, status, size = 'md', name, commandLabel,
     <span
       data-slot="equipment-symbol"
       data-state={status.state}
-      className={cn('inline-flex min-w-0', layout === 'below' ? 'flex-col items-center gap-1.5 text-center' : 'items-center gap-2.5')}
+      className={cn('inline-flex min-w-0 max-w-full', layout === 'below' ? 'flex-col items-center gap-1.5 text-center' : 'items-center gap-2.5')}
       title={typeof name === 'string' ? equipmentAccessibleName(kind, status, name) : undefined}
     >
       <EquipmentTile kind={kind} status={status} size={size} />
-      <span className="flex min-w-0 flex-col">
+      <span className="flex max-w-full min-w-0 flex-col">
         {name ? <span className="truncate text-sm leading-5 font-medium text-foreground">{name}</span> : null}
         <span className={cn('text-xs', STATE_TEXT[style.tone])}>
           {equipmentStatusText({ state: status.state, commanding: false })}
