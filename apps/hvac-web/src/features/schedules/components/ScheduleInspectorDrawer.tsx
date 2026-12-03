@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { CalendarClock, ClipboardList, ExternalLink, Pencil, TrendingUp } from 'lucide-react';
+import { ClipboardList, ExternalLink, Pencil, TrendingUp } from 'lucide-react';
 import type { OperatingException, SiteTariff } from '@/api/generated/platformGateway.gen';
 import type { WorkOrder } from '@/api/work-orders';
 import { Button } from '@/components/ui/button';
@@ -13,19 +13,21 @@ import {
 } from '@/components/ui/sheet';
 import { daySchedule, PERIOD_LABEL } from '@/features/tariff/tariff-model';
 import { STATUS_LABELS } from '@/features/work-orders/work-order-presentation';
-import { formatTime } from '@/lib/operator-format';
 import {
   buildDeviationTrendsSearch,
   DAY_OF_WEEK_LABELS,
   EXCEPTION_KIND_LABELS,
+  estimateDeviationEnergyKwh,
   findActiveDeviationWorkOrder,
   formatMinuteOfDay,
   type EffectiveCoolingSlot,
   type EffectiveScheduleDay,
-  type EffectiveScheduleWeek,
+  type EffectiveScheduleRange,
   type ScheduleDeviation,
   type SchedulePlantMonitorTarget,
 } from '../schedule-model';
+import { exceptionDecisionRights, type ExceptionDecisionRequest } from './ExceptionDecisionDialog';
+import { ExceptionInspectorBody } from './ExceptionInspectorBody';
 
 export type ScheduleInspectionTarget =
   | {
@@ -34,8 +36,7 @@ export type ScheduleInspectionTarget =
       readonly slot: EffectiveCoolingSlot;
     }
   | {
-      readonly kind: 'shutdown';
-      readonly day: EffectiveScheduleDay;
+      readonly kind: 'exception';
       readonly exception: OperatingException;
     }
   | {
@@ -45,23 +46,29 @@ export type ScheduleInspectionTarget =
 
 export function resolveScheduleInspection(
   inspect: string | undefined,
-  week: EffectiveScheduleWeek,
+  range: EffectiveScheduleRange,
   deviations: readonly ScheduleDeviation[],
+  exceptions: readonly OperatingException[],
 ): ScheduleInspectionTarget | null {
   if (!inspect) return null;
   if (inspect.startsWith('deviation:')) {
     const found = deviations.find((dev) => dev.id === inspect);
     return found ? { kind: 'deviation', deviation: found } : null;
   }
-  if (inspect.startsWith('shutdown:')) {
-    for (const day of week.days) {
-      if (day.approvedException && `shutdown:${day.approvedException.id}:${day.date}` === inspect) {
-        return { kind: 'shutdown', day, exception: day.approvedException };
-      }
-    }
-    return null;
+  // `exception:<id>` opens a request or exception; `shutdown:<id>:<date>` is the all-day band on the timeline.
+  const exceptionId = inspect.startsWith('exception:')
+    ? inspect.slice('exception:'.length)
+    : inspect.startsWith('shutdown:')
+      ? inspect.split(':')[1]
+      : null;
+  if (exceptionId) {
+    const found =
+      exceptions.find((item) => item.id === exceptionId) ??
+      range.days.find((day) => day.approvedException?.id === exceptionId)?.approvedException ??
+      null;
+    return found ? { kind: 'exception', exception: found } : null;
   }
-  for (const day of week.days) {
+  for (const day of range.days) {
     const slot = day.effectiveSlots.find((candidate) => candidate.id === inspect);
     if (slot) {
       return { kind: 'slot', day, slot };
@@ -74,16 +81,17 @@ export interface ScheduleInspectorDrawerProps {
   readonly siteId: string;
   readonly timezone: string;
   readonly target: ScheduleInspectionTarget | null;
-  readonly week: EffectiveScheduleWeek;
+  readonly range: EffectiveScheduleRange;
   readonly tariff: SiteTariff | null;
   readonly monitorTargets: readonly SchedulePlantMonitorTarget[];
   readonly externalWorkOrders: readonly WorkOrder[];
   readonly canManageSchedule: boolean;
   readonly canRequestException: boolean;
   readonly canCreateWorkOrder: boolean;
+  readonly currentPrincipalId: string;
+  readonly onDecide: (request: ExceptionDecisionRequest) => void;
   readonly onClose: () => void;
   readonly onOpenEditor: () => void;
-  readonly onOpenExceptionsTab: () => void;
   readonly onCreateDeviationWorkOrder: (deviation: ScheduleDeviation) => void;
   readonly onRequestOvertimeForDate: (date: string) => void;
 }
@@ -92,16 +100,17 @@ export function ScheduleInspectorDrawer({
   siteId,
   timezone,
   target,
-  week,
+  range,
   tariff,
   monitorTargets,
   externalWorkOrders,
   canManageSchedule,
   canRequestException,
   canCreateWorkOrder,
+  currentPrincipalId,
+  onDecide,
   onClose,
   onOpenEditor,
-  onOpenExceptionsTab,
   onCreateDeviationWorkOrder,
   onRequestOvertimeForDate,
 }: ScheduleInspectorDrawerProps) {
@@ -112,33 +121,27 @@ export function ScheduleInspectorDrawer({
           <SlotInspectorBody
             day={target.day}
             slot={target.slot}
-            week={week}
+            range={range}
             tariff={tariff}
             canManageSchedule={canManageSchedule}
             onOpenEditor={() => {
               onClose();
               onOpenEditor();
             }}
-            onOpenExceptionsTab={() => {
-              onClose();
-              onOpenExceptionsTab();
-            }}
           />
-        ) : target?.kind === 'shutdown' ? (
-          <ShutdownInspectorBody
-            day={target.day}
+        ) : target?.kind === 'exception' ? (
+          <ExceptionInspectorBody
             exception={target.exception}
+            range={range}
             timezone={timezone}
-            onOpenExceptionsTab={() => {
-              onClose();
-              onOpenExceptionsTab();
-            }}
+            rights={exceptionDecisionRights(target.exception, { canManageSchedule, currentPrincipalId })}
+            onDecide={onDecide}
           />
         ) : target?.kind === 'deviation' ? (
           <DeviationInspectorBody
             siteId={siteId}
             deviation={target.deviation}
-            week={week}
+            range={range}
             monitorTargets={monitorTargets}
             externalWorkOrders={externalWorkOrders}
             canRequestException={canRequestException}
@@ -165,25 +168,23 @@ function FactRow({ label, children }: { readonly label: string; readonly childre
 function SlotInspectorBody({
   day,
   slot,
-  week,
+  range,
   tariff,
   canManageSchedule,
   onOpenEditor,
-  onOpenExceptionsTab,
 }: {
   readonly day: EffectiveScheduleDay;
   readonly slot: EffectiveCoolingSlot;
-  readonly week: EffectiveScheduleWeek;
+  readonly range: EffectiveScheduleRange;
   readonly tariff: SiteTariff | null;
   readonly canManageSchedule: boolean;
   readonly onOpenEditor: () => void;
-  readonly onOpenExceptionsTab: () => void;
 }) {
-  const preStart = Math.max(0, slot.startMinute - week.preCoolLeadMinutes);
-  const lagEnd = Math.min(1440, slot.endMinute + week.coastDownLagMinutes);
+  const preStart = Math.max(0, slot.startMinute - range.preCoolLeadMinutes);
+  const lagEnd = Math.min(1440, slot.endMinute + range.coastDownLagMinutes);
 
   const overlappingPeriods = tariff
-    ? daySchedule(tariff, new Date(day.startMs + 12 * 3_600_000), week.timezone).filter(
+    ? daySchedule(tariff, new Date(day.startMs + 12 * 3_600_000), range.timezone).filter(
         (period) => period.startMinute < slot.endMinute && period.endMinute > slot.startMinute,
       )
     : [];
@@ -194,7 +195,7 @@ function SlotInspectorBody({
         <SheetHeader className="border-b border-divider pb-4">
           <div className="flex items-center gap-2">
             <span className="rounded-sm bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
-              {slot.source === 'EXCEPTION' ? '运行例外覆盖' : '常规周计划'}
+              {slot.source === 'EXCEPTION' ? '运行例外覆盖' : '每周规则'}
             </span>
             {slot.spanGroupId ? (
               <span className="rounded-sm bg-muted px-2 py-0.5 text-xs text-muted-foreground">
@@ -218,11 +219,11 @@ function SlotInspectorBody({
                   {EXCEPTION_KIND_LABELS[day.approvedException.kind]} · {day.approvedException.title}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  覆盖日期：{day.approvedException.startDate} 至 {day.approvedException.endDate}（全天 00:00–24:00 覆盖常规周计划）
+                  覆盖日期：{day.approvedException.startDate} 至 {day.approvedException.endDate}（全天 00:00–24:00 覆盖每周规则）
                 </p>
               </div>
             ) : (
-              <span>常规周运行计划</span>
+              <span>每周规则</span>
             )}
           </FactRow>
 
@@ -232,7 +233,7 @@ function SlotInspectorBody({
                 允许开机范围：{formatMinuteOfDay(preStart)}–{formatMinuteOfDay(lagEnd)}
               </p>
               <p className="text-xs text-muted-foreground">
-                含预冷提前 {week.preCoolLeadMinutes} 分钟、停机余冷滞后 {week.coastDownLagMinutes} 分钟；缓冲窗内的启停过渡不会记为计划外开机。
+                含预冷提前 {range.preCoolLeadMinutes} 分钟、停机余冷滞后 {range.coastDownLagMinutes} 分钟；缓冲窗内的启停过渡不会记为计划外开机。
               </p>
             </div>
           </FactRow>
@@ -274,79 +275,12 @@ function SlotInspectorBody({
       </div>
 
       <SheetFooter className="border-t border-divider p-4 sm:flex-row sm:justify-end">
-        <Button variant="outline" size="sm" onClick={onOpenExceptionsTab}>
-          <CalendarClock data-icon="inline-start" />
-          查看运行例外
-        </Button>
         {slot.source === 'WEEKLY' && canManageSchedule ? (
           <Button size="sm" onClick={onOpenEditor}>
             <Pencil data-icon="inline-start" />
-            编辑周计划
+            编辑每周规则
           </Button>
         ) : null}
-      </SheetFooter>
-    </>
-  );
-}
-
-function ShutdownInspectorBody({
-  day,
-  exception,
-  timezone,
-  onOpenExceptionsTab,
-}: {
-  readonly day: EffectiveScheduleDay;
-  readonly exception: OperatingException;
-  readonly timezone: string;
-  readonly onOpenExceptionsTab: () => void;
-}) {
-  return (
-    <>
-      <div>
-        <SheetHeader className="border-b border-divider pb-4">
-          <div className="flex items-center gap-2">
-            <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-              {EXCEPTION_KIND_LABELS[exception.kind]}
-            </span>
-          </div>
-          <SheetTitle className="mt-1 text-base">
-            {day.date}（{day.label}）全天停机例外
-          </SheetTitle>
-          <SheetDescription>{exception.title}</SheetDescription>
-        </SheetHeader>
-
-        <div className="px-4 py-2">
-          <FactRow label="覆盖日期范围（全天 00:00–24:00）">
-            <span className="tabular-nums">
-              {exception.startDate} 至 {exception.endDate}
-            </span>
-          </FactRow>
-          <FactRow label="申请原因">{exception.reason}</FactRow>
-          <FactRow label="申请人">
-            <span>
-              {exception.requestedByDisplay} · {formatTime(exception.createdAt, timezone)}
-            </span>
-          </FactRow>
-          {exception.decidedByDisplay ? (
-            <FactRow label="审批记录">
-              <div className="space-y-0.5">
-                <p>
-                  {exception.decidedByDisplay}
-                  {exception.decidedAt ? ` · ${formatTime(exception.decidedAt, timezone)}` : ''}
-                </p>
-                {exception.decisionNote ? (
-                  <p className="text-xs text-muted-foreground">备注：{exception.decisionNote}</p>
-                ) : null}
-              </div>
-            </FactRow>
-          ) : null}
-        </div>
-      </div>
-
-      <SheetFooter className="border-t border-divider p-4 sm:flex-row sm:justify-end">
-        <Button size="sm" onClick={onOpenExceptionsTab}>
-          在运行例外中查看
-        </Button>
       </SheetFooter>
     </>
   );
@@ -355,7 +289,7 @@ function ShutdownInspectorBody({
 function DeviationInspectorBody({
   siteId,
   deviation,
-  week,
+  range,
   monitorTargets,
   externalWorkOrders,
   canRequestException,
@@ -366,7 +300,7 @@ function DeviationInspectorBody({
 }: {
   readonly siteId: string;
   readonly deviation: ScheduleDeviation;
-  readonly week: EffectiveScheduleWeek;
+  readonly range: EffectiveScheduleRange;
   readonly monitorTargets: readonly SchedulePlantMonitorTarget[];
   readonly externalWorkOrders: readonly WorkOrder[];
   readonly canRequestException: boolean;
@@ -398,7 +332,7 @@ function DeviationInspectorBody({
         <div className="px-4 py-2">
           <FactRow label="核查判定依据">
             <p className="text-xs leading-relaxed text-muted-foreground">
-              在站点预期停机窗口（已排除预冷提前 {week.preCoolLeadMinutes} 分钟与停机余冷滞后 {week.coastDownLagMinutes} 分钟）内，15 分钟历史遥测聚合桶检测到冷站主机或冷冻水泵处于运行状态。
+              不在供冷时段内（已扣除预冷提前 {range.preCoolLeadMinutes} 分钟和停机滞后 {range.coastDownLagMinutes} 分钟），按每 15 分钟的历史读数，冷机或冷冻泵在运行。
             </p>
           </FactRow>
 
@@ -406,11 +340,12 @@ function DeviationInspectorBody({
             <span className="font-medium">{deviation.runningDeviceNames.join('、')}</span>
           </FactRow>
 
-          <FactRow label="期间冷水机有功功率（15 分钟桶）">
+          <FactRow label="期间冷机功率与多用电">
             {deviation.averagePowerKw !== null ? (
               <span className="tabular-nums">
                 平均 <strong>{deviation.averagePowerKw.toFixed(1)}</strong> kW · 峰值{' '}
-                <strong>{(deviation.maxPowerKw ?? deviation.averagePowerKw).toFixed(1)}</strong> kW
+                <strong>{(deviation.maxPowerKw ?? deviation.averagePowerKw).toFixed(1)}</strong> kW · 约{' '}
+                <strong>{Math.round(estimateDeviationEnergyKwh(deviation) ?? 0).toLocaleString('zh-CN')}</strong> kWh（按平均功率估算）
               </span>
             ) : (
               <span className="text-muted-foreground">由运行状态遥测判定（未采集有功功率）</span>
