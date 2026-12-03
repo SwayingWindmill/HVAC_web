@@ -86,7 +86,11 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   expect(hasOverflowOverview).toBe(false);
 
   // Past month 2026-10 (31 days * 3,200 CNY/day = 99,200 CNY)
-  await expect(page.getByText('¥99,200.00').first()).toBeVisible();
+  const metrics = page.locator('[data-slot="page-metrics"]');
+  await expect(metrics).toContainText('全月估算电费');
+  await expect(metrics).toContainText('99,200.00');
+  // A finished month without a bill asks for one in the right column.
+  await expect(page.getByTestId('billing-attention-bill-missing')).toContainText('本月尚未录入供电局电费单');
 
   // 1. Set monthly electricity budget
   await page.getByRole('button', { name: '设置月度预算' }).click();
@@ -96,12 +100,12 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   await budgetDialog.getByLabel('预算口径说明（选填）').fill('10 月秋季过渡季预算');
   await budgetDialog.getByRole('button', { name: '保存月度预算' }).click();
   await expect(budgetDialog).toBeHidden();
-  await expect(page.getByTestId('real-protected-shell').getByText('¥110,000.00')).toBeVisible();
-  await expect(page.getByText('○ 预计在预算内')).toBeVisible();
+  await expect(metrics).toContainText('预算 ¥110,000 · 90.2%');
+  await expect(page.getByTestId('billing-attention-budget-exceeded')).toHaveCount(0);
 
   // Verify chart <-> table view toggle
   await page.getByRole('radio', { name: '表格' }).click();
-  await expect(page.getByRole('table', { name: '逐日累计估算电费与预算参考' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '逐日估算电费' })).toBeVisible();
   await page.getByRole('radio', { name: '图表' }).click();
 
   // 2. Create WHOLE_BUILDING draft utility bill with cross-month reading dates, negative power-factor reward, and optional ticket details
@@ -180,8 +184,10 @@ test('budget overview, cross-month whole-building allocation, chiller-plant vari
   await page.keyboard.press('Escape');
 
   // 6. Create CHILLER_PLANT dedicated bill & inspect direct variance on L3 bills tab
-  await page.getByRole('tab', { name: '结算电费单核对' }).click();
-  await expect(page).toHaveURL(/view=bills/);
+  await page.getByRole('tab', { name: '计费设置' }).click();
+  await expect(page).toHaveURL(/view=config/);
+  await page.getByRole('tab', { name: '结算电费单' }).click();
+  await expect(page).not.toHaveURL(/view=/);
 
   const hasOverflowBills = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
@@ -246,7 +252,7 @@ test('viewer without billing.manage sees read-only billing workspace and honest 
   await expect(page.getByRole('heading', { name: '电费账单' })).toBeVisible();
   await expect(page.getByText('只读查看')).toBeVisible();
   // Default recorded energy-series fixture has 100 kWh unpriced -> honest partial unpriced banner
-  await expect(page.getByText('月内部分时段用电缺少分时电价覆盖')).toBeVisible();
+  await expect(page.getByTestId('billing-attention-unpriced')).toContainText('kWh 缺少分时电价');
   await expect(page.getByRole('button', { name: /设置月度预算|调整月度预算/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '录入结算电费单' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '重算时段数据' })).toHaveCount(0);
@@ -386,7 +392,7 @@ test('billing config tab manages site calendar holidays, enforces meter ratio ov
   gateway.energySeriesHandler = buildPricedDailyElectricityHandler();
 
   await page.goto(`/energy-analysis/billing?site=${SITE_ID}&month=2026-10`);
-  await page.getByRole('tab', { name: '计量与日历配置' }).click();
+  await page.getByRole('tab', { name: '计费设置' }).click();
 
   const holidayRegion = page.getByRole('region', { name: '站点节假日日历' });
   const ratioRegion = page.getByRole('region', { name: '电表 CT/PT 倍率版本' });
@@ -533,6 +539,7 @@ test('billing budget overview shows honest empty state for TOU breakdown when mo
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/energy-analysis/billing?site=${SITE_ID}&month=2026-10`);
 
-  await expect(page.getByText('2026 年 10 月暂无已定价分时电量')).toBeVisible();
+  await expect(page.getByText('2026 年 10 月暂无冷站电表读数')).toBeVisible();
+  await expect(page.getByText('分时电费构成')).toHaveCount(0);
   await expect(page.getByText(/0 kWh · ¥0\.00/)).toHaveCount(0);
 });
