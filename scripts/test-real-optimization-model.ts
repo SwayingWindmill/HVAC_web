@@ -52,6 +52,8 @@ import {
   validateArmLeaseForm,
 } from '../apps/hvac-web/src/features/optimization/auto-control-model.ts';
 import { stagingReason, stagingView } from '../apps/hvac-web/src/features/optimization/staging-model.ts';
+import { formatKW, plantChangeView, stopsLead } from '../apps/hvac-web/src/features/optimization/plant-change-model.ts';
+import type { PlantUnit } from '../apps/hvac-web/src/features/operations/realtime/plant-model.ts';
 import type { OptimizationExecutionMonitor, StagingEvaluation } from '../apps/hvac-web/src/api/generated/platformGateway.gen.ts';
 
 const publishedFixture = JSON.parse(
@@ -919,4 +921,55 @@ test('filterExecutionMonitors segments observing/pending, tripped/rollback, and 
     filterExecutionMonitors(sample, 'shadow').map((item) => item.id),
     ['m-shadow-rec', 'm-shadow-mode'],
   );
+});
+
+test('plantChangeView marks the machines to stop, the loop settings to change and puts every saving on one kW scale', () => {
+  const unit = (category: string, name: string, assetId: string | null, runState: string, connection = 'ONLINE') =>
+    ({ category, name, assetId, deviceId: `d-${name}`, deviceIds: [`d-${name}`], runState, connection }) as unknown as PlantUnit;
+  const view = plantChangeView({
+    units: [
+      unit('CHILLER', 'A 机组', 'a-chiller-a', 'RUNNING'),
+      unit('CHILLER', 'C 机组', 'a-chiller-c', 'RUNNING'),
+      unit('CHILLED_WATER_PUMP', '2 号冷冻泵', 'a-chwp-2', 'RUNNING'),
+      unit('COOLING_TOWER', '4 号冷却塔', 'a-tower-4', 'RUNNING', 'OFFLINE'),
+      unit('METER', '总电表', null, 'UNKNOWN'),
+    ],
+    lockedAssetIds: new Set(['a-chwp-2']),
+    pendingDeviceIds: new Set(['d-A 机组']),
+    stops: [
+      { assetId: 'a-chiller-c', savingKW: 42 },
+      { assetId: 'a-tower-4', savingKW: 7.5 },
+    ] as never,
+    auxiliary: [{ loopKey: 'chilled_water_pump_freq', capability: 'SET_FREQUENCY', targetValue: 38.5, unit: 'Hz' }, { loopKey: 'cooling_water_pump_freq', capability: 'SET_FREQUENCY', targetValue: 41, unit: 'Hz' }],
+    supply: { dailySavingKWh: 60 },
+    plantPowerKW: 286,
+  });
+  // Meters never appear; a loop with a setting but no registered pumps still shows its setting.
+  assert.deepEqual(view.groups.map((group) => [group.title, group.setting]), [['冷机', null], ['冷冻泵', '频率 → 38.5 Hz'], ['冷却泵', '频率 → 41.0 Hz'], ['冷却塔', null]]);
+  const tiles = view.groups.flatMap((group) => group.tiles.map((tile) => [tile.name, tile.status.state, tile.status.commanding, tile.stop]));
+  assert.deepEqual(tiles, [
+    ['A 机组', 'running', true, false],
+    ['C 机组', 'running', false, true],
+    ['2 号冷冻泵', 'locked', false, false],
+    // Offline is unknown, never the last state seen, and it is still the one to stop.
+    ['4 号冷却塔', 'unknown', false, true],
+  ]);
+  assert.equal(view.changeCount, 5);
+  assert.equal(view.supplyKW, 2.5);
+  assert.equal(view.savingKW, 52);
+  assert.equal(view.afterKW, 234);
+  assert.equal(stopsLead(view), true);
+  assert.equal(formatKW(52), '52');
+  assert.equal(formatKW(2.5), '2.5');
+});
+
+test('plantChangeView has no after figure without a plant reading or without savings, and the supply card leads when nothing can stop', () => {
+  const none = plantChangeView({ units: [], lockedAssetIds: new Set(), pendingDeviceIds: new Set(), stops: [], auxiliary: [], supply: { dailySavingKWh: 60 }, plantPowerKW: null });
+  assert.equal(none.afterKW, null);
+  assert.equal(none.savingKW, 2.5);
+  assert.equal(stopsLead(none), false);
+  const idle = plantChangeView({ units: [], lockedAssetIds: new Set(), pendingDeviceIds: new Set(), stops: [], auxiliary: [], supply: null, plantPowerKW: 300 });
+  assert.equal(idle.afterKW, null);
+  assert.equal(idle.changeCount, 0);
+  assert.deepEqual(idle.groups, []);
 });
