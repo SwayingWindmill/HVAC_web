@@ -18,16 +18,17 @@ export function DailyPeaks({ bars, monthPeakKW }: { readonly bars: readonly Dail
   return (
     <div className="flex flex-col gap-2 px-5 pt-3 pb-3">
       <span className="flex items-center justify-end gap-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-destructive" aria-hidden="true" />本月最高</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-chart-1" aria-hidden="true" />其他日</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-chart-1/40" aria-hidden="true" />今天（进行中）</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 border-t border-dashed border-warning" aria-hidden="true" />本月最高</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-chart-1" aria-hidden="true" />最高的一天</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-chart-5" aria-hidden="true" />其他日</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] border border-dashed border-chart-1 bg-chart-5" aria-hidden="true" />今天（进行中）</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] border border-dashed border-chart-1 bg-chart-1/10" aria-hidden="true" />明天（预测）</span>
       </span>
       <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
         <BarChart data={[...bars]} margin={{ left: 4, right: 8, top: 12 }}>
           <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-          <YAxis tickLine={false} axisLine={false} width={44} domain={[0, 'auto']} />
+          <YAxis tickLine={false} axisLine={false} width={52} domain={[0, 'auto']} tickFormatter={(value: number) => formatDecimal(value, 0)} />
           <ChartTooltip
             cursor={false}
             content={({ active, payload }) => {
@@ -44,15 +45,15 @@ export function DailyPeaks({ bars, monthPeakKW }: { readonly bars: readonly Dail
               );
             }}
           />
-          {monthPeakKW !== null ? <ReferenceLine y={monthPeakKW} stroke="var(--destructive)" strokeDasharray="6 4" /> : null}
+          {monthPeakKW !== null ? <ReferenceLine y={monthPeakKW} stroke="var(--warning)" strokeDasharray="6 4" /> : null}
           <Bar dataKey="peak" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false}>
             {bars.map((bar) => (
               <Cell
                 key={bar.day}
-                fill={bar.kind === 'monthMax' ? 'var(--destructive)' : 'var(--color-peak)'}
-                fillOpacity={bar.kind === 'today' ? 0.4 : bar.kind === 'forecast' ? 0.12 : 1}
-                stroke={bar.kind === 'forecast' ? 'var(--color-peak)' : undefined}
-                strokeDasharray={bar.kind === 'forecast' ? '3 2' : undefined}
+                fill={bar.kind === 'monthMax' ? 'var(--color-peak)' : 'var(--chart-5)'}
+                fillOpacity={bar.kind === 'forecast' ? 0.12 : 1}
+                stroke={bar.kind === 'forecast' || bar.kind === 'today' ? 'var(--color-peak)' : undefined}
+                strokeDasharray={bar.kind === 'forecast' || bar.kind === 'today' ? '3 2' : undefined}
               />
             ))}
           </Bar>

@@ -248,12 +248,20 @@ function advance(command: Json, status: string, at: string) {
 }
 
 // The recorded forecast is replayed as if it had just been published.
-function replayForecast(forecast: Json, now: string): Json {
+function replayForecast(forecast: Json, now: string, scale = 1): Json {
   const shift = Date.parse(now) - Date.parse(forecast.snapshot.forecastOrigin);
   const moved = (instant: string) => new Date(Date.parse(instant) + shift).toISOString();
+  const scaled = (value: number | null) => (value === null ? null : value * scale);
   return {
     snapshot: { ...forecast.snapshot, forecastOrigin: now },
-    points: forecast.points.map((point: Json) => ({ ...point, forecast_for: moved(point.forecast_for), forecast_origin: now })),
+    points: forecast.points.map((point: Json) => ({
+      ...point,
+      value: scaled(point.value),
+      lower_bound: scaled(point.lower_bound),
+      upper_bound: scaled(point.upper_bound),
+      forecast_for: moved(point.forecast_for),
+      forecast_origin: now,
+    })),
   };
 }
 
@@ -905,6 +913,8 @@ export class Gateway {
   stepUpFailureReason: 'CODE_INVALID' | 'CODE_REPLAYED' | 'MFA_NOT_CONFIGURED' | 'MFA_LOCKED' | null = null;
   /** When the forecast is replayed as published; tests that pin the page clock set it to that instant. */
   forecastOrigin: string | null = null;
+  /** Multiplies every forecast value, for pages pressed with loads far above anything metered. */
+  forecastScale = 1;
   /** Optional custom handler for `device-series:aggregate` so tests can simulate outages or specific series. */
   aggregateHandler: ((query: Json) => { status?: number; body: unknown } | undefined) | null = null;
   /** Optional custom handler for `analytics/energy-series` so tests can simulate fully priced daily series. */
@@ -3895,7 +3905,7 @@ export class Gateway {
     const forecastMatch = method === 'GET' ? path.match(/^\/api\/v1\/sites\/([^/]+)\/forecast\/load$/) : null;
     if (forecastMatch) {
       return forecastMatch[1] === SITE_ID
-        ? { body: replayForecast(fixture<Json>('forecast-load.json'), this.forecastOrigin ?? now) }
+        ? { body: replayForecast(fixture<Json>('forecast-load.json'), this.forecastOrigin ?? now, this.forecastScale) }
         : { status: 404, body: { status: 404, code: 'RESOURCE_NOT_FOUND', title: 'Resource not found' } };
     }
     const scheduleReply = this.schedules(method, path, query, body, now);
