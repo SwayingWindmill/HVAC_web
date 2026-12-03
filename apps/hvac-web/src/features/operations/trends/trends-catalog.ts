@@ -25,6 +25,13 @@ export interface TrendPointItem {
   readonly kind: 'gauge' | 'state';
   readonly pointType: 'TELEMETRY' | 'SETTING' | 'STATE';
   readonly isSetpoint: boolean;
+  /** Normal range set in 系统与设备; null when neither limit is set. */
+  readonly normal: TrendNormalRange | null;
+}
+
+export interface TrendNormalRange {
+  readonly min: number | null;
+  readonly max: number | null;
 }
 
 export interface TrendCatalog {
@@ -138,6 +145,10 @@ export function buildTrendCatalog(model: Pick<SiteAssetModel, 'assets' | 'device
       kind: isGauge ? 'gauge' : 'state',
       pointType,
       isSetpoint: pointType === 'SETTING',
+      normal:
+        isGauge && (point.normalMin != null || point.normalMax != null)
+          ? { min: point.normalMin ?? null, max: point.normalMax ?? null }
+          : null,
     });
   }
 
@@ -326,18 +337,30 @@ export function deriveBuiltInPresets(catalog: TrendCatalog): readonly TrendPrese
   return presets;
 }
 
+/** Server limit for one aggregate request: points × buckets. */
+export const MAX_BUCKETS_PER_REQUEST = 5760;
+
+/**
+ * One request per device and chunk, so that keys × slots stays inside the server limit
+ * even when every reading of a large device is loaded.
+ */
 export function groupTrendDeviceRequests(
   points: readonly TrendPointItem[],
+  slotCount: number,
 ): readonly { readonly deviceId: string; readonly keys: readonly string[] }[] {
-  const capped = points.slice(0, MAX_TREND_POINTS);
+  const keysPerRequest = Math.max(1, Math.floor(MAX_BUCKETS_PER_REQUEST / Math.max(1, slotCount)));
   const byDevice = new Map<string, Set<string>>();
-  for (const point of capped) {
+  for (const point of points) {
     const set = byDevice.get(point.deviceId) ?? new Set<string>();
     set.add(point.pointCode);
     byDevice.set(point.deviceId, set);
   }
-  return [...byDevice.entries()].map(([deviceId, keys]) => ({
-    deviceId,
-    keys: [...keys],
-  }));
+  const requests: { deviceId: string; keys: string[] }[] = [];
+  for (const [deviceId, keys] of byDevice) {
+    const all = [...keys];
+    for (let start = 0; start < all.length; start += keysPerRequest) {
+      requests.push({ deviceId, keys: all.slice(start, start + keysPerRequest) });
+    }
+  }
+  return requests;
 }

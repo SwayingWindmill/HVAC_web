@@ -2,11 +2,8 @@ import type {
   DeviceHistoryAggregateBucket,
   DeviceHistoryStateAggregate,
 } from '../../../api/generated/s2Telemetry.gen.ts';
-import {
-  MAX_TREND_POINTS,
-  buildTrendPointRef,
-  type TrendPointItem,
-} from './trends-catalog.ts';
+import { buildTrendPointRef, type TrendCatalog, type TrendPointItem } from './trends-catalog.ts';
+import type { TimeSlot } from './timeline.ts';
 import type { ResolvedTrendWindow } from './trends-window.ts';
 
 export {
@@ -20,6 +17,7 @@ export {
 } from './trends-catalog.ts';
 export type {
   TrendCatalog,
+  TrendNormalRange,
   TrendPointItem,
   TrendPreset,
   TrendPresetId,
@@ -35,62 +33,24 @@ export type {
   TrendWindowPreset,
 } from './trends-window.ts';
 
-const MAX_SERIES_PER_LANE = 4;
+// ---------------------------------------------------------------------------
+// Rules. Each one is a plain number so the page can say exactly why a row moved up.
+// ---------------------------------------------------------------------------
 
-export interface TrendSeriesMeta {
-  readonly ref: string;
-  readonly label: string;
-  readonly deviceName: string;
-  readonly pointLabel: string;
-  readonly unit: string;
-  readonly precision: number;
-  readonly colorVar: string;
-  readonly isSetpoint: boolean;
-}
+/** A reading counts as out of range only when it stays out at least this long in total. */
+export const OUTSIDE_MIN_MINUTES = 10;
+/** Without a normal range, a supply temperature further than this from its setpoint counts as out of range. */
+export const SETPOINT_TOLERANCE_CELSIUS = 1.5;
+/** Without a normal range, one step this large against the typical level counts as a sharp change. */
+export const JUMP_MIN_RATIO = 0.3;
+/** Below this share of filled time slots a reading counts as missing data. */
+export const MIN_COVERAGE_RATIO = 0.9;
 
-export interface TrendGaugeCell {
-  readonly value: number | null;
-  readonly minimum: number | null;
-  readonly maximum: number | null;
-  readonly band: readonly [number, number] | null;
-  readonly compareValue: number | null;
-}
-
-export interface TrendGaugeRow {
-  readonly at: number;
-  readonly endMs: number;
-  readonly values: Readonly<Record<string, TrendGaugeCell>>;
-}
-
-export interface TrendGaugeLane {
-  readonly id: string;
-  readonly unit: string;
-  readonly title: string;
-  readonly series: readonly TrendSeriesMeta[];
-  readonly rows: readonly TrendGaugeRow[];
-}
-
-export interface TrendSummaryExtreme {
-  readonly value: number;
-  readonly at: string;
-}
-
-export interface TrendSummaryRow {
-  readonly ref: string;
-  readonly label: string;
-  readonly deviceName: string;
-  readonly pointLabel: string;
-  readonly unit: string;
-  readonly precision: number;
-  readonly isSetpoint: boolean;
-  readonly latest: number | null;
-  readonly average: number | null;
-  readonly minimum: TrendSummaryExtreme | null;
-  readonly maximum: TrendSummaryExtreme | null;
-  readonly validBuckets: number;
-  readonly totalBuckets: number;
-  readonly coverageRatio: number;
-}
+/** Measured reading → the setpoint it follows. Same device first, then any device. */
+const SETPOINT_PAIRS: Readonly<Record<string, string>> = {
+  'btu_meter.supply_water_temperature': 'chiller.chilled_water_temperature_setpoint',
+  'chiller.leaving_chilled_water_temperature': 'chiller.chilled_water_temperature_setpoint',
+};
 
 export type TrendStateKind = 'RUNNING' | 'STOPPED' | 'FAULT' | 'OTHER';
 
@@ -99,75 +59,120 @@ export interface TrendNormalizedState {
   readonly label: string;
 }
 
-export interface TrendStateSlot {
-  readonly startMs: number;
-  readonly endMs: number;
-  readonly state: TrendNormalizedState | null;
-  readonly breakdown?: string;
-}
-
 export interface TrendStateSegment {
   readonly startMs: number;
   readonly endMs: number;
   readonly kind: TrendStateKind;
   readonly label: string;
-  readonly startPercent: number;
-  readonly widthPercent: number;
 }
 
-export interface TrendStateTrack {
-  readonly ref: string;
-  readonly label: string;
-  readonly deviceName: string;
-  readonly pointLabel: string;
-  readonly slots: readonly TrendStateSlot[];
+export interface TrendExtreme {
+  readonly value: number;
+  readonly atMs: number;
+}
+
+export interface ReadingLimits {
+  /** `normal`: the range set in 系统与设备; `setpoint`: setpoint ± tolerance per slot. */
+  readonly basis: 'normal' | 'setpoint';
+  readonly min: readonly (number | null)[];
+  readonly max: readonly (number | null)[];
+}
+
+export interface ReadingOutside {
+  readonly minutes: number;
+  readonly direction: 'above' | 'below' | 'both';
+  readonly firstAtMs: number;
+  readonly peak: TrendExtreme;
+}
+
+export interface ReadingJump {
+  readonly atMs: number;
+  /** Signed share of the typical level, e.g. -0.37 for a 37% drop. */
+  readonly ratio: number;
+}
+
+export interface GaugeReading {
+  readonly kind: 'gauge';
+  readonly point: TrendPointItem;
+  readonly values: readonly (number | null)[];
+  readonly lower: readonly (number | null)[];
+  readonly upper: readonly (number | null)[];
+  readonly setpoint: { readonly point: TrendPointItem; readonly values: readonly (number | null)[] } | null;
+  readonly limits: ReadingLimits | null;
+  readonly latest: number | null;
+  readonly validSlots: number;
+  readonly gapCount: number;
+  readonly outside: ReadingOutside | null;
+  readonly jump: ReadingJump | null;
+}
+
+export interface StateTransition {
+  readonly atMs: number;
+  readonly from: TrendNormalizedState;
+  readonly to: TrendNormalizedState;
+}
+
+export interface StateReading {
+  readonly kind: 'state';
+  readonly point: TrendPointItem;
+  readonly states: readonly (TrendNormalizedState | null)[];
   readonly segments: readonly TrendStateSegment[];
-  readonly latestState: TrendNormalizedState | null;
-  readonly runningRatio: number;
+  readonly latest: TrendNormalizedState | null;
+  readonly transitions: readonly StateTransition[];
+  readonly hasFault: boolean;
+  readonly validSlots: number;
+  readonly gapCount: number;
 }
 
-export interface TrendViewModel {
-  readonly gaugeLanes: readonly TrendGaugeLane[];
-  readonly summaryRows: readonly TrendSummaryRow[];
-  readonly statePoints: readonly TrendPointItem[];
-  readonly stateTracks: readonly TrendStateTrack[];
+export type Reading = GaugeReading | StateReading;
+
+export type ReadingGroupId = 'related' | 'outside' | 'state' | 'jump' | 'missing' | 'steady';
+
+export const READING_GROUP_ORDER: readonly ReadingGroupId[] = ['related', 'outside', 'state', 'jump', 'missing', 'steady'];
+
+export interface ReadingGroup {
+  readonly id: ReadingGroupId;
+  readonly rows: readonly Reading[];
 }
 
-const CHART_COLOR_VARS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-] as const;
+export interface ReadingsModel {
+  readonly slots: readonly TimeSlot[];
+  readonly groups: readonly ReadingGroup[];
+  readonly total: number;
+}
 
-const STATE_KIND_PRIORITY: Readonly<Record<TrendStateKind, number>> = {
-  FAULT: 3,
-  RUNNING: 2,
-  OTHER: 1,
-  STOPPED: 0,
-};
+export type BucketIndex = ReadonlyMap<string, ReadonlyMap<number, DeviceHistoryAggregateBucket>>;
 
-const UNIT_ORDER: Readonly<Record<string, number>> = {
-  kW: 10,
-  '°C': 20,
-  'm³/h': 30,
-  '%': 40,
-  Hz: 50,
-  '%RH': 60,
-  '': 70,
-};
+/** ref → slot start → bucket. `shiftMs` moves a comparison period onto the current axis. */
+export function indexBuckets(
+  bucketsByDevice: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>,
+  shiftMs = 0,
+): BucketIndex {
+  const index = new Map<string, Map<number, DeviceHistoryAggregateBucket>>();
+  for (const [deviceId, buckets] of bucketsByDevice) {
+    for (const bucket of buckets) {
+      const startMs = Date.parse(bucket.periodStart);
+      if (!Number.isFinite(startMs)) continue;
+      const ref = buildTrendPointRef(deviceId, bucket.telemetryKey);
+      const inner = index.get(ref) ?? new Map<number, DeviceHistoryAggregateBucket>();
+      inner.set(startMs + shiftMs, bucket);
+      index.set(ref, inner);
+    }
+  }
+  return index;
+}
 
-const UNIT_LANE_TITLES: Readonly<Record<string, string>> = {
-  kW: '功率 / 负荷',
-  '°C': '温度 / 温差',
-  'm³/h': '流量',
-  '%': '比例 / 转速',
-  Hz: '运行频率',
-  '%RH': '相对湿度',
-  '': '无量纲指标',
-};
+/** The value a gauge shows per slot: the average, or the last value for a setpoint. */
+export function gaugeValues(point: TrendPointItem, slots: readonly TimeSlot[], index: BucketIndex): (number | null)[] {
+  const byStart = index.get(point.ref);
+  return slots.map((slot) => {
+    const gauge = byStart?.get(slot.startMs)?.gauge;
+    if (!gauge) return null;
+    return point.isSetpoint ? gauge.last : gauge.average;
+  });
+}
 
-function normalizeDiscreteState(raw: unknown): TrendNormalizedState | null {
+export function normalizeDiscreteState(raw: unknown): TrendNormalizedState | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'boolean') {
     return raw ? { kind: 'RUNNING', label: '运行' } : { kind: 'STOPPED', label: '停止' };
@@ -180,326 +185,317 @@ function normalizeDiscreteState(raw: unknown): TrendNormalizedState | null {
     const trimmed = raw.trim();
     if (!trimmed) return null;
     const upper = trimmed.toUpperCase();
-    if (upper === 'RUNNING' || upper === 'RUN' || upper === 'ON' || upper === 'TRUE' || upper === '1' || upper === 'ACTIVE' || upper === 'OPEN' || upper === 'ENABLED') {
+    if (['RUNNING', 'RUN', 'ON', 'TRUE', '1', 'ACTIVE', 'OPEN', 'ENABLED'].includes(upper)) {
       return { kind: 'RUNNING', label: '运行' };
     }
-    if (upper === 'STANDBY') {
-      return { kind: 'STOPPED', label: '待机' };
-    }
-    if (upper === 'STOPPED' || upper === 'STOP' || upper === 'OFF' || upper === 'FALSE' || upper === '0' || upper === 'IDLE' || upper === 'CLOSED' || upper === 'DISABLED') {
+    if (upper === 'STANDBY') return { kind: 'STOPPED', label: '待机' };
+    if (['STOPPED', 'STOP', 'OFF', 'FALSE', '0', 'IDLE', 'CLOSED', 'DISABLED'].includes(upper)) {
       return { kind: 'STOPPED', label: '停止' };
     }
-    if (upper === 'FAULT' || upper === 'ERROR' || upper === 'ALARM' || upper === 'TRIP') {
-      return { kind: 'FAULT', label: '故障' };
-    }
+    if (['FAULT', 'ERROR', 'ALARM', 'TRIP'].includes(upper)) return { kind: 'FAULT', label: '故障' };
     return { kind: 'OTHER', label: trimmed };
   }
-  return { kind: 'OTHER', label: JSON.stringify(raw) };
+  return null;
 }
 
-function projectStateBucket(state: DeviceHistoryStateAggregate): {
-  readonly dominant: TrendNormalizedState | null;
-  readonly latest: TrendNormalizedState | null;
-  readonly runningSamples: number;
-  readonly totalSamples: number;
-  readonly breakdown?: string;
-} {
-  const latest = normalizeDiscreteState(state.lastValue);
-  if (state.stateCounts && state.stateCounts.length > 0) {
-    const merged = new Map<string, { state: TrendNormalizedState; count: number }>();
-    let runningSamples = 0;
-    let totalSamples = 0;
+const STATE_KIND_PRIORITY: Readonly<Record<TrendStateKind, number>> = { FAULT: 3, RUNNING: 2, OTHER: 1, STOPPED: 0 };
 
-    for (const entry of state.stateCounts) {
-      if (entry.count <= 0) continue;
-      const norm = normalizeDiscreteState(entry.value);
-      if (!norm) continue;
-      totalSamples += entry.count;
-      if (norm.kind === 'RUNNING') {
-        runningSamples += entry.count;
-      }
-      const key = `${norm.kind}:${norm.label}`;
-      const existing = merged.get(key);
-      if (existing) {
-        merged.set(key, { state: norm, count: existing.count + entry.count });
-      } else {
-        merged.set(key, { state: norm, count: entry.count });
-      }
-    }
+/** The state that held most of the slot; ties go to the more serious state, so a short fault is never hidden. */
+function dominantState(state: DeviceHistoryStateAggregate): TrendNormalizedState | null {
+  const counts = new Map<string, { state: TrendNormalizedState; count: number }>();
+  for (const entry of state.stateCounts ?? []) {
+    if (entry.count <= 0) continue;
+    const norm = normalizeDiscreteState(entry.value);
+    if (!norm) continue;
+    const key = `${norm.kind}:${norm.label}`;
+    counts.set(key, { state: norm, count: (counts.get(key)?.count ?? 0) + entry.count });
+  }
+  const ranked = [...counts.values()].sort(
+    (a, b) => b.count - a.count || STATE_KIND_PRIORITY[b.state.kind] - STATE_KIND_PRIORITY[a.state.kind],
+  );
+  const fault = ranked.find((item) => item.state.kind === 'FAULT');
+  // Any fault sample inside the slot shows the slot as a fault: a 1-minute trip must not vanish in a 1-hour bucket.
+  if (fault) return fault.state;
+  return ranked[0]?.state ?? normalizeDiscreteState(state.lastValue);
+}
 
-    if (merged.size > 0) {
-      const sorted = [...merged.values()].sort((left, right) => {
-        if (left.count !== right.count) return right.count - left.count;
-        const priDiff = STATE_KIND_PRIORITY[right.state.kind] - STATE_KIND_PRIORITY[left.state.kind];
-        if (priDiff !== 0) return priDiff;
-        return left.state.label.localeCompare(right.state.label, 'zh-CN');
-      });
-      const dominant = sorted[0]!.state;
-      const breakdown =
-        sorted.length > 1
-          ? sorted.map((item) => `${item.state.label} ${item.count}`).join(' · ')
-          : undefined;
-      return {
-        dominant,
-        latest: latest ?? dominant,
-        runningSamples,
-        totalSamples,
-        breakdown,
-      };
+function countGaps(filled: readonly boolean[]): number {
+  let gaps = 0;
+  for (let i = 0; i < filled.length; i += 1) {
+    if (!filled[i] && (i === 0 || filled[i - 1])) gaps += 1;
+  }
+  return gaps;
+}
+
+function median(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+function findSetpoint(point: TrendPointItem, catalog: Pick<TrendCatalog, 'points'>): TrendPointItem | null {
+  const key = SETPOINT_PAIRS[point.sourceKey];
+  if (!key) return null;
+  const candidates = catalog.points.filter((item) => item.sourceKey === key && item.kind === 'gauge');
+  return candidates.find((item) => item.deviceId === point.deviceId) ?? candidates[0] ?? null;
+}
+
+function resolveLimits(
+  point: TrendPointItem,
+  slotCount: number,
+  setpoint: GaugeReading['setpoint'],
+): ReadingLimits | null {
+  if (point.normal) {
+    return {
+      basis: 'normal',
+      min: new Array<number | null>(slotCount).fill(point.normal.min),
+      max: new Array<number | null>(slotCount).fill(point.normal.max),
+    };
+  }
+  if (setpoint && point.unit === '°C') {
+    return {
+      basis: 'setpoint',
+      min: setpoint.values.map((value) => (value === null ? null : value - SETPOINT_TOLERANCE_CELSIUS)),
+      max: setpoint.values.map((value) => (value === null ? null : value + SETPOINT_TOLERANCE_CELSIUS)),
+    };
+  }
+  return null;
+}
+
+function measureOutside(
+  slots: readonly TimeSlot[],
+  values: readonly (number | null)[],
+  lower: readonly (number | null)[],
+  upper: readonly (number | null)[],
+  limits: ReadingLimits,
+): ReadingOutside | null {
+  let minutes = 0;
+  let above = false;
+  let below = false;
+  let firstAtMs: number | null = null;
+  let peak: TrendExtreme | null = null;
+  let peakDistance = 0;
+  for (let i = 0; i < slots.length; i += 1) {
+    const value = values[i];
+    if (value === null || value === undefined) continue;
+    const max = limits.max[i];
+    const min = limits.min[i];
+    const isAbove = max !== null && max !== undefined && value > max;
+    const isBelow = min !== null && min !== undefined && value < min;
+    if (!isAbove && !isBelow) continue;
+    const slot = slots[i]!;
+    minutes += (slot.endMs - slot.startMs) / 60_000;
+    firstAtMs ??= slot.startMs;
+    above ||= isAbove;
+    below ||= isBelow;
+    const extreme = isAbove ? (upper[i] ?? value) : (lower[i] ?? value);
+    const distance = isAbove ? extreme - max! : min! - extreme;
+    if (!peak || distance > peakDistance) {
+      peak = { value: extreme, atMs: slot.startMs };
+      peakDistance = distance;
     }
   }
+  if (minutes < OUTSIDE_MIN_MINUTES || firstAtMs === null || !peak) return null;
+  return { minutes: Math.round(minutes), direction: above && below ? 'both' : above ? 'above' : 'below', firstAtMs, peak };
+}
 
-  if (!latest) {
-    return { dominant: null, latest: null, runningSamples: 0, totalSamples: 0 };
+function measureJump(slots: readonly TimeSlot[], values: readonly (number | null)[]): ReadingJump | null {
+  const present = values.filter((value): value is number => value !== null);
+  const typical = median(present.map((value) => Math.abs(value)));
+  if (typical <= 0) return null;
+  let best: ReadingJump | null = null;
+  for (let i = 1; i < values.length; i += 1) {
+    const previous = values[i - 1];
+    const current = values[i];
+    if (previous === null || previous === undefined || current === null || current === undefined) continue;
+    const ratio = (current - previous) / typical;
+    if (Math.abs(ratio) >= JUMP_MIN_RATIO && (!best || Math.abs(ratio) > Math.abs(best.ratio))) {
+      best = { atMs: slots[i]!.startMs, ratio };
+    }
   }
-  const weight = Math.max(1, state.sampleCount);
+  return best;
+}
+
+export function buildGaugeReading(input: {
+  readonly point: TrendPointItem;
+  readonly slots: readonly TimeSlot[];
+  readonly index: BucketIndex;
+  readonly setpointPoint: TrendPointItem | null;
+}): GaugeReading {
+  const { point, slots, index } = input;
+  const byStart = index.get(point.ref);
+  const values: (number | null)[] = [];
+  const lower: (number | null)[] = [];
+  const upper: (number | null)[] = [];
+  for (const slot of slots) {
+    const gauge = byStart?.get(slot.startMs)?.gauge;
+    values.push(gauge ? (point.isSetpoint ? gauge.last : gauge.average) : null);
+    lower.push(gauge && !point.isSetpoint ? gauge.minimum : null);
+    upper.push(gauge && !point.isSetpoint ? gauge.maximum : null);
+  }
+  const setpoint = input.setpointPoint
+    ? { point: input.setpointPoint, values: gaugeValues(input.setpointPoint, slots, index) }
+    : null;
+  const limits = resolveLimits(point, slots.length, setpoint);
+  const filled = values.map((value) => value !== null);
+  const validSlots = filled.filter(Boolean).length;
+  const latest = [...values].reverse().find((value): value is number => value !== null) ?? null;
   return {
-    dominant: latest,
+    kind: 'gauge',
+    point,
+    values,
+    lower,
+    upper,
+    setpoint,
+    limits,
     latest,
-    runningSamples: latest.kind === 'RUNNING' ? weight : 0,
-    totalSamples: weight,
+    validSlots,
+    gapCount: countGaps(filled),
+    outside: limits ? measureOutside(slots, values, lower, upper, limits) : null,
+    jump: limits || point.isSetpoint ? null : measureJump(slots, values),
   };
 }
 
-export function resolveTrackStateAt(track: TrendStateTrack, hoverAtMs: number | null): TrendNormalizedState | null {
-  if (hoverAtMs === null) return track.latestState;
-  const hit = track.slots.find((slot) => hoverAtMs >= slot.startMs && hoverAtMs < slot.endMs);
-  return hit ? hit.state : null;
-}
-
-export function buildTrendViewModel(input: {
-  readonly selectedPoints: readonly TrendPointItem[];
-  readonly window: ResolvedTrendWindow;
-  readonly currentBucketsByDevice: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>;
-  readonly compareBucketsByDevice?: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>;
-}): TrendViewModel {
-  const capped = input.selectedPoints.slice(0, MAX_TREND_POINTS);
-  const gaugePoints = capped.filter((point) => point.kind === 'gauge');
-  const statePoints = capped.filter((point) => point.kind === 'state');
-
-  const currentMap = new Map<string, Map<number, DeviceHistoryAggregateBucket>>();
-  for (const [deviceId, buckets] of input.currentBucketsByDevice.entries()) {
-    for (const bucket of buckets) {
-      const ref = buildTrendPointRef(deviceId, bucket.telemetryKey);
-      const startMs = Date.parse(bucket.periodStart);
-      if (!Number.isFinite(startMs)) continue;
-      const inner = currentMap.get(ref) ?? new Map<number, DeviceHistoryAggregateBucket>();
-      inner.set(startMs, bucket);
-      currentMap.set(ref, inner);
-    }
-  }
-
-  const compareShiftMs = input.window.fromMs - input.window.compareFromMs;
-  const compareMap = new Map<string, Map<number, DeviceHistoryAggregateBucket>>();
-  if (input.compareBucketsByDevice) {
-    for (const [deviceId, buckets] of input.compareBucketsByDevice.entries()) {
-      for (const bucket of buckets) {
-        const ref = buildTrendPointRef(deviceId, bucket.telemetryKey);
-        const shiftedStartMs = Date.parse(bucket.periodStart) + compareShiftMs;
-        if (!Number.isFinite(shiftedStartMs)) continue;
-        const inner = compareMap.get(ref) ?? new Map<number, DeviceHistoryAggregateBucket>();
-        inner.set(shiftedStartMs, bucket);
-        compareMap.set(ref, inner);
-      }
-    }
-  }
-
-  // Group gauge points by normalized physical unit, splitting into 4-series lanes if >4 points share one unit
-  // so categorical palette chart-1..chart-4 is assigned in fixed order without looping (DESIGN.md §2.1.1).
-  const groupsByUnit = new Map<string, TrendPointItem[]>();
-  for (const point of gaugePoints) {
-    const list = groupsByUnit.get(point.unit) ?? [];
-    list.push(point);
-    groupsByUnit.set(point.unit, list);
-  }
-
-  const orderedUnits = [...groupsByUnit.keys()].sort((left, right) => {
-    const leftOrder = UNIT_ORDER[left] ?? 99;
-    const rightOrder = UNIT_ORDER[right] ?? 99;
-    if (leftOrder !== rightOrder) return leftOrder - rightOrder;
-    return left.localeCompare(right, 'zh-CN');
+export function buildStateReading(input: {
+  readonly point: TrendPointItem;
+  readonly slots: readonly TimeSlot[];
+  readonly index: BucketIndex;
+}): StateReading {
+  const byStart = input.index.get(input.point.ref);
+  const states = input.slots.map((slot) => {
+    const state = byStart?.get(slot.startMs)?.state;
+    return state ? dominantState(state) : null;
   });
-
-  const gaugeLanes: TrendGaugeLane[] = [];
-  for (const unit of orderedUnits) {
-    const allUnitPoints = groupsByUnit.get(unit)!;
-    const chunkCount = Math.ceil(allUnitPoints.length / MAX_SERIES_PER_LANE);
-    const baseTitle = UNIT_LANE_TITLES[unit] ?? (unit ? `读数 (${unit})` : '指标');
-
-    for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-      const unitPoints = allUnitPoints.slice(
-        chunkIndex * MAX_SERIES_PER_LANE,
-        (chunkIndex + 1) * MAX_SERIES_PER_LANE,
-      );
-      const series: TrendSeriesMeta[] = unitPoints.map((point, index) => ({
-        ref: point.ref,
-        label: point.seriesLabel,
-        deviceName: point.deviceName,
-        pointLabel: point.pointLabel,
-        unit: point.unit,
-        precision: point.precision,
-        colorVar: CHART_COLOR_VARS[index] ?? CHART_COLOR_VARS[0],
-        isSetpoint: point.isSetpoint,
-      }));
-
-      const rows: TrendGaugeRow[] = input.window.slots.map((slot) => {
-        const values: Record<string, TrendGaugeCell> = {};
-        for (const point of unitPoints) {
-          const bucket = currentMap.get(point.ref)?.get(slot.startMs);
-          const compareBucket = compareMap.get(point.ref)?.get(slot.startMs);
-          const primaryValue = bucket?.gauge
-            ? point.isSetpoint
-              ? bucket.gauge.last
-              : bucket.gauge.average
-            : null;
-          const minimum = bucket?.gauge ? bucket.gauge.minimum : null;
-          const maximum = bucket?.gauge ? bucket.gauge.maximum : null;
-          const compareValue = compareBucket?.gauge
-            ? point.isSetpoint
-              ? compareBucket.gauge.last
-              : compareBucket.gauge.average
-            : null;
-          values[point.ref] = {
-            value: primaryValue,
-            minimum,
-            maximum,
-            band: minimum !== null && maximum !== null && !point.isSetpoint ? [minimum, maximum] : null,
-            compareValue,
-          };
-        }
-        return {
-          at: slot.startMs,
-          endMs: slot.endMs,
-          values,
-        };
-      });
-
-      const chunkSuffix = chunkCount > 1 ? ` · ${chunkIndex + 1}` : '';
-      const title = unit ? `${baseTitle}${chunkSuffix} (${unit})` : `${baseTitle}${chunkSuffix}`;
-      const baseId = unit || 'dimensionless';
-      gaugeLanes.push({
-        id: chunkCount > 1 ? `${baseId}-${chunkIndex + 1}` : baseId,
-        unit,
-        title,
-        series,
-        rows,
-      });
+  const segments: TrendStateSegment[] = [];
+  const transitions: StateTransition[] = [];
+  let previous: TrendNormalizedState | null = null;
+  input.slots.forEach((slot, i) => {
+    const state = states[i];
+    if (!state) return;
+    const last = segments[segments.length - 1];
+    if (last && last.endMs === slot.startMs && last.kind === state.kind && last.label === state.label) {
+      segments[segments.length - 1] = { ...last, endMs: slot.endMs };
+    } else {
+      segments.push({ startMs: slot.startMs, endMs: slot.endMs, kind: state.kind, label: state.label });
     }
-  }
-
-  const totalBuckets = input.window.slots.length;
-  const summaryRows: TrendSummaryRow[] = gaugePoints.map((point) => {
-    let latest: number | null = null;
-    let weightedSum = 0;
-    let totalWeight = 0;
-    let minimum: TrendSummaryExtreme | null = null;
-    let maximum: TrendSummaryExtreme | null = null;
-    let validBuckets = 0;
-
-    for (const slot of input.window.slots) {
-      const bucket = currentMap.get(point.ref)?.get(slot.startMs);
-      if (!bucket?.gauge) continue;
-      validBuckets += 1;
-      const val = point.isSetpoint ? bucket.gauge.last : bucket.gauge.average;
-      latest = val;
-      const weight = Math.max(1, bucket.gauge.sampleCount);
-      weightedSum += val * weight;
-      totalWeight += weight;
-
-      if (!minimum || bucket.gauge.minimum < minimum.value) {
-        minimum = { value: bucket.gauge.minimum, at: bucket.periodStart };
-      }
-      if (!maximum || bucket.gauge.maximum > maximum.value) {
-        maximum = { value: bucket.gauge.maximum, at: bucket.periodStart };
-      }
+    if (previous && (previous.kind !== state.kind || previous.label !== state.label)) {
+      transitions.push({ atMs: slot.startMs, from: previous, to: state });
     }
-
-    return {
-      ref: point.ref,
-      label: point.seriesLabel,
-      deviceName: point.deviceName,
-      pointLabel: point.pointLabel,
-      unit: point.unit,
-      precision: point.precision,
-      isSetpoint: point.isSetpoint,
-      latest,
-      average: totalWeight > 0 ? weightedSum / totalWeight : null,
-      minimum,
-      maximum,
-      validBuckets,
-      totalBuckets,
-      coverageRatio: totalBuckets > 0 ? validBuckets / totalBuckets : 0,
-    };
+    previous = state;
   });
-
-  const spanMs = Math.max(1, input.window.toMs - input.window.fromMs);
-  const stateTracks: TrendStateTrack[] = statePoints.map((point) => {
-    let latestState: TrendNormalizedState | null = null;
-    let runningSamples = 0;
-    let totalSamples = 0;
-
-    const slots: TrendStateSlot[] = input.window.slots.map((slot) => {
-      const bucket = currentMap.get(point.ref)?.get(slot.startMs);
-      if (!bucket?.state) {
-        return {
-          startMs: slot.startMs,
-          endMs: slot.endMs,
-          state: null,
-        };
-      }
-      const projected = projectStateBucket(bucket.state);
-      if (projected.latest) {
-        latestState = projected.latest;
-      }
-      runningSamples += projected.runningSamples;
-      totalSamples += projected.totalSamples;
-      return {
-        startMs: slot.startMs,
-        endMs: slot.endMs,
-        state: projected.dominant,
-        ...(projected.breakdown ? { breakdown: projected.breakdown } : {}),
-      };
-    });
-
-    const segments: TrendStateSegment[] = [];
-    for (const slot of slots) {
-      if (!slot.state) continue;
-      const prev = segments[segments.length - 1];
-      if (prev && prev.endMs === slot.startMs && prev.kind === slot.state.kind && prev.label === slot.state.label) {
-        const nextEndMs = slot.endMs;
-        segments[segments.length - 1] = {
-          ...prev,
-          endMs: nextEndMs,
-          widthPercent: ((nextEndMs - prev.startMs) / spanMs) * 100,
-        };
-      } else {
-        segments.push({
-          startMs: slot.startMs,
-          endMs: slot.endMs,
-          kind: slot.state.kind,
-          label: slot.state.label,
-          startPercent: ((slot.startMs - input.window.fromMs) / spanMs) * 100,
-          widthPercent: ((slot.endMs - slot.startMs) / spanMs) * 100,
-        });
-      }
-    }
-
-    return {
-      ref: point.ref,
-      label: point.seriesLabel,
-      deviceName: point.deviceName,
-      pointLabel: point.pointLabel,
-      slots,
-      segments,
-      latestState,
-      runningRatio: totalSamples > 0 ? runningSamples / totalSamples : 0,
-    };
-  });
-
+  const filled = states.map((state) => state !== null);
   return {
-    gaugeLanes,
-    summaryRows,
-    statePoints,
-    stateTracks,
+    kind: 'state',
+    point: input.point,
+    states,
+    segments,
+    latest: [...states].reverse().find((state): state is TrendNormalizedState => state !== null) ?? null,
+    transitions,
+    hasFault: states.some((state) => state?.kind === 'FAULT'),
+    validSlots: filled.filter(Boolean).length,
+    gapCount: countGaps(filled),
   };
+}
+
+function classify(reading: Reading, slotCount: number): Exclude<ReadingGroupId, 'related'> {
+  if (reading.kind === 'gauge') {
+    if (reading.outside) return 'outside';
+    if (reading.jump) return 'jump';
+  } else if (reading.hasFault || reading.transitions.length > 0) {
+    return 'state';
+  }
+  if (slotCount > 0 && reading.validSlots / slotCount < MIN_COVERAGE_RATIO) return 'missing';
+  return 'steady';
+}
+
+function byDeviceThenLabel(a: Reading, b: Reading): number {
+  return (
+    a.point.deviceName.localeCompare(b.point.deviceName, 'zh-CN') ||
+    (a.kind === b.kind ? 0 : a.kind === 'gauge' ? -1 : 1) ||
+    a.point.pointLabel.localeCompare(b.point.pointLabel, 'zh-CN')
+  );
+}
+
+const GROUP_SORT: Readonly<Record<Exclude<ReadingGroupId, 'related'>, (a: Reading, b: Reading) => number>> = {
+  outside: (a, b) =>
+    ((b.kind === 'gauge' ? b.outside?.minutes : 0) ?? 0) - ((a.kind === 'gauge' ? a.outside?.minutes : 0) ?? 0) ||
+    byDeviceThenLabel(a, b),
+  state: (a, b) => {
+    const fault = Number(b.kind === 'state' && b.hasFault) - Number(a.kind === 'state' && a.hasFault);
+    const moves = (b.kind === 'state' ? b.transitions.length : 0) - (a.kind === 'state' ? a.transitions.length : 0);
+    return fault || moves || byDeviceThenLabel(a, b);
+  },
+  jump: (a, b) =>
+    Math.abs((b.kind === 'gauge' ? b.jump?.ratio : 0) ?? 0) - Math.abs((a.kind === 'gauge' ? a.jump?.ratio : 0) ?? 0) ||
+    byDeviceThenLabel(a, b),
+  missing: (a, b) => a.validSlots - b.validSlots || byDeviceThenLabel(a, b),
+  steady: byDeviceThenLabel,
+};
+
+/**
+ * Every reading of the site over the window, grouped so the ones that need a look come first:
+ * linked readings (from an alarm, diagnosis or preset) → out of range → start/stop changes →
+ * sharp changes → missing data → the rest. Setpoints that belong to a measured reading are drawn
+ * inside that reading instead of as rows of their own.
+ */
+export function buildReadingsModel(input: {
+  readonly catalog: Pick<TrendCatalog, 'points'>;
+  readonly window: Pick<ResolvedTrendWindow, 'slots'>;
+  readonly bucketsByDevice: ReadonlyMap<string, readonly DeviceHistoryAggregateBucket[]>;
+  readonly relatedRefs?: readonly string[];
+}): ReadingsModel {
+  const { slots } = input.window;
+  const index = indexBuckets(input.bucketsByDevice);
+  const pairedSetpoints = new Set<string>();
+  const setpointFor = new Map<string, TrendPointItem>();
+  for (const point of input.catalog.points) {
+    if (point.kind !== 'gauge' || point.isSetpoint) continue;
+    const setpoint = findSetpoint(point, input.catalog);
+    if (setpoint) {
+      setpointFor.set(point.ref, setpoint);
+      pairedSetpoints.add(setpoint.ref);
+    }
+  }
+
+  const related = new Set(input.relatedRefs ?? []);
+  const buckets = new Map<ReadingGroupId, Reading[]>(READING_GROUP_ORDER.map((id) => [id, []]));
+  const relatedRows: Reading[] = [];
+  for (const point of input.catalog.points) {
+    if (pairedSetpoints.has(point.ref) && !related.has(point.ref)) continue;
+    const reading: Reading =
+      point.kind === 'gauge'
+        ? buildGaugeReading({ point, slots, index, setpointPoint: setpointFor.get(point.ref) ?? null })
+        : buildStateReading({ point, slots, index });
+    if (related.has(point.ref)) relatedRows.push(reading);
+    else buckets.get(classify(reading, slots.length))!.push(reading);
+  }
+
+  const relatedOrder = input.relatedRefs ?? [];
+  relatedRows.sort((a, b) => relatedOrder.indexOf(a.point.ref) - relatedOrder.indexOf(b.point.ref));
+  buckets.set('related', relatedRows);
+  for (const id of READING_GROUP_ORDER) {
+    if (id !== 'related') buckets.get(id)!.sort(GROUP_SORT[id]);
+  }
+
+  const groups = READING_GROUP_ORDER.map((id) => ({ id, rows: buckets.get(id)! })).filter((group) => group.rows.length > 0);
+  return { slots, groups, total: groups.reduce((sum, group) => sum + group.rows.length, 0) };
+}
+
+/** Where a reading stands at one slot, for the value column; null when the slot is empty. */
+export function readingValueAt(reading: Reading, slotIndex: number): number | TrendNormalizedState | null {
+  return reading.kind === 'gauge' ? (reading.values[slotIndex] ?? null) : (reading.states[slotIndex] ?? null);
+}
+
+export function slotIndexAt(slots: readonly TimeSlot[], atMs: number): number {
+  let lo = 0;
+  let hi = slots.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const slot = slots[mid]!;
+    if (atMs < slot.startMs) hi = mid - 1;
+    else if (atMs >= slot.endMs) lo = mid + 1;
+    else return mid;
+  }
+  return -1;
 }
