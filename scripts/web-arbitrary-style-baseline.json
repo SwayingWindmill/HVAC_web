@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 331,
+  "maxTotal": 306,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
