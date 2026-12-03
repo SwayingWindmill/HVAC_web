@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 347,
+  "maxTotal": 322,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -60,10 +60,8 @@
     "apps/hvac-web/src/features/operations/trends/components/TrendsSummaryTable.tsx": 2,
     "apps/hvac-web/src/features/operations/trends/components/TrendsWorkspace.tsx": 2,
     "apps/hvac-web/src/features/optimization/components/ExecutionMonitorsTable.tsx": 1,
-    "apps/hvac-web/src/features/optimization/components/OptimizationProposalPanel.tsx": 11,
     "apps/hvac-web/src/features/optimization/components/OptimizationReadinessDisclosure.tsx": 3,
     "apps/hvac-web/src/features/optimization/components/OptimizationShadowPanels.tsx": 10,
-    "apps/hvac-web/src/features/optimization/components/StagingPanel.tsx": 14,
     "apps/hvac-web/src/features/overview/AttentionPanel.tsx": 3,
     "apps/hvac-web/src/features/overview/SavingsPanel.tsx": 1,
     "apps/hvac-web/src/features/schedules/components/SchedulesWorkspace.tsx": 1,
