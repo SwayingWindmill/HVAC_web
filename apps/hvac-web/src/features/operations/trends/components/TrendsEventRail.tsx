@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
+import { Plus, SlidersHorizontal } from 'lucide-react';
 import { SeverityMark } from '@/components/severity-mark';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -31,6 +31,7 @@ function topClusterSeverity(cluster: TrendRailCluster): AlarmSeverity | null {
   return best;
 }
 
+/** Alarms and control commands on the shared time axis; close events fold into one marker. */
 export function TrendsEventRail({
   siteId,
   timezone,
@@ -50,55 +51,29 @@ export function TrendsEventRail({
   readonly canCreateWorkOrder: boolean;
   readonly onCreateWorkOrderForAlarm: (alarm: TrendOverlayAlarmInput) => void;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
   const [openClusterId, setOpenClusterId] = useState<string | null>(null);
 
-  const alarmCount = overlays.alarmSpans.length;
-  const commandCount = overlays.commandMarks.length;
+  if (isPending && overlays.railItems.length === 0) {
+    return <p className="flex h-7 items-center text-xs text-muted-foreground">正在读取告警和控制指令…</p>;
+  }
+  if (isError && overlays.railItems.length === 0) {
+    return (
+      <p className="flex h-7 items-center gap-2 text-xs text-destructive-text">
+        告警和控制指令暂时无法读取
+        {onRetry ? (
+          <button type="button" onClick={onRetry} className="font-medium text-primary hover:underline">
+            重试
+          </button>
+        ) : null}
+      </p>
+    );
+  }
+  if (overlays.railItems.length === 0) {
+    return <p className="flex h-7 items-center text-xs text-subtle-foreground">这段时间没有告警和控制指令</p>;
+  }
 
   return (
-    <section
-      role="region"
-      aria-label="事件时间轴"
-      className="flex flex-col gap-2 border-b border-divider bg-muted/10 px-5 py-2.5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <button
-          type="button"
-          onClick={() => setCollapsed((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary"
-        >
-          {collapsed ? (
-            <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          )}
-          <span>事件时间轴</span>
-          {isPending && overlays.railItems.length === 0 ? null : (
-            <span className="font-normal text-muted-foreground">
-              · 告警 {alarmCount} 条 · 控制指令 {commandCount} 条
-            </span>
-          )}
-        </button>
-
-        {!collapsed && isPending && overlays.railItems.length === 0 ? (
-          <span className="text-muted-foreground">正在加载关联事件…</span>
-        ) : !collapsed && isError && overlays.railItems.length === 0 ? (
-          <span className="flex items-center gap-2 text-destructive-text">
-            <span>关联事件暂时无法读取</span>
-            {onRetry ? (
-              <button type="button" onClick={onRetry} className="font-medium text-primary hover:underline">
-                重试
-              </button>
-            ) : null}
-          </span>
-        ) : !collapsed && overlays.railItems.length === 0 ? (
-          <span className="text-muted-foreground">所选时段内无关联告警或控制指令</span>
-        ) : null}
-      </div>
-
-      {!collapsed && overlays.railItems.length > 0 ? (
-        <div className="relative mr-3 ml-12 h-8 rounded-md border border-divider bg-background">
+        <div role="region" aria-label="事件时间轴" className="relative h-7">
           <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-divider" aria-hidden="true" />
 
           {overlays.railItems.map((cluster: TrendRailCluster) => {
@@ -137,7 +112,7 @@ export function TrendsEventRail({
                         : {}),
                     }}
                     className={cn(
-                      'absolute top-1/2 inline-flex max-w-44 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium shadow-2xs transition-opacity hover:opacity-90',
+                      'absolute top-1/2 inline-flex max-w-44 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border px-2 py-0.5 text-micro font-medium shadow-2xs transition-opacity hover:opacity-90',
                       !severityColor && 'border-primary/35 bg-primary-soft text-primary',
                     )}
                   >
@@ -177,7 +152,7 @@ export function TrendsEventRail({
                               <span className="font-medium text-foreground">
                                 {alarm.condition === 'ACTIVE' ? '活动' : '已恢复'}
                               </span>
-                              <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                              <span className="ml-auto font-mono text-micro text-muted-foreground">
                                 {formatCompactTime(alarm.firstOccurredAt, timezone)}
                               </span>
                             </div>
@@ -221,10 +196,10 @@ export function TrendsEventRail({
                           className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0"
                         >
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="inline-flex items-center rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                            <span className="inline-flex items-center rounded bg-primary-soft px-1.5 py-0.5 text-micro font-medium text-primary">
                               控制指令 · {mark.statusLabel}
                             </span>
-                            <span className="font-mono text-[11px] text-muted-foreground">
+                            <span className="font-mono text-micro text-muted-foreground">
                               {formatTime(new Date(mark.atMs).toISOString(), timezone).slice(-8)}
                             </span>
                           </div>
@@ -245,7 +220,5 @@ export function TrendsEventRail({
             );
           })}
         </div>
-      ) : null}
-    </section>
   );
 }

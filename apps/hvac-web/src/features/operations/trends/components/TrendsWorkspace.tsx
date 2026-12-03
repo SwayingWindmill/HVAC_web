@@ -2,20 +2,18 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { AlertCircle, LineChart, RefreshCw, ShieldAlert, X } from 'lucide-react';
-import { PageHeader, PageMeta } from '@/blocks/page-header';
+import { PageMeta } from '@/blocks/page-header';
 import { Panel } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
-import { Main } from '@/components/layout/Main';
+import { PageSkeleton } from '@/components/hvac/page-skeleton';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { AlarmRequestError } from '@/features/alarms/alarm-api';
 import { PRIORITY_BY_SEVERITY } from '@/features/alarms/components/AlarmDetailPane';
 import { CommandRequestError } from '@/features/control/command-api';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
-import { formatCompactTime } from '@/lib/operator-format';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
 import {
   TrendHistoryPermissionError,
@@ -23,38 +21,30 @@ import {
   trendCommandsQuery,
   trendOverlappingAlarmsQuery,
 } from '../query';
-import type { TrendGranularity } from '../timeline';
+import { buildTimeSlots } from '../timeline';
 import {
-  MAX_TREND_POINTS,
+  buildReadingsModel,
   buildTrendCatalog,
-  buildTrendViewModel,
   deriveBuiltInPresets,
+  findFirstBySourceKey,
+  gaugeValues,
+  indexBuckets,
   resolveTrendWindow,
   type TrendPointItem,
 } from '../trends-model';
-import {
-  buildTrendOverlays,
-  formatTrendOverlays,
-  parseTrendOverlays,
-  type TrendOverlayAlarmInput,
-} from '../trends-overlays';
+import { buildTrendOverlays, type TrendOverlayAlarmInput } from '../trends-overlays';
 import { createTrendsHoverStore } from '../trends-hover-store';
-import { TrendsChartStack } from './TrendsChartStack';
-import { TrendsControlStrip } from './TrendsControlStrip';
+import { resolveNavigatorSpan, selectionToWindow, shiftWindow } from '../trends-navigator';
+import { GRANULARITY_LABELS, formatAt, readingsStatus, relatedTitle } from '../trends-presentation';
+import { ReadingsPanel, type AlarmBand } from './ReadingsPanel';
 import { TrendsEventRail } from './TrendsEventRail';
-import { TrendsStateLane } from './TrendsStateLane';
-import { TrendsSummaryTable } from './TrendsSummaryTable';
+import { TrendsNavigator, type NavigatorMark } from './TrendsNavigator';
+import { TrendsRangePicker } from './TrendsRangePicker';
 
 const siteRoute = getRouteApi('/_app/_site');
 const pageRoute = getRouteApi('/_app/_site/operations/trends');
 
-const GRANULARITY_LABELS: Readonly<Record<TrendGranularity, string>> = {
-  MINUTE: '每 1 分钟',
-  FIVE_MINUTE: '每 5 分钟',
-  QUARTER_HOUR: '每 15 分钟',
-  HOUR: '每 1 小时',
-  DAY: '按日',
-};
+const PLANT_POWER_KEY = 'hvac_meter.active_power';
 
 export function TrendsWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
@@ -71,42 +61,18 @@ export function TrendsWorkspace() {
   const canCreateWorkOrder = capabilities.includes('work-order.create');
 
   const assetModel = useQuery(siteAssetModelQuery(site.id));
-  const catalog = useMemo(
-    () => (assetModel.data ? buildTrendCatalog(assetModel.data) : null),
-    [assetModel.data],
-  );
-  const presets = useMemo(
-    () => (catalog ? deriveBuiltInPresets(catalog) : []),
-    [catalog],
-  );
+  const catalog = useMemo(() => (assetModel.data ? buildTrendCatalog(assetModel.data) : null), [assetModel.data]);
 
-  const activePreset = useMemo(() => {
-    if (search.points) return null;
-    if (search.preset) {
-      return presets.find((candidate) => candidate.id === search.preset) ?? presets[0] ?? null;
-    }
-    return presets[0] ?? null;
-  }, [presets, search.points, search.preset]);
+  const preset = useMemo(() => {
+    if (!catalog || !search.preset || search.points) return null;
+    return deriveBuiltInPresets(catalog).find((candidate) => candidate.id === search.preset) ?? null;
+  }, [catalog, search.points, search.preset]);
 
-  const selectedRefs = useMemo<readonly string[]>(() => {
+  const relatedRefs = useMemo<readonly string[]>(() => {
     if (!catalog) return [];
-    if (search.points) {
-      const parsed = search.points
-        .split(',')
-        .map((item) => item.trim())
-        .filter((ref) => catalog.byRef.has(ref));
-      if (parsed.length > 0) return parsed.slice(0, MAX_TREND_POINTS);
-    }
-    if (activePreset) return activePreset.pointRefs;
-    return catalog.points.slice(0, 4).map((item) => item.ref);
-  }, [activePreset, catalog, search.points]);
-
-  const selectedPoints = useMemo<readonly TrendPointItem[]>(() => {
-    if (!catalog) return [];
-    return selectedRefs
-      .map((ref) => catalog.byRef.get(ref))
-      .filter((item): item is TrendPointItem => Boolean(item));
-  }, [catalog, selectedRefs]);
+    if (search.points) return search.points.split(',').map((ref) => ref.trim()).filter((ref) => catalog.byRef.has(ref));
+    return preset?.pointRefs ?? [];
+  }, [catalog, preset, search.points]);
 
   const windowState = useMemo(
     () =>
@@ -121,461 +87,318 @@ export function TrendsWorkspace() {
     [nowMs, search.from, search.granularity, search.to, search.window, site.timezone],
   );
 
-  const showCompare = search.compare === 'prev';
-  const viewMode = search.view === 'table' ? 'table' : 'chart';
-  const overlayFlags = useMemo(() => parseTrendOverlays(search.overlays), [search.overlays]);
-
-  const alarmsOverlayQuery = useQuery(
-    trendOverlappingAlarmsQuery({
-      siteId: site.id,
-      fromMs: windowState.fromMs,
-      toMs: windowState.toMs,
-      enabled: overlayFlags.alarms && canListAlarms,
-    }),
-  );
-
-  const commandsOverlayQuery = useQuery(
-    trendCommandsQuery({
-      siteId: site.id,
-      enabled: overlayFlags.commands && canReadCommands,
-    }),
-  );
-
-  const alarmsForbidden =
-    !canListAlarms ||
-    (alarmsOverlayQuery.error instanceof AlarmRequestError &&
-      (alarmsOverlayQuery.error.status === 401 || alarmsOverlayQuery.error.status === 403));
-
-  const commandsForbidden =
-    !canReadCommands ||
-    (commandsOverlayQuery.error instanceof CommandRequestError &&
-      (commandsOverlayQuery.error.status === 401 || commandsOverlayQuery.error.status === 403));
-
-  const showAlarmsActive = overlayFlags.alarms && !alarmsForbidden;
-  const showCommandsActive = overlayFlags.commands && !commandsForbidden;
-
-  const overlaysModel = useMemo(
-    () =>
-      buildTrendOverlays({
-        window: windowState,
-        selectedPoints,
-        catalog,
-        showAlarms: showAlarmsActive,
-        showCommands: showCommandsActive,
-        alarms: alarmsOverlayQuery.data,
-        commands: commandsOverlayQuery.data,
-      }),
-    [
-      alarmsOverlayQuery.data,
-      catalog,
-      commandsOverlayQuery.data,
-      selectedPoints,
-      showAlarmsActive,
-      showCommandsActive,
-      windowState,
-    ],
-  );
-
-  const chartAlarmSpans = useMemo(
-    () =>
-      overlaysModel.alarmSpans.map((span) => ({
-        id: span.id,
-        fromMs: span.clampedStartMs,
-        toMs: Math.max(
-          span.clampedEndMs,
-          Math.min(
-            windowState.toMs,
-            span.clampedStartMs +
-              Math.max(15_000, Math.round((windowState.toMs - windowState.fromMs) * 0.004)),
-          ),
-        ),
-        severity: span.alarm.currentSeverity,
-        label: span.alarm.title,
-      })),
-    [overlaysModel.alarmSpans, windowState.fromMs, windowState.toMs],
-  );
-
-  const chartCommandMarks = useMemo(
-    () =>
-      overlaysModel.commandMarks.map((mark) => ({
-        id: mark.id,
-        atMs: mark.atMs,
-        label: mark.summaryLabel,
-      })),
-    [overlaysModel.commandMarks],
-  );
-
+  const allPoints = catalog?.points ?? [];
   const currentQuery = useQuery(
     trendAggregateWindowQuery({
       siteId: site.id,
       timezone: site.timezone,
       csrfToken: principal.session.csrfToken,
-      points: selectedPoints,
+      points: allPoints,
       fromMs: windowState.fromMs,
       toMs: windowState.toMs,
       granularity: windowState.granularity,
+      slotCount: windowState.slots.length,
+      enabled: allPoints.length > 0,
     }),
   );
 
+  const model = useMemo(
+    () =>
+      catalog && currentQuery.data
+        ? buildReadingsModel({ catalog, window: windowState, bucketsByDevice: currentQuery.data, relatedRefs })
+        : null,
+    [catalog, currentQuery.data, relatedRefs, windowState],
+  );
+
+  const focusPoint: TrendPointItem | null =
+    search.focus && catalog?.byRef.get(search.focus)?.kind === 'gauge' ? catalog.byRef.get(search.focus)! : null;
+  const showCompare = search.compare === 'prev' && focusPoint !== null && !focusPoint.isSetpoint;
   const compareQuery = useQuery(
     trendAggregateWindowQuery({
       siteId: site.id,
       timezone: site.timezone,
       csrfToken: principal.session.csrfToken,
-      points: selectedPoints.filter((p) => p.kind === 'gauge'),
+      points: focusPoint ? [focusPoint] : [],
       fromMs: windowState.compareFromMs,
       toMs: windowState.compareToMs,
       granularity: windowState.granularity,
+      slotCount: windowState.compareSlots.length,
       enabled: showCompare,
     }),
   );
+  const compareValues = useMemo(() => {
+    if (!showCompare || !focusPoint || !compareQuery.data) return null;
+    return gaugeValues(focusPoint, windowState.slots, indexBuckets(compareQuery.data, windowState.fromMs - windowState.compareFromMs));
+  }, [compareQuery.data, focusPoint, showCompare, windowState]);
 
-  const viewModel = useMemo(() => {
-    if (!currentQuery.data) return null;
-    return buildTrendViewModel({
-      selectedPoints,
-      window: windowState,
-      currentBucketsByDevice: currentQuery.data,
-      compareBucketsByDevice: showCompare ? compareQuery.data : undefined,
-    });
-  }, [compareQuery.data, currentQuery.data, selectedPoints, showCompare, windowState]);
+  // The strip above the readings: plant power over a wider stretch of time.
+  const navigatorSpan = useMemo(() => resolveNavigatorSpan(windowState, nowMs), [nowMs, windowState]);
+  const navigatorSlots = useMemo(
+    () => buildTimeSlots({ fromMs: navigatorSpan.fromMs, toMs: navigatorSpan.toMs, granularity: navigatorSpan.granularity, timeZone: site.timezone }),
+    [navigatorSpan, site.timezone],
+  );
+  const powerPoint = catalog ? (findFirstBySourceKey(catalog.points, PLANT_POWER_KEY) ?? null) : null;
+  const powerQuery = useQuery(
+    trendAggregateWindowQuery({
+      siteId: site.id,
+      timezone: site.timezone,
+      csrfToken: principal.session.csrfToken,
+      points: powerPoint ? [powerPoint] : [],
+      fromMs: navigatorSpan.fromMs,
+      toMs: navigatorSpan.toMs,
+      granularity: navigatorSpan.granularity,
+      slotCount: navigatorSlots.length,
+      enabled: powerPoint !== null,
+    }),
+  );
+  const powerValues = useMemo(
+    () => (powerPoint && powerQuery.data ? gaugeValues(powerPoint, navigatorSlots, indexBuckets(powerQuery.data)) : null),
+    [navigatorSlots, powerPoint, powerQuery.data],
+  );
 
-  const handleApplyRefs = (nextRefs: readonly string[]) => {
-    const capped = nextRefs.slice(0, MAX_TREND_POINTS);
+  // Alarms and commands are always on the time axis when the account may read them.
+  const alarmsQuery = useQuery(
+    trendOverlappingAlarmsQuery({ siteId: site.id, fromMs: navigatorSpan.fromMs, toMs: navigatorSpan.toMs, enabled: canListAlarms }),
+  );
+  const commandsQuery = useQuery(trendCommandsQuery({ siteId: site.id, enabled: canReadCommands }));
+  const forbidden = (error: unknown) =>
+    (error instanceof AlarmRequestError || error instanceof CommandRequestError) && (error.status === 401 || error.status === 403);
+  const showAlarms = canListAlarms && !forbidden(alarmsQuery.error);
+  const showCommands = canReadCommands && !forbidden(commandsQuery.error);
+
+  const overlays = useMemo(
+    () =>
+      buildTrendOverlays({
+        window: windowState,
+        selectedPoints: focusPoint ? [focusPoint] : [],
+        catalog,
+        showAlarms,
+        showCommands,
+        alarms: alarmsQuery.data,
+        commands: commandsQuery.data,
+      }),
+    [alarmsQuery.data, catalog, commandsQuery.data, focusPoint, showAlarms, showCommands, windowState],
+  );
+  const alarmBands = useMemo<readonly AlarmBand[]>(
+    () => overlays.alarmSpans.map((span) => ({ id: span.id, fromMs: span.clampedStartMs })),
+    [overlays.alarmSpans],
+  );
+  const navigatorMarks = useMemo<readonly NavigatorMark[]>(
+    () =>
+      showAlarms
+        ? (alarmsQuery.data ?? []).map((alarm) => ({
+            id: alarm.alarmId,
+            atMs: Date.parse(alarm.firstOccurredAt),
+            tone: alarm.currentSeverity === 'CRITICAL' ? ('fault' as const) : ('alarm' as const),
+          }))
+        : [],
+    [alarmsQuery.data, showAlarms],
+  );
+
+  const setWindow = (next: { readonly fromMs: number; readonly toMs: number }) => {
     void navigate({
       search: (prev) => ({
         ...prev,
-        preset: undefined,
-        points: capped.length > 0 ? capped.join(',') : undefined,
+        window: 'custom',
+        from: new Date(next.fromMs).toISOString(),
+        to: new Date(next.toMs).toISOString(),
+        granularity: undefined,
       }),
     });
   };
 
-  const rangeText = `${formatCompactTime(new Date(windowState.fromMs).toISOString(), site.timezone)} – ${formatCompactTime(new Date(windowState.toMs).toISOString(), site.timezone)}`;
+  const withDate = windowState.toMs - windowState.fromMs > 86_400_000 || windowState.preset === 'custom';
+  const rangeText = `${formatAt(windowState.fromMs, site.timezone, withDate)} – ${formatAt(windowState.toMs, site.timezone, withDate)}`;
+  const hasReadings = model?.groups.some((group) => group.rows.some((row) => row.validSlots > 0)) ?? false;
+  const status = model && hasReadings ? readingsStatus(model) : undefined;
 
-  return (
-    <Main>
-      <PageHeader
-        title="历史趋势"
-        meta={
-          <PageMeta>
-            {rangeText} · {GRANULARITY_LABELS[windowState.granularity]}聚合 · {windowState.slots.length} 个时段
-          </PageMeta>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={viewMode}
-              onValueChange={(val) => {
-                if (!val) return;
-                void navigate({
-                  search: (prev) => ({
-                    ...prev,
-                    view: val === 'table' ? 'table' : undefined,
-                  }),
-                });
-              }}
-              aria-label="展示模式"
-            >
-              <ToggleGroupItem value="chart" className="h-8 px-3 text-xs">
-                曲线
-              </ToggleGroupItem>
-              <ToggleGroupItem value="table" className="h-8 px-3 text-xs">
-                统计表
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void queryClient.invalidateQueries({ queryKey: ['trends-aggregate', site.id] });
-              }}
-            >
-              <RefreshCw data-icon="inline-start" />
-              刷新
-            </Button>
-          </div>
-        }
-      />
+  const sourceBanner =
+    search.source && search.sourceTitle ? (
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary-soft bg-primary-soft px-4 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-foreground">
+            {search.source === 'alarm' ? `来自告警：${search.sourceTitle}` : `来自诊断：${search.sourceTitle}`}
+          </span>
+          {search.source === 'alarm' ? (
+            <Link to="/operations/alarms" search={{ site: site.id, inspect: search.sourceId, view: 'all' }} className="font-medium text-primary hover:underline">
+              返回告警 ›
+            </Link>
+          ) : (
+            <Link to="/operations/diagnostics" search={{ site: site.id, inspect: search.sourceId, range: 'all' }} className="font-medium text-primary hover:underline">
+              返回诊断 ›
+            </Link>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label="关闭来源提示"
+          onClick={() => void navigate({ search: (prev) => ({ ...prev, source: undefined, sourceId: undefined, sourceTitle: undefined }) })}
+          className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    ) : null;
 
-      {assetModel.isPending ? (
-        <Skeleton className="h-[520px] rounded-xl" />
-      ) : assetModel.isError || !catalog ? (
-        <Panel aria-label="趋势异常">
-          <StateCard
-            icon={AlertCircle}
-            tone="danger"
-            title={<h2 className="text-sm font-semibold">站点设备点位目录暂时无法读取</h2>}
-            description="请检查网络或稍后重新加载站点设备目录。"
-          >
+  const body = (() => {
+    if (assetModel.isPending) return <Skeleton className="h-96 rounded-xl" />;
+    if (assetModel.isError || !catalog) {
+      return (
+        <Panel aria-label="读数目录读取失败">
+          <StateCard icon={AlertCircle} tone="danger" title={<h2 className="text-sm font-semibold">站点的读数目录暂时无法读取</h2>} description="请检查网络后重试。">
             <Button variant="outline" size="sm" onClick={() => void assetModel.refetch()}>
               重试
             </Button>
           </StateCard>
         </Panel>
-      ) : catalog.points.length === 0 ? (
-        <Panel aria-label="暂无点位">
-          <StateCard
-            icon={LineChart}
-            title={<h2 className="text-sm font-semibold">当前站点尚未接入可趋势化的遥测点位</h2>}
-            description="完成网关与设备点位启用后即可在此对比多点位历史曲线。"
-          />
+      );
+    }
+    if (catalog.points.length === 0) {
+      return (
+        <Panel aria-label="没有读数">
+          <StateCard icon={LineChart} title={<h2 className="text-sm font-semibold">这个站点还没有接入读数</h2>} description="网关和设备读数接入后，这里会列出它们的历史变化。" />
         </Panel>
-      ) : (
-        <Panel aria-label="历史趋势工作台">
-          <TrendsControlStrip
-            presets={presets}
-            activePreset={activePreset}
-            catalog={catalog}
-            selectedRefs={selectedRefs}
-            windowState={windowState}
-            timezone={site.timezone}
-            showCompare={showCompare}
-            alarmsForbidden={alarmsForbidden}
-            commandsForbidden={commandsForbidden}
-            showAlarmsActive={showAlarmsActive}
-            showCommandsActive={showCommandsActive}
-            onApplyRefs={handleApplyRefs}
-            onSelectPreset={(presetId) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  preset: presetId,
-                  points: undefined,
-                }),
-              });
-            }}
-            onSelectWindow={(windowPreset) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  window: windowPreset,
-                  from: undefined,
-                  to: undefined,
-                  granularity: undefined,
-                }),
-              });
-            }}
-            onApplyCustomRange={(fromIso, toIso) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  window: 'custom',
-                  from: fromIso,
-                  to: toIso,
-                  granularity: undefined,
-                }),
-              });
-            }}
-            onSelectGranularity={(granularity) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  granularity,
-                }),
-              });
-            }}
-            onToggleCompare={(checked) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  compare: checked ? 'prev' : undefined,
-                }),
-              });
-            }}
-            onToggleAlarms={(checked) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  overlays: formatTrendOverlays({
-                    alarms: checked,
-                    commands: overlayFlags.commands,
-                  }),
-                }),
-              });
-            }}
-            onToggleCommands={(checked) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  overlays: formatTrendOverlays({
-                    alarms: overlayFlags.alarms,
-                    commands: checked,
-                  }),
-                }),
-              });
-            }}
-          />
-
-          {search.source && search.sourceTitle ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-primary-soft/55 px-5 py-2 text-xs"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-foreground">
-                  {search.source === 'alarm'
-                    ? `来自告警：${search.sourceTitle}`
-                    : `来自诊断：${search.sourceTitle}`}
-                </span>
-                {search.source === 'alarm' ? (
-                  <Link
-                    to="/operations/alarms"
-                    search={{ site: site.id, inspect: search.sourceId, view: 'all' }}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    返回告警 ›
-                  </Link>
-                ) : (
-                  <Link
-                    to="/operations/diagnostics"
-                    search={{ site: site.id, inspect: search.sourceId, range: 'all' }}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    返回诊断 ›
-                  </Link>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label="关闭来源提示"
-                onClick={() => {
-                  void navigate({
-                    search: (prev) => ({
-                      ...prev,
-                      source: undefined,
-                      sourceId: undefined,
-                      sourceTitle: undefined,
-                    }),
-                  });
-                }}
-                className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-
-          {/* Selected Point Chips + Unconnected Preset Notice */}
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-divider bg-muted/20 px-5 py-2">
-            {selectedPoints.map((point) => (
-              <span
-                key={point.ref}
-                className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 text-xs"
-              >
-                <span className="truncate">{point.seriesLabel}</span>
-                {point.kind === 'state' ? (
-                  <span className="text-[11px] text-muted-foreground">启停</span>
-                ) : point.unit ? (
-                  <span className="text-[11px] text-muted-foreground">{point.unit}</span>
-                ) : null}
-                {selectedPoints.length > 1 ? (
-                  <button
-                    type="button"
-                    aria-label={`移除 ${point.seriesLabel}`}
-                    onClick={() => handleApplyRefs(selectedRefs.filter((item) => item !== point.ref))}
-                    className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  >
-                    <X className="size-3" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </span>
-            ))}
-
-            {activePreset && activePreset.unconnectedLabels.length > 0 ? (
-              <span className="ml-auto text-xs text-muted-foreground">
-                未接入：{activePreset.unconnectedLabels.join('、')}
-              </span>
-            ) : null}
-          </div>
-
-          {/* Body: Loading / Permission / Error / Empty / Chart or Summary Table */}
-          {currentQuery.isPending && !viewModel ? (
-            <div className="p-5">
-              <Skeleton className="h-[380px] rounded-lg" />
-            </div>
-          ) : currentQuery.error instanceof TrendHistoryPermissionError ? (
-            <StateCard
-              icon={ShieldAlert}
-              tone="warning"
-              title={<h2 className="text-sm font-semibold">当前账号没有该设备的历史读数查看权限</h2>}
-              description="如需查看历史趋势，请联系管理员开通遥测历史读取权限。"
+      );
+    }
+    if (currentQuery.error instanceof TrendHistoryPermissionError) {
+      return (
+        <Panel aria-label="没有权限">
+          <StateCard icon={ShieldAlert} tone="warning" title={<h2 className="text-sm font-semibold">当前账号不能查看历史读数</h2>} description="如需查看，请联系管理员开通历史读数权限。" />
+        </Panel>
+      );
+    }
+    if (currentQuery.isError) {
+      return (
+        <Panel aria-label="读数读取失败">
+          <StateCard icon={AlertCircle} tone="danger" title={<h2 className="text-sm font-semibold">历史读数暂时无法读取</h2>} description="请稍后重试，或换一个较短的时间范围。">
+            <Button variant="outline" size="sm" onClick={() => void currentQuery.refetch()}>
+              重试
+            </Button>
+          </StateCard>
+        </Panel>
+      );
+    }
+    if (!model) return <Skeleton className="h-96 rounded-xl" />;
+    if (!hasReadings) {
+      return (
+        <Panel aria-label="这段时间没有读数">
+          <StateCard icon={LineChart} title={<h2 className="text-sm font-semibold">这段时间没有收到任何读数</h2>} description="可以换到更长的时间范围，或到「网关与通讯」查看采集是否中断。" />
+        </Panel>
+      );
+    }
+    return (
+      <ReadingsPanel
+        model={model}
+        fromMs={windowState.fromMs}
+        toMs={windowState.toMs}
+        timezone={site.timezone}
+        relatedTitle={relatedTitle(search.source, preset?.title ?? null)}
+        focusRef={focusPoint?.ref ?? null}
+        order={search.order === 'device' ? 'device' : 'problems'}
+        compare={{
+          label: windowState.compareLabel,
+          on: showCompare,
+          values: compareValues,
+          onToggle: (on) => void navigate({ search: (prev) => ({ ...prev, compare: on ? 'prev' : undefined }) }),
+        }}
+        eventLane={
+          showAlarms || showCommands ? (
+            <TrendsEventRail
+              siteId={site.id}
+              timezone={site.timezone}
+              overlays={overlays}
+              isPending={(showAlarms && alarmsQuery.isPending) || (showCommands && commandsQuery.isPending)}
+              isError={(showAlarms && alarmsQuery.isError) || (showCommands && commandsQuery.isError)}
+              onRetry={() => {
+                if (alarmsQuery.isError) void alarmsQuery.refetch();
+                if (commandsQuery.isError) void commandsQuery.refetch();
+              }}
+              canCreateWorkOrder={canCreateWorkOrder}
+              onCreateWorkOrderForAlarm={setWorkOrderAlarm}
             />
-          ) : currentQuery.isError || !viewModel ? (
-            <StateCard
-              icon={AlertCircle}
-              tone="danger"
-              title={<h2 className="text-sm font-semibold">历史趋势数据暂时无法读取</h2>}
-              description="请稍后重试，或切换较短的时间范围重新查询。"
-            >
-              <Button variant="outline" size="sm" onClick={() => void currentQuery.refetch()}>
-                重试
-              </Button>
-            </StateCard>
-          ) : viewModel.summaryRows.every((row) => row.validBuckets === 0) && viewModel.statePoints.length === 0 ? (
-            <StateCard
-              icon={LineChart}
-              title={<h2 className="text-sm font-semibold">所选时段内暂无有效历史读数</h2>}
-              description="可切换至更宽的时间范围（如 7 天）或检查网关采集状态。"
-            />
-          ) : viewMode === 'table' ? (
-            <TrendsSummaryTable rows={viewModel.summaryRows} timezone={site.timezone} />
           ) : (
-            <>
-              {showAlarmsActive || showCommandsActive ? (
-                <TrendsEventRail
-                  siteId={site.id}
-                  timezone={site.timezone}
-                  overlays={overlaysModel}
-                  isPending={(showAlarmsActive && alarmsOverlayQuery.isPending) || (showCommandsActive && commandsOverlayQuery.isPending)}
-                  isError={(showAlarmsActive && alarmsOverlayQuery.isError) || (showCommandsActive && commandsOverlayQuery.isError)}
-                  onRetry={() => { if (showAlarmsActive && alarmsOverlayQuery.isError) void alarmsOverlayQuery.refetch(); if (showCommandsActive && commandsOverlayQuery.isError) void commandsOverlayQuery.refetch(); }}
-                  canCreateWorkOrder={canCreateWorkOrder}
-                  onCreateWorkOrderForAlarm={(alarm) => setWorkOrderAlarm(alarm)}
-                />
-              ) : null}
-              <TrendsChartStack
-                lanes={viewModel.gaugeLanes}
-                fromMs={windowState.fromMs}
-                toMs={windowState.toMs}
-                granularity={windowState.granularity}
-                timezone={site.timezone}
-                showCompare={showCompare}
-                compareLabel={windowState.compareLabel}
-                alarmSpans={chartAlarmSpans}
-                commandMarks={chartCommandMarks}
-                hoverStore={hoverStore}
-              />
-              <TrendsStateLane
-                tracks={viewModel.stateTracks}
-                fromMs={windowState.fromMs}
-                toMs={windowState.toMs}
-                timezone={site.timezone}
-                hoverStore={hoverStore}
-              />
-            </>
-          )}
-        </Panel>
-      )}
+            <span className="text-xs text-muted-foreground">当前账号不能查看告警和控制指令</span>
+          )
+        }
+        alarmBands={alarmBands}
+        hoverStore={hoverStore}
+        onToggleFocus={(ref) =>
+          void navigate({ search: (prev) => ({ ...prev, focus: prev.focus === ref ? undefined : ref }), replace: true, resetScroll: false })
+        }
+        onOrderChange={(order) =>
+          void navigate({ search: (prev) => ({ ...prev, order: order === 'device' ? 'device' : undefined }), replace: true, resetScroll: false })
+        }
+      />
+    );
+  })();
 
+  return (
+    <>
+      <PageSkeleton
+        header={{
+          title: '历史趋势',
+          meta: (
+            <PageMeta>
+              {rangeText} · {GRANULARITY_LABELS[windowState.granularity]} · {model ? `${model.total} 个读数` : '读取中'}
+            </PageMeta>
+          ),
+          actions: (
+            <div className="flex flex-wrap items-center gap-2">
+              <TrendsRangePicker
+                windowState={windowState}
+                timezone={site.timezone}
+                nowMs={nowMs}
+                onSelectWindow={(windowPreset) =>
+                  void navigate({ search: (prev) => ({ ...prev, window: windowPreset, from: undefined, to: undefined, granularity: undefined }) })
+                }
+                onApplyCustomRange={(fromMs, toMs) => setWindow({ fromMs, toMs })}
+                onSelectGranularity={(granularity) => void navigate({ search: (prev) => ({ ...prev, granularity }) })}
+              />
+              <Button variant="outline" size="sm" onClick={() => void queryClient.invalidateQueries({ queryKey: ['trends-aggregate', site.id] })}>
+                <RefreshCw data-icon="inline-start" />
+                刷新
+              </Button>
+            </div>
+          ),
+        }}
+        status={status}
+        main={
+          <div className="flex flex-col gap-3">
+            {sourceBanner}
+            <TrendsNavigator
+              span={navigatorSpan}
+              power={powerValues}
+              powerLabel={powerPoint?.seriesLabel ?? null}
+              window={windowState}
+              marks={navigatorMarks}
+              timezone={site.timezone}
+              canShiftLater={shiftWindow(windowState, 1, nowMs) !== null}
+              onSelect={(start, end) => setWindow(selectionToWindow(navigatorSpan, start, end, nowMs))}
+              onShift={(direction) => {
+                const next = shiftWindow(windowState, direction, nowMs);
+                if (next) setWindow(next);
+              }}
+            />
+            {body}
+          </div>
+        }
+      />
       {workOrderAlarm ? (
         <CreateWorkOrderDialog
-          open={Boolean(workOrderAlarm)}
-          onOpenChange={(open) => { if (!open) setWorkOrderAlarm(null); }}
+          open
+          onOpenChange={(open) => {
+            if (!open) setWorkOrderAlarm(null);
+          }}
           title="由告警创建工单"
           initial={{
             title: workOrderAlarm.title,
             priority: PRIORITY_BY_SEVERITY[workOrderAlarm.currentSeverity],
-            description: [workOrderAlarm.summary, `趋势时段：${rangeText}`, selectedPoints.length > 0 ? `排查点位：${selectedPoints.map((p) => p.seriesLabel).join('、')}` : ''].filter(Boolean).join('\n'),
+            description: [workOrderAlarm.summary, `趋势时段：${rangeText}`].filter(Boolean).join('\n'),
           }}
           sourceReferences={[{ domain: 'ALARM', resourceId: workOrderAlarm.alarmId, relationship: 'ORIGIN' }]}
           onCreated={() => void queryClient.invalidateQueries({ queryKey: workOrderKeys.all(site.id) })}
         />
       ) : null}
-    </Main>
+    </>
   );
 }

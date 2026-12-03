@@ -12,18 +12,20 @@ import {
 import {
   MAX_TREND_POINTS,
   buildTrendCatalog,
-  buildTrendViewModel,
+  MIN_COVERAGE_RATIO,
+  buildReadingsModel,
   deriveBuiltInPresets,
-  groupTrendDeviceRequests,
-  resolveTrackStateAt,
+  readingValueAt,
   resolveTrendWindow,
+  slotIndexAt,
 } from '../apps/hvac-web/src/features/operations/trends/trends-model.ts';
+import { gapRuns, linePath } from '../apps/hvac-web/src/features/operations/trends/trends-geometry.ts';
+import { resolveNavigatorSpan, selectionToWindow, shiftWindow } from '../apps/hvac-web/src/features/operations/trends/trends-navigator.ts';
+import { readingVerdict, readingsStatus } from '../apps/hvac-web/src/features/operations/trends/trends-presentation.ts';
 import {
   buildAlarmTrendSearch,
   buildFindingTrendSearch,
   buildTrendOverlays,
-  formatTrendOverlays,
-  parseTrendOverlays,
 } from '../apps/hvac-web/src/features/operations/trends/trends-overlays.ts';
 
 const centralPlantModel = JSON.parse(
@@ -221,239 +223,208 @@ test('resolveTrendWindow selects auto granularities and clamps illegal >720-buck
   }
 });
 
-test('buildTrendViewModel splits units into lanes, aligns compare series, preserves outage nulls, and computes stats', () => {
+const gaugeBucket = (
+  point: { readonly pointCode: string; readonly pointId: string },
+  startIso: string,
+  minutes: number,
+  avg: number,
+  min = avg,
+  max = avg,
+): DeviceHistoryAggregateBucket => {
+  const startMs = Date.parse(startIso);
+  return {
+    telemetryKey: point.pointCode,
+    pointId: point.pointId,
+    pointRevision: 1,
+    pointType: 'TELEMETRY',
+    unit: null,
+    periodStart: new Date(startMs).toISOString(),
+    periodEnd: new Date(startMs + minutes * 60_000).toISOString(),
+    quality: { good: 1, partial: 0, estimated: 0, manual: 0, stale: 0, invalid: 0 },
+    completeness: 1,
+    gauge: { average: avg, minimum: min, maximum: max, first: avg, last: avg, sampleCount: 1 },
+  };
+};
+
+const minuteIso = (minute: number) => new Date(Date.parse('2026-10-12T00:00:00.000Z') + minute * 60_000).toISOString();
+
+test('buildReadingsModel puts linked readings first, flags readings outside their normal range, and keeps gaps as null', () => {
   const catalog = buildTrendCatalog(centralPlantModel);
   const powerPoint = catalog.points.find((point) => point.sourceKey === 'hvac_meter.active_power')!;
   const supplyTempPoint = catalog.points.find((point) => point.sourceKey === 'btu_meter.supply_water_temperature')!;
   const setpointPoint = catalog.points.find((point) => point.sourceKey === 'chiller.chilled_water_temperature_setpoint')!;
-  const selected = [powerPoint, supplyTempPoint, setpointPoint];
-
-  const grouped = groupTrendDeviceRequests(selected);
-  assert.equal(grouped.length, 3);
+  assert.deepEqual(supplyTempPoint.normal, { min: 6, max: 9 });
 
   const windowState = resolveTrendWindow({
     window: 'custom',
-    from: '2026-10-12T00:00:00.000Z',
-    to: '2026-10-12T00:03:00.000Z',
+    from: minuteIso(0),
+    to: minuteIso(15),
     granularity: 'MINUTE',
     now: new Date('2026-10-12T01:00:00.000Z'),
     timezone: 'Asia/Shanghai',
   });
+  assert.equal(windowState.slots.length, 15);
 
-  const makeGaugeBucket = (
-    key: string,
-    pointType: 'TELEMETRY' | 'SETTING',
-    unit: string,
-    periodStart: string,
-    periodEnd: string,
-    avg: number,
-    min: number,
-    max: number,
-  ): DeviceHistoryAggregateBucket => ({
-    telemetryKey: key,
-    pointId: '01910000-0000-7000-8000-000000000015',
-    pointRevision: 1,
-    pointType,
-    unit,
-    periodStart,
-    periodEnd,
-    quality: { good: 2, partial: 0, estimated: 0, manual: 0, stale: 0, invalid: 0 },
-    completeness: 1,
-    gauge: { average: avg, minimum: min, maximum: max, first: avg, last: avg, sampleCount: 2 },
-  });
+  // Supply water above 9 °C from minute 3 to the end: 12 minutes outside, peak 10.4 at minute 8.
+  const supply = Array.from({ length: 15 }, (_, i) =>
+    i < 3 ? gaugeBucket(supplyTempPoint, minuteIso(i), 1, 7) : gaugeBucket(supplyTempPoint, minuteIso(i), 1, 9.5, 9.2, i === 8 ? 10.4 : 9.8),
+  );
+  // Plant power only reported for the first 5 minutes.
+  const power = Array.from({ length: 5 }, (_, i) => gaugeBucket(powerPoint, minuteIso(i), 1, 180));
+  const buckets = new Map<string, DeviceHistoryAggregateBucket[]>();
+  for (const [deviceId, list] of [[supplyTempPoint.deviceId, supply], [powerPoint.deviceId, power]] as const) {
+    buckets.set(deviceId, [...(buckets.get(deviceId) ?? []), ...list]);
+  }
 
-  const currentBuckets = new Map<string, readonly DeviceHistoryAggregateBucket[]>([
-    [
-      powerPoint.deviceId,
-      [
-        makeGaugeBucket(powerPoint.pointCode, 'TELEMETRY', 'kW', '2026-10-12T00:00:00.000Z', '2026-10-12T00:01:00.000Z', 180, 175, 185),
-        makeGaugeBucket(powerPoint.pointCode, 'TELEMETRY', 'kW', '2026-10-12T00:02:00.000Z', '2026-10-12T00:03:00.000Z', 220, 210, 230),
-      ],
-    ],
-    [
-      supplyTempPoint.deviceId,
-      [
-        makeGaugeBucket(supplyTempPoint.pointCode, 'TELEMETRY', 'Cel', '2026-10-12T00:00:00.000Z', '2026-10-12T00:01:00.000Z', 7.2, 7.0, 7.4),
-        makeGaugeBucket(supplyTempPoint.pointCode, 'TELEMETRY', 'Cel', '2026-10-12T00:01:00.000Z', '2026-10-12T00:02:00.000Z', 7.0, 6.9, 7.1),
-        makeGaugeBucket(supplyTempPoint.pointCode, 'TELEMETRY', 'Cel', '2026-10-12T00:02:00.000Z', '2026-10-12T00:03:00.000Z', 6.8, 6.7, 7.0),
-      ],
-    ],
-    [
-      setpointPoint.deviceId,
-      [
-        makeGaugeBucket(setpointPoint.pointCode, 'SETTING', 'Cel', '2026-10-12T00:00:00.000Z', '2026-10-12T00:01:00.000Z', 7.0, 7.0, 7.0),
-        makeGaugeBucket(setpointPoint.pointCode, 'SETTING', 'Cel', '2026-10-12T00:01:00.000Z', '2026-10-12T00:02:00.000Z', 7.0, 7.0, 7.0),
-        makeGaugeBucket(setpointPoint.pointCode, 'SETTING', 'Cel', '2026-10-12T00:02:00.000Z', '2026-10-12T00:03:00.000Z', 6.5, 6.5, 6.5),
-      ],
-    ],
-  ]);
+  const model = buildReadingsModel({ catalog, window: windowState, bucketsByDevice: buckets, relatedRefs: [powerPoint.ref] });
+  const rows = model.groups.flatMap((group) => group.rows);
+  assert.equal(model.total, rows.length);
+  assert.equal(model.groups[0]?.id, 'related');
+  assert.deepEqual(model.groups[0]?.rows.map((row) => row.point.ref), [powerPoint.ref]);
 
-  const compareBuckets = new Map<string, readonly DeviceHistoryAggregateBucket[]>([
-    [
-      powerPoint.deviceId,
-      [
-        makeGaugeBucket(powerPoint.pointCode, 'TELEMETRY', 'kW', '2026-10-11T00:00:00.000Z', '2026-10-11T00:01:00.000Z', 160, 158, 162),
-        makeGaugeBucket(powerPoint.pointCode, 'TELEMETRY', 'kW', '2026-10-11T00:01:00.000Z', '2026-10-11T00:02:00.000Z', 165, 160, 170),
-        makeGaugeBucket(powerPoint.pointCode, 'TELEMETRY', 'kW', '2026-10-11T00:02:00.000Z', '2026-10-11T00:03:00.000Z', 170, 168, 172),
-      ],
-    ],
-  ]);
+  const relatedPower = model.groups[0]!.rows[0]!;
+  assert.equal(relatedPower.kind, 'gauge');
+  assert.equal(relatedPower.validSlots, 5);
+  assert.equal(relatedPower.kind === 'gauge' ? relatedPower.values[5] : 'x', null);
+  assert.equal(relatedPower.kind === 'gauge' ? relatedPower.latest : null, 180);
 
-  const viewModel = buildTrendViewModel({
-    selectedPoints: selected,
-    window: windowState,
-    currentBucketsByDevice: currentBuckets,
-    compareBucketsByDevice: compareBuckets,
-  });
+  const outside = model.groups.find((group) => group.id === 'outside');
+  const supplyRow = outside?.rows.find((row) => row.point.ref === supplyTempPoint.ref);
+  assert.ok(supplyRow && supplyRow.kind === 'gauge');
+  assert.equal(supplyRow.limits?.basis, 'normal');
+  assert.equal(supplyRow.outside?.minutes, 12);
+  assert.equal(supplyRow.outside?.direction, 'above');
+  assert.equal(supplyRow.outside?.firstAtMs, Date.parse(minuteIso(3)));
+  assert.deepEqual(supplyRow.outside?.peak, { value: 10.4, atMs: Date.parse(minuteIso(8)) });
 
-  assert.deepEqual(viewModel.gaugeLanes.map((lane) => lane.unit), ['kW', '°C']);
-  assert.equal(viewModel.gaugeLanes[1]?.series.length, 2);
-  assert.equal(viewModel.gaugeLanes[1]?.series.find((s) => s.ref === setpointPoint.ref)?.isSetpoint, true);
+  // A setpoint paired with a measured reading is drawn inside it, not as a row of its own.
+  assert.ok(!rows.some((row) => row.point.ref === setpointPoint.ref));
+  // Readings that sent nothing are missing data, not steady.
+  const missing = model.groups.find((group) => group.id === 'missing');
+  assert.ok(missing && missing.rows.every((row) => row.validSlots < 15 * MIN_COVERAGE_RATIO));
 
-  const powerRows = viewModel.gaugeLanes[0]!.rows;
-  assert.equal(powerRows[0]?.values[powerPoint.ref]?.value, 180);
-  assert.equal(powerRows[1]?.values[powerPoint.ref]?.value, null);
-  assert.equal(powerRows[2]?.values[powerPoint.ref]?.value, 220);
-  assert.equal(powerRows[1]?.values[powerPoint.ref]?.compareValue, 165);
-
-  const powerSummary = viewModel.summaryRows.find((row) => row.ref === powerPoint.ref)!;
-  assert.equal(powerSummary.latest, 220);
-  assert.equal(powerSummary.average, 200);
-  assert.equal(powerSummary.minimum?.value, 175);
-  assert.equal(powerSummary.minimum?.at, '2026-10-12T00:00:00.000Z');
-  assert.equal(powerSummary.maximum?.value, 230);
-  assert.equal(powerSummary.maximum?.at, '2026-10-12T00:02:00.000Z');
-  assert.ok(Math.abs(powerSummary.coverageRatio - 2 / 3) < 1e-6);
+  const status = readingsStatus(model);
+  assert.equal(status.tone, 'major');
+  assert.match(status.text, /^1 个读数超出正常范围/);
+  assert.equal(readingVerdict(supplyRow, 15, 'Asia/Shanghai', false).tone, 'warn');
 });
 
-test('buildTrendViewModel normalizes discrete state buckets, merges contiguous segments, preserves outage gaps, and resolves cursor state', () => {
+test('a short excursion stays below the 10-minute rule and a sharp step lands in 明显变化', () => {
   const catalog = buildTrendCatalog(centralPlantModel);
-  const runStatePoint = catalog.points.find((point) => point.sourceKey === 'chiller.run_state')!;
-
+  const supplyTempPoint = catalog.points.find((point) => point.sourceKey === 'btu_meter.supply_water_temperature')!;
+  const powerPoint = catalog.points.find((point) => point.sourceKey === 'hvac_meter.active_power')!;
   const windowState = resolveTrendWindow({
     window: 'custom',
-    from: '2026-10-12T00:00:00.000Z',
-    to: '2026-10-12T00:05:00.000Z',
+    from: minuteIso(0),
+    to: minuteIso(15),
     granularity: 'MINUTE',
     now: new Date('2026-10-12T01:00:00.000Z'),
     timezone: 'Asia/Shanghai',
   });
+  const supply = Array.from({ length: 15 }, (_, i) => gaugeBucket(supplyTempPoint, minuteIso(i), 1, i >= 10 && i < 19 ? 9.6 : 7));
+  const power = Array.from({ length: 15 }, (_, i) => gaugeBucket(powerPoint, minuteIso(i), 1, i < 7 ? 100 : 200));
+  const buckets = new Map<string, DeviceHistoryAggregateBucket[]>();
+  for (const [deviceId, list] of [[supplyTempPoint.deviceId, supply], [powerPoint.deviceId, power]] as const) {
+    buckets.set(deviceId, [...(buckets.get(deviceId) ?? []), ...list]);
+  }
+  const model = buildReadingsModel({ catalog, window: windowState, bucketsByDevice: buckets });
+  const groupOf = (ref: string) => model.groups.find((group) => group.rows.some((row) => row.point.ref === ref))?.id;
+  assert.equal(groupOf(supplyTempPoint.ref), 'steady');
+  assert.equal(groupOf(powerPoint.ref), 'jump');
+  const powerRow = model.groups.flatMap((group) => group.rows).find((row) => row.point.ref === powerPoint.ref)!;
+  assert.equal(powerRow.kind === 'gauge' ? powerRow.jump?.atMs : null, Date.parse(minuteIso(7)));
+});
 
-  const makeStateBucket = (
-    periodStart: string,
-    periodEnd: string,
-    valueType: 'STRING' | 'BOOLEAN' | 'NUMBER',
-    lastValue: string | boolean | number,
+test('state readings merge runs, keep outage gaps, and show any fault sample in a slot as a fault', () => {
+  const catalog = buildTrendCatalog(centralPlantModel);
+  const runStatePoint = catalog.points.find((point) => point.sourceKey === 'chiller.run_state')!;
+  const windowState = resolveTrendWindow({
+    window: 'custom',
+    from: minuteIso(0),
+    to: minuteIso(5),
+    granularity: 'MINUTE',
+    now: new Date('2026-10-12T01:00:00.000Z'),
+    timezone: 'Asia/Shanghai',
+  });
+  const stateBucket = (
+    minute: number,
+    valueType: 'STRING' | 'BOOLEAN',
+    lastValue: string | boolean,
+    stateCounts?: readonly { value: string; count: number }[],
   ): DeviceHistoryAggregateBucket => ({
     telemetryKey: runStatePoint.pointCode,
     pointId: runStatePoint.pointId,
     pointRevision: 1,
     pointType: 'TELEMETRY',
     unit: null,
-    periodStart,
-    periodEnd,
+    periodStart: minuteIso(minute),
+    periodEnd: minuteIso(minute + 1),
     quality: { good: 1, partial: 0, estimated: 0, manual: 0, stale: 0, invalid: 0 },
     completeness: 1,
-    state: { valueType, lastValue, sampleCount: 1, changeCount: 0 },
+    state: { valueType, lastValue, sampleCount: 1, changeCount: 0, ...(stateCounts ? { stateCounts: [...stateCounts] } : {}) },
   });
-
-  // 00:00 RUNNING, 00:01 true (RUNNING -> merged!), 00:02 missing (gap!), 00:03 STOPPED, 00:04 FAULT
-  const currentBuckets = new Map<string, readonly DeviceHistoryAggregateBucket[]>([
+  // 00 RUNNING, 01 true (merges), 02 missing, 03 STOPPED, 04 mostly running with one fault sample.
+  const buckets = new Map([
     [
       runStatePoint.deviceId,
       [
-        makeStateBucket('2026-10-12T00:00:00.000Z', '2026-10-12T00:01:00.000Z', 'STRING', 'RUNNING'),
-        makeStateBucket('2026-10-12T00:01:00.000Z', '2026-10-12T00:02:00.000Z', 'BOOLEAN', true),
-        makeStateBucket('2026-10-12T00:03:00.000Z', '2026-10-12T00:04:00.000Z', 'STRING', 'STOPPED'),
-        makeStateBucket('2026-10-12T00:04:00.000Z', '2026-10-12T00:05:00.000Z', 'STRING', 'FAULT'),
+        stateBucket(0, 'STRING', 'RUNNING'),
+        stateBucket(1, 'BOOLEAN', true),
+        stateBucket(3, 'STRING', 'STOPPED'),
+        stateBucket(4, 'STRING', 'RUNNING', [
+          { value: 'RUNNING', count: 4 },
+          { value: 'FAULT', count: 1 },
+        ]),
       ],
     ],
   ]);
-
-  const viewModel = buildTrendViewModel({
-    selectedPoints: [runStatePoint],
-    window: windowState,
-    currentBucketsByDevice: currentBuckets,
-  });
-
-  assert.equal(viewModel.stateTracks.length, 1);
-  const track = viewModel.stateTracks[0]!;
-  assert.equal(track.segments.length, 3);
-  assert.equal(track.segments[0]?.kind, 'RUNNING');
-  assert.equal(track.segments[0]?.startPercent, 0);
-  assert.equal(track.segments[0]?.widthPercent, 40);
-  assert.equal(track.segments[1]?.kind, 'STOPPED');
-  assert.equal(track.segments[1]?.startPercent, 60);
-  assert.equal(track.segments[1]?.widthPercent, 20);
-  assert.equal(track.segments[2]?.kind, 'FAULT');
-  assert.equal(track.segments[2]?.startPercent, 80);
-  assert.equal(track.segments[2]?.widthPercent, 20);
-
-  // Hovering the outage minute (00:02) returns null instead of stretching RUNNING
-  assert.equal(resolveTrackStateAt(track, Date.parse('2026-10-12T00:02:00.000Z')), null);
-  assert.deepEqual(resolveTrackStateAt(track, Date.parse('2026-10-12T00:01:00.000Z')), {
-    kind: 'RUNNING',
-    label: '运行',
-  });
-  assert.deepEqual(resolveTrackStateAt(track, null), {
-    kind: 'FAULT',
-    label: '故障',
-  });
-
-  // Multi-state bucket with stateCounts (4 RUNNING + 1 STOPPED, lastValue STOPPED) colors by dominant count, not lastValue
-  const fiveMinWindow = resolveTrendWindow({
-    window: 'custom',
-    from: '2026-10-12T00:00:00.000Z',
-    to: '2026-10-12T00:05:00.000Z',
-    granularity: 'FIVE_MINUTE',
-    now: new Date('2026-10-12T01:00:00.000Z'),
-    timezone: 'Asia/Shanghai',
-  });
-  const multiStateBuckets = new Map<string, readonly DeviceHistoryAggregateBucket[]>([
+  const model = buildReadingsModel({ catalog, window: windowState, bucketsByDevice: buckets });
+  const reading = model.groups.flatMap((group) => group.rows).find((row) => row.point.ref === runStatePoint.ref)!;
+  assert.equal(reading.kind, 'state');
+  if (reading.kind !== 'state') return;
+  assert.deepEqual(
+    reading.segments.map((segment) => [segment.kind, (segment.startMs - Date.parse(minuteIso(0))) / 60_000, (segment.endMs - segment.startMs) / 60_000]),
     [
-      runStatePoint.deviceId,
-      [
-        {
-          telemetryKey: runStatePoint.pointCode,
-          pointId: runStatePoint.pointId,
-          pointRevision: 1,
-          pointType: 'TELEMETRY',
-          unit: null,
-          periodStart: '2026-10-12T00:00:00.000Z',
-          periodEnd: '2026-10-12T00:05:00.000Z',
-          quality: { good: 5, partial: 0, estimated: 0, manual: 0, stale: 0, invalid: 0 },
-          completeness: 1,
-          state: {
-            valueType: 'STRING',
-            lastValue: 'STOPPED',
-            sampleCount: 5,
-            changeCount: 1,
-            stateCounts: [
-              { value: 'RUNNING', count: 4 },
-              { value: 'STOPPED', count: 1 },
-            ],
-          },
-        },
-      ],
+      ['RUNNING', 0, 2],
+      ['STOPPED', 3, 1],
+      ['FAULT', 4, 1],
     ],
-  ]);
-  const multiViewModel = buildTrendViewModel({
-    selectedPoints: [runStatePoint],
-    window: fiveMinWindow,
-    currentBucketsByDevice: multiStateBuckets,
-  });
-  const multiTrack = multiViewModel.stateTracks[0]!;
-  assert.equal(multiTrack.segments[0]?.kind, 'RUNNING');
-  assert.ok(Math.abs(multiTrack.runningRatio - 0.8) < 1e-6);
-  assert.equal(multiTrack.slots[0]?.breakdown, '运行 4 · 停止 1');
+  );
+  assert.equal(reading.hasFault, true);
+  assert.equal(reading.gapCount, 1);
+  assert.equal(readingValueAt(reading, 2), null);
+  assert.equal(slotIndexAt(model.slots, Date.parse(minuteIso(2)) + 30_000), 2);
+  assert.equal(slotIndexAt(model.slots, Date.parse(minuteIso(5))), -1);
+  assert.equal(model.groups.find((group) => group.rows.includes(reading))?.id, 'state');
+  assert.match(readingsStatus(model).text, /1 台设备出现故障/);
 });
 
-test('buildTrendOverlays projects overlapping alarms and commands, filters unselected devices, and collapses dense rail events', () => {
-  assert.deepEqual(parseTrendOverlays('alarms,commands'), { alarms: true, commands: true });
-  assert.deepEqual(parseTrendOverlays('alarms'), { alarms: true, commands: false });
-  assert.equal(formatTrendOverlays({ alarms: false, commands: false }), undefined);
-  assert.equal(formatTrendOverlays({ alarms: true, commands: true }), 'alarms,commands');
+test('linePath breaks at missing slots and the navigator snaps, clamps and stops at now', () => {
+  const scale = { lo: 0, hi: 10, y: (value: number) => 10 - value };
+  const path = linePath([1, 2, null, 4, 5], scale);
+  assert.equal(path.match(/M/g)?.length, 2);
+  assert.deepEqual(gapRuns([true, false, false, true, false]), [
+    [1 / 5, 3 / 5],
+    [4 / 5, 1],
+  ]);
 
+  const nowMs = Date.parse('2026-10-12T10:07:00.000Z');
+  const window = { fromMs: Date.parse('2026-10-12T04:00:00.000Z'), toMs: Date.parse('2026-10-12T10:00:00.000Z') };
+  const span = resolveNavigatorSpan(window, nowMs);
+  assert.equal(span.toMs - span.fromMs, 86_400_000);
+  assert.ok(span.fromMs <= window.fromMs && span.toMs >= window.toMs && span.toMs <= nowMs + 15 * 60_000);
+
+  const tiny = selectionToWindow(span, 0.5, 0.5001, nowMs);
+  assert.equal(tiny.toMs - tiny.fromMs, 15 * 60_000);
+  assert.equal(tiny.fromMs % (5 * 60_000), 0);
+  const pastNow = selectionToWindow(span, 0.9, 1, nowMs);
+  assert.ok(pastNow.toMs <= nowMs);
+
+  assert.deepEqual(shiftWindow(window, -1, nowMs), { fromMs: window.fromMs - 6 * 3_600_000, toMs: window.fromMs });
+  assert.deepEqual(shiftWindow(window, 1, nowMs), { fromMs: nowMs - 6 * 3_600_000, toMs: nowMs });
+  assert.equal(shiftWindow({ fromMs: nowMs - 3_600_000, toMs: nowMs }, 1, nowMs), null);
+});
+test('buildTrendOverlays projects overlapping alarms and commands, filters unselected devices, and collapses dense rail events', () => {
   const catalog = buildTrendCatalog(centralPlantModel);
   const chillerPower = catalog.points.find((p) => p.sourceKey === 'chiller.power')!;
   const setpointPoint = catalog.points.find((p) => p.sourceKey === 'chiller.chilled_water_temperature_setpoint')!;
@@ -579,7 +550,7 @@ test('buildTrendOverlays projects overlapping alarms and commands, filters unsel
   assert.equal(cluster.events.length, 2);
 });
 
-test('buildAlarmTrendSearch and buildFindingTrendSearch construct fault windows, context points, and overlays', () => {
+test('buildAlarmTrendSearch and buildFindingTrendSearch construct fault windows and context points', () => {
   const catalog = buildTrendCatalog(centralPlantModel);
   const nowMs = Date.parse('2026-10-12T10:00:00.000Z');
 
@@ -599,7 +570,6 @@ test('buildAlarmTrendSearch and buildFindingTrendSearch construct fault windows,
   assert.equal(alarmSearch.window, 'custom');
   assert.equal(alarmSearch.from, '2026-10-12T07:40:00.000Z');
   assert.equal(alarmSearch.to, '2026-10-12T08:55:00.000Z');
-  assert.equal(alarmSearch.overlays, 'alarms,commands');
   assert.equal(alarmSearch.source, 'alarm');
   assert.equal(alarmSearch.sourceId, '01a0f6bb-6743-7a45-8552-e42c9b3a647d');
   assert.equal(alarmSearch.sourceTitle, '冷冻水回水温度过低');
@@ -623,7 +593,6 @@ test('buildAlarmTrendSearch and buildFindingTrendSearch construct fault windows,
   assert.equal(findingSearch.from, '2026-10-12T09:00:00.000Z');
   // Clamped to nowMs (10:00) since evaluationTo + 30m would be 10:15 > nowMs!
   assert.equal(findingSearch.to, '2026-10-12T10:00:00.000Z');
-  assert.equal(findingSearch.overlays, 'alarms,commands');
   assert.equal(findingSearch.source, 'diagnostic');
   assert.equal(findingSearch.sourceTitle, '冷冻水低温差');
   assert.ok(findingSearch.points?.includes('temperature_difference'));
