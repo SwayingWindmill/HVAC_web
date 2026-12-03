@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { HORIZONTAL_GRID, ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { PERIOD_COLOR } from '@/features/tariff/period-presentation';
 import type { PeriodCode } from '@/features/tariff/tariff-model';
@@ -7,8 +7,8 @@ import { formatDecimal, formatTime } from '@/lib/operator-format';
 import type { LoadCurveRow, LoadDays } from '../load-model';
 
 // Today and tomorrow on one axis: metered load up to now, yesterday's under it for comparison, the
-// forecast and its band after it, the month's highest load as a line to stay under, and the
-// peak-priced hours shaded.
+// forecast and its band after it, the month's highest load as a line to stay under, the
+// peak-priced hours shaded, and the forecast hour that would cross the line marked.
 
 const config = {
   actualKW: { label: '实际', color: 'var(--chart-1)' },
@@ -23,11 +23,13 @@ function Legend({ children, swatch }: { readonly children: ReactNode; readonly s
   return <span className="flex items-center gap-1.5">{swatch}{children}</span>;
 }
 
-export function LoadCurve({ rows, days, now, monthPeakKW, spans, timeZone, forecastNote }: {
+export function LoadCurve({ rows, days, now, monthPeakKW, over, spans, timeZone, forecastNote }: {
   readonly rows: readonly LoadCurveRow[];
   readonly days: LoadDays;
   readonly now: number;
   readonly monthPeakKW: number | null;
+  /** The forecast quarter-hour that would set a new highest for the month. */
+  readonly over: { readonly at: number; readonly loadKW: number } | null;
   readonly spans: readonly { from: number; to: number; code: PeriodCode }[];
   readonly timeZone: string;
   /** Said in place of the forecast legend while there is no forecast to draw. */
@@ -50,7 +52,7 @@ export function LoadCurve({ rows, days, now, monthPeakKW, spans, timeZone, forec
           ) : <span>{forecastNote}</span>}
           {spans.length ? <Legend swatch={<span className="size-2.5 rounded-[2px] bg-warning/25" aria-hidden="true" />}>电价高峰</Legend> : null}
           {monthPeakKW !== null ? (
-            <Legend swatch={<span className="h-0.5 w-3 border-t border-dashed border-destructive" aria-hidden="true" />}>本月最高 {formatDecimal(monthPeakKW, 0)} kW</Legend>
+            <Legend swatch={<span className="h-0.5 w-3 border-t border-dashed border-warning" aria-hidden="true" />}>本月最高 {formatDecimal(monthPeakKW, 0)} kW</Legend>
           ) : null}
         </span>
       </div>
@@ -69,7 +71,7 @@ export function LoadCurve({ rows, days, now, monthPeakKW, spans, timeZone, forec
             tickLine={false}
             axisLine={false}
           />
-          <YAxis tickLine={false} axisLine={false} width={44} domain={[0, 'auto']} />
+          <YAxis tickLine={false} axisLine={false} width={52} domain={[0, 'auto']} tickFormatter={(value: number) => formatDecimal(value, 0)} />
           {spans.map((span) => (
             <ReferenceArea key={span.from} x1={span.from} x2={span.to} fill={PERIOD_COLOR[span.code]} fillOpacity={0.1} strokeOpacity={0} ifOverflow="hidden" />
           ))}
@@ -97,7 +99,8 @@ export function LoadCurve({ rows, days, now, monthPeakKW, spans, timeZone, forec
           <Line dataKey="previousKW" stroke="var(--color-previousKW)" strokeOpacity={0.7} strokeWidth={1.25} dot={false} connectNulls={false} isAnimationActive={false} />
           <Area dataKey="actualKW" stroke="var(--color-actualKW)" strokeWidth={2} fill="var(--color-actualKW)" fillOpacity={0.14} dot={false} connectNulls={false} isAnimationActive={false} />
           <Line dataKey="forecastKW" stroke="var(--color-forecastKW)" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} isAnimationActive={false} />
-          {monthPeakKW !== null ? <ReferenceLine y={monthPeakKW} stroke="var(--destructive)" strokeDasharray="6 4" /> : null}
+          {monthPeakKW !== null ? <ReferenceLine y={monthPeakKW} stroke="var(--warning)" strokeDasharray="6 4" /> : null}
+          {over ? <ReferenceDot x={over.at} y={over.loadKW} r={4} fill="var(--card)" stroke="var(--warning)" strokeWidth={2} ifOverflow="extendDomain" /> : null}
           <ReferenceLine x={now} stroke="var(--muted-foreground)" strokeDasharray="4 4" label={{ value: '现在', position: 'top', fontSize: 11, fill: 'var(--muted-foreground)' }} />
         </ComposedChart>
       </ChartContainer>

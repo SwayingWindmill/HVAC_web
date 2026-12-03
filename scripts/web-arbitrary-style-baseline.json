@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 284,
+  "maxTotal": 277,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -42,10 +42,8 @@
     "apps/hvac-web/src/features/integrations/components/MeterHourlyReconciliationPanel.tsx": 5,
     "apps/hvac-web/src/features/integrations/components/OtaCampaignCreateDialog.tsx": 3,
     "apps/hvac-web/src/features/load/components/DailyPeaks.tsx": 4,
-    "apps/hvac-web/src/features/load/components/DemandCharge.tsx": 2,
-    "apps/hvac-web/src/features/load/components/ForecastHours.tsx": 3,
     "apps/hvac-web/src/features/load/components/LoadCurve.tsx": 3,
-    "apps/hvac-web/src/features/load/components/LoadWorkspace.tsx": 3,
+    "apps/hvac-web/src/features/load/components/LoadWorkspace.tsx": 1,
     "apps/hvac-web/src/features/notifications/NotificationCenter.tsx": 2,
     "apps/hvac-web/src/features/operations/digital-twin/components/TwinCorners.tsx": 10,
     "apps/hvac-web/src/features/operations/realtime/components/RecentEventsPanel.tsx": 3,
