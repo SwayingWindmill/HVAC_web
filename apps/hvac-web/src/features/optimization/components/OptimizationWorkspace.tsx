@@ -5,23 +5,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
 import type { AutoControlConfirmationMode } from '@/api/generated/platformGateway.gen';
-import { PageHeader } from '@/blocks/page-header';
 import { Panel } from '@/blocks/panel';
-import { Main } from '@/components/layout/Main';
+import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
+import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { siteCommandsQuery } from '@/features/control/command-api';
+import { SETTLED, siteCommandsQuery } from '@/features/control/command-api';
 import { ConfirmCommand, type PendingCommand } from '@/features/control/components/CommandConfirmation';
 import { controlTargets, type ControlSetting, type ControlTarget } from '@/features/control/control-model';
-import { siteControlStateQuery, type SiteControlMode } from '@/features/control/control-state';
+import { activeLocks, siteControlStateQuery, type SiteControlMode } from '@/features/control/control-state';
 import { useRealtimePlant } from '@/features/operations/realtime/use-realtime-plant';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
-import { formatTime } from '@/lib/operator-format';
+import { formatDecimal, formatTime } from '@/lib/operator-format';
 import {
   buildOptimizationWorkOrderDraft,
   buildReadinessSummary,
@@ -38,6 +38,8 @@ import {
   recommendedSetpoint,
 } from '../optimization-model';
 import { siteAutoControlLeaseQuery } from '../auto-control-api';
+import { resolveAutoControlExecutionMode } from '../auto-control-model';
+import { formatKW, plantChangeView, stopsLead } from '../plant-change-model';
 import {
   latestPreparationQuery,
   latestRecommendationQuery,
@@ -52,6 +54,7 @@ import {
   OptimizationProposalPanel,
   type AuxiliaryControlBinding,
 } from './OptimizationProposalPanel';
+import { PlantChangePreview } from './PlantChangePreview';
 import { ReadinessDisclosure } from './OptimizationReadinessDisclosure';
 import { StagingPanel } from './StagingPanel';
 
@@ -231,11 +234,29 @@ export function OptimizationWorkspace() {
   const generateButton = (variant: 'default' | 'outline') => (
     <Button variant={variant} size="sm" disabled={busy} onClick={() => request.mutate()}>
       {busy ? <Spinner data-icon="inline-start" /> : <Lightbulb data-icon="inline-start" />}
-      {busy ? '正在计算' : recommendation ? '重新生成' : '生成建议'}
+      {busy ? '正在计算' : recommendation ? '重新计算' : '生成建议'}
     </Button>
   );
 
-  const stagingActive = Boolean(stagingResult && stagingResult.cards.length > 0);
+  // The plant as it runs, with every recommended change marked on it and all savings on one scale (kW).
+  const locks = useMemo(() => activeLocks(controlState.data), [controlState.data]);
+  const lockedAssetIds = useMemo(() => new Set(locks.keys()), [locks]);
+  const pendingDeviceIds = useMemo(
+    () => new Set((commands.data ?? []).filter((command) => !SETTLED.has(command.status)).map((command) => command.deviceId)),
+    [commands.data],
+  );
+  const supplyChange = recommendation !== null && changesSupply(recommendation);
+  const plantPower = plant.totalPower?.current && plant.totalPower.numeric !== null ? plant.totalPower.numeric : null;
+  const changes = useMemo(() => plantChangeView({
+    units: plant.units,
+    lockedAssetIds,
+    pendingDeviceIds,
+    stops: stagingResult?.cards ?? [],
+    auxiliary: recommendation?.auxiliaryTargets ?? [],
+    supply: supplyChange && recommendation ? { dailySavingKWh: recommendation.saving.energyKWhPerDay } : null,
+    plantPowerKW: plantPower ?? stagingResult?.totals?.powerBeforeKW ?? null,
+  }), [plant.units, lockedAssetIds, pendingDeviceIds, stagingResult, recommendation, supplyChange, plantPower]);
+
   const stagingPanel = (
     <StagingPanel
       siteId={site.id}
@@ -251,7 +272,76 @@ export function OptimizationWorkspace() {
     />
   );
 
-  const supplyOptimizationSection = (
+  const supplyCard = latest.isPending ? (
+    <Skeleton className="h-56 rounded-xl" />
+  ) : latest.isError ? (
+    <Panel aria-label="当前建议">
+      <div className="flex flex-col items-start gap-2 px-4 py-4">
+        <h2 className="text-sm font-semibold">优化建议暂时无法读取</h2>
+        <Button variant="outline" size="sm" onClick={() => void latest.refetch()}>重试</Button>
+      </div>
+    </Panel>
+  ) : !recommendation ? (
+    <Panel aria-label="当前建议">
+      <div className="flex flex-col items-start gap-2 px-4 py-4">
+        <h2 className="text-sm font-semibold">还没有优化建议</h2>
+        {scheduleProblem ? (
+          <p className="text-xs text-secondary-foreground">
+            最近一次定时计算{firedAt ? <>（<span className="font-mono">{firedAt}</span>）</> : null}没有生成建议：{scheduleProblem}。
+          </p>
+        ) : preparation.isSuccess && unscheduledReady ? (
+          <p className="text-xs text-secondary-foreground">站点还没有配置定时优化，建议只能手动生成。</p>
+        ) : null}
+        {readinessReasons.length > 0 ? (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-divider bg-muted px-3 py-2.5 text-xs text-secondary-foreground">
+            <span className="font-semibold text-foreground">供水温度优化暂未启用：</span>
+            <ul className="list-inside list-disc space-y-1">
+              {preparation.data?.responseCoefficient.status === 'NOT_CALIBRATED' ? (
+                <li>响应系数尚未标定：尚未完成供水温度变化对能耗与室温影响的站点标定</li>
+              ) : null}
+              {preparation.data?.tenantStrategy.status === 'PENDING' ? (
+                <li>平台统一策略尚未确认：适用策略、必填点位映射或模型部署尚未确认启用</li>
+              ) : null}
+            </ul>
+            <span className="text-muted-foreground">
+              {preparation.data?.status === 'NOT_SCHEDULED' ? '站点也还没有配置定时优化任务；' : ''}减台与辅机停机不受影响。
+            </span>
+          </div>
+        ) : null}
+        <div className="pt-1">{generateButton('default')}</div>
+      </div>
+    </Panel>
+  ) : (
+    <OptimizationProposalPanel
+      recommendation={recommendation}
+      timeZone={site.timezone}
+      siteId={site.id}
+      controlMode={controlMode}
+      setpoint={setpoint}
+      setting={supply?.setting ?? null}
+      confirmationMode={confirmationMode}
+      registryState={registry.isPending ? 'pending' : registry.isError ? 'error' : 'ready'}
+      workOrdersState={
+        !manualWorkOrderMode || !canListWorkOrders
+          ? 'ready'
+          : recommendationWorkOrders.isPending
+            ? 'pending'
+            : recommendationWorkOrders.isError
+              ? 'error'
+              : 'ready'
+      }
+      sent={sent}
+      auxiliaryControls={auxiliaryControls}
+      activeWorkOrder={activeWorkOrder}
+      canCreateWorkOrder={canCreateWorkOrder}
+      onDispatch={dispatch}
+      onDispatchAuxiliary={dispatchAuxiliary}
+      onCreateWorkOrder={() => setCreatingWorkOrder(true)}
+      onRetryWorkOrders={() => void recommendationWorkOrders.refetch()}
+    />
+  );
+
+  const notices = (
     <>
       {notice ? (
         <Alert>
@@ -260,7 +350,6 @@ export function OptimizationWorkspace() {
           <AlertDescription>{notice.detail}</AlertDescription>
         </Alert>
       ) : null}
-
       {staleRecommendation ? (
         <Alert>
           <TriangleAlert />
@@ -268,141 +357,131 @@ export function OptimizationWorkspace() {
           <AlertDescription>{firedAt ? `${firedAt}：` : ''}{scheduleProblem}。下面是上一条建议。</AlertDescription>
         </Alert>
       ) : null}
-
       {recommendation !== null && readinessReasons.length > 0 ? (
         <Alert>
           <TriangleAlert />
-          <AlertTitle>当前站点供水温度优化条件尚未完全就绪</AlertTitle>
+          <AlertTitle>供水温度优化条件尚未完全就绪</AlertTitle>
           <AlertDescription>{readinessReasons.join('、')}。</AlertDescription>
         </Alert>
       ) : null}
-
-      {latest.isPending ? (
-        <Skeleton className="h-64 rounded-xl" />
-      ) : latest.isError ? (
-        <Panel aria-label="当前建议">
-          <div className="flex flex-col items-start gap-2 px-5 py-8">
-            <h2 className="text-sm font-semibold">优化建议暂时无法读取</h2>
-            <Button variant="outline" size="sm" onClick={() => void latest.refetch()}>重试</Button>
-          </div>
-        </Panel>
-      ) : !recommendation ? (
-        <>
-          <Panel aria-label="当前建议">
-            <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary"><Lightbulb className="size-[18px]" aria-hidden="true" /></span>
-              <h2 className="text-sm font-semibold">还没有优化建议</h2>
-              {scheduleProblem ? (
-                <p className="max-w-lg text-sm text-secondary-foreground">
-                  最近一次定时计算{firedAt ? <>（<span className="font-mono">{firedAt}</span>）</> : null}没有生成建议：{scheduleProblem}。
-                </p>
-              ) : preparation.isSuccess && unscheduledReady ? (
-                <p className="max-w-lg text-sm text-secondary-foreground">站点还没有配置定时优化，建议只能手动生成。</p>
-              ) : null}
-              {readinessReasons.length > 0 ? (
-                <div className="mt-1 flex max-w-lg flex-col gap-1.5 rounded-lg border border-divider bg-muted px-4 py-3 text-left text-xs text-secondary-foreground">
-                  <span className="font-semibold text-foreground">当前站点暂未启用供水温度优化，原因如下：</span>
-                  <ul className="list-inside list-disc space-y-1">
-                    {preparation.data?.responseCoefficient.status === 'NOT_CALIBRATED' ? (
-                      <li>响应系数尚未标定：尚未完成供水温度变化对能耗与室温影响的站点标定</li>
-                    ) : null}
-                    {preparation.data?.tenantStrategy.status === 'PENDING' ? (
-                      <li>平台统一策略尚未确认：适用策略、必填点位映射或模型部署尚未确认启用</li>
-                    ) : null}
-                  </ul>
-                  <span className="text-muted-foreground">
-                    {preparation.data?.status === 'NOT_SCHEDULED' ? '站点也还没有配置定时优化任务；' : ''}同页的「减台与辅机停机」不受影响，可独立评估与执行。
-                  </span>
-                </div>
-              ) : null}
-              <div className="mt-2">{generateButton('default')}</div>
-            </div>
-          </Panel>
-          <ReadinessDisclosure readiness={readiness} recommendation={null} />
-        </>
-      ) : (
-        <OptimizationProposalPanel
-          recommendation={recommendation}
-          readiness={readiness}
-          timeZone={site.timezone}
-          siteId={site.id}
-          controlMode={controlMode}
-          setpoint={setpoint}
-          setting={supply?.setting ?? null}
-          confirmationMode={confirmationMode}
-          registryState={registry.isPending ? 'pending' : registry.isError ? 'error' : 'ready'}
-          workOrdersState={
-            !manualWorkOrderMode || !canListWorkOrders
-              ? 'ready'
-              : recommendationWorkOrders.isPending
-                ? 'pending'
-                : recommendationWorkOrders.isError
-                  ? 'error'
-                  : 'ready'
-          }
-          sent={sent}
-          auxiliaryControls={auxiliaryControls}
-          activeWorkOrder={activeWorkOrder}
-          canCreateWorkOrder={canCreateWorkOrder}
-          onDispatch={dispatch}
-          onDispatchAuxiliary={dispatchAuxiliary}
-          onCreateWorkOrder={() => setCreatingWorkOrder(true)}
-          onRetryWorkOrders={() => void recommendationWorkOrders.refetch()}
-        />
-      )}
     </>
   );
 
+  const shiftKWh = stagingResult?.totals?.shiftKWh ?? null;
+  const metrics: readonly BigNumber[] = [
+    {
+      key: 'now',
+      label: '冷站功率 · 现在',
+      value: changes.nowKW === null ? null : formatKW(changes.nowKW),
+      unit: 'kW',
+      missingReason: '无法读取冷站总电表',
+      compare: plant.plantCop !== null ? `冷站能效 ${formatDecimal(plant.plantCop, 2)}` : undefined,
+    },
+    {
+      key: 'after',
+      label: '全部采纳后',
+      value: changes.afterKW === null ? null : `约 ${formatKW(changes.afterKW)}`,
+      unit: 'kW',
+      missingReason: changes.savingKW > 0 ? '无法读取冷站总电表' : '没有能降功率的建议',
+      compare: `按 ${changes.changeCount} 处改动估算`,
+    },
+    {
+      key: 'saving',
+      label: '可降功率',
+      value: changes.savingKW > 0 ? `−${formatKW(changes.savingKW)}` : null,
+      unit: 'kW',
+      missingReason: '没有能降功率的建议',
+      compare: [
+        shiftKWh !== null && changes.stopKW > 0 ? `停机本班约 ${formatDecimal(shiftKWh, 0)} kWh` : null,
+        changes.supplyKW !== null && recommendation ? `调温日省 ${formatDecimal(recommendation.saving.energyKWhPerDay, 0)} kWh` : null,
+      ].filter(Boolean).join(' · ') || undefined,
+    },
+    {
+      key: 'readiness',
+      label: '供水温度优化条件',
+      value: `${readiness.readyCount} / ${readiness.totalCount}`,
+      compare: recommendation && supplyChange
+        ? `室温预计 ${celsius(recommendation.candidate.projectedZoneTempC)}，余量 ${celsius(recommendation.comfortMarginC)}`
+        : '明细见下方',
+    },
+  ];
+
+  const lease = autoControlLease.data;
+  const leaseActive = lease?.confirmationMode === 'AUTO_WITH_LEASE' && lease.activeLease !== null;
+  const executionBadge = lease ? (
+    <StatusBadge
+      tone={leaseActive ? (resolveAutoControlExecutionMode(lease.activeLease) === 'SHADOW' ? 'info' : 'success') : 'neutral'}
+      label={leaseActive
+        ? resolveAutoControlExecutionMode(lease.activeLease) === 'SHADOW' ? '只记录模式运行中' : '限时自动控制生效中'
+        : '人工确认下发'}
+    />
+  ) : null;
+
+  const proposalView = activeView === 'proposal';
+  // With nothing to stop, the stop card is one line under the plant instead of a stretched, empty card in the right column.
+  const stagingIdle = !staging.isPending && (stagingResult === null || stagingResult.cards.length === 0);
+  const asideCards = stagingIdle ? supplyCard : stopsLead(changes) ? <>{stagingPanel}{supplyCard}</> : <>{supplyCard}{stagingPanel}</>;
+
   return (
-    <Main>
-      <PageHeader
-        title="优化建议"
-        description={site.displayName}
-        actions={recommendation ? generateButton('outline') : undefined}
-      />
-
-      <Tabs
-        value={activeView}
-        onValueChange={(nextView) => {
-          void navigate({
-            search: (prev) => ({
-              ...prev,
-              view: nextView === 'analysis' ? 'analysis' : undefined,
-            }),
-          });
+    <Tabs
+      value={activeView}
+      onValueChange={(nextView) => {
+        void navigate({
+          search: (prev) => ({
+            ...prev,
+            view: nextView === 'analysis' ? 'analysis' : undefined,
+          }),
+        });
+      }}
+      className="contents"
+    >
+      <PageSkeleton
+        header={{
+          title: '优化建议',
+          description: site.displayName,
+          meta: executionBadge,
+          actions: (
+            <div className="flex flex-wrap items-center gap-3">
+              <TabsList>
+                <TabsTrigger value="proposal">当前建议</TabsTrigger>
+                <TabsTrigger value="analysis">模型与负荷分析</TabsTrigger>
+              </TabsList>
+              {recommendation ? generateButton('outline') : null}
+            </div>
+          ),
         }}
-        className="w-full min-w-0 gap-4"
-      >
-        <div className="border-b border-divider pb-1">
-          <TabsList variant="line">
-            <TabsTrigger value="proposal">当前建议</TabsTrigger>
-            <TabsTrigger value="analysis">模型与负荷分析</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="proposal" className="flex w-full min-w-0 flex-col gap-4">
-          {stagingActive ? stagingPanel : supplyOptimizationSection}
-          {stagingActive ? supplyOptimizationSection : stagingPanel}
-
-          <AutoControlPanel
-            siteId={site.id}
-            timeZone={site.timezone}
-            csrfToken={principal.session.csrfToken}
-            canRead={canReadSite}
-            canManage={canManageLease}
-          />
-        </TabsContent>
-
-        <TabsContent value="analysis" className="flex flex-col gap-4">
-          <OptimizationAnalysisTab
-            siteId={site.id}
-            timeZone={site.timezone}
-            recommendation={recommendation}
-            active={activeView === 'analysis'}
-            canManageControl={canManageLease}
-          />
-        </TabsContent>
-      </Tabs>
+        metrics={proposalView ? metrics : undefined}
+        main={proposalView ? (
+          <TabsContent value="proposal" className="flex min-w-0 flex-1 flex-col gap-4 *:data-[slot=panel]:last-of-type:flex-1">
+            {notices}
+            <PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} />
+            {stagingIdle ? <div>{stagingPanel}</div> : null}
+          </TabsContent>
+        ) : (
+          <TabsContent value="analysis" className="flex flex-col gap-4">
+            <OptimizationAnalysisTab
+              siteId={site.id}
+              timeZone={site.timezone}
+              recommendation={recommendation}
+              active={activeView === 'analysis'}
+              canManageControl={canManageLease}
+            />
+          </TabsContent>
+        )}
+        aside={proposalView ? asideCards : undefined}
+        breakdown={proposalView ? <ReadinessDisclosure readiness={readiness} recommendation={recommendation} /> : undefined}
+        detail={proposalView ? (
+          <div id="auto-control">
+            <AutoControlPanel
+              siteId={site.id}
+              timeZone={site.timezone}
+              csrfToken={principal.session.csrfToken}
+              canRead={canReadSite}
+              canManage={canManageLease}
+            />
+          </div>
+        ) : undefined}
+      />
 
       {workOrderDraft && recommendation ? (
         <CreateWorkOrderDialog
@@ -425,6 +504,6 @@ export function OptimizationWorkspace() {
       ) : null}
 
       <ConfirmCommand pending={pending} siteId={site.id} csrfToken={principal.session.csrfToken} onClose={() => setPending(null)} />
-    </Main>
+    </Tabs>
   );
 }
