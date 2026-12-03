@@ -60,10 +60,14 @@ export function loadCurveRows(quarters: readonly QuarterHour[], forecast: readon
   return rows;
 }
 
-/** The average of an hour's complete quarter-hours; null when it has none. */
-export function meteredHour(quarters: readonly QuarterHour[], hourStart: number): number | null {
-  const inHour = quarters.filter((quarter) => quarter.complete && Date.parse(quarter.start) >= hourStart && Date.parse(quarter.start) < hourStart + HOUR_MS);
-  return inHour.length ? inHour.reduce((sum, quarter) => sum + quarter.demandKW, 0) / inHour.length : null;
+/** The hour's highest complete quarter-hour; null when it has none. */
+export function meteredHourPeak(quarters: readonly QuarterHour[], hourStart: number): number | null {
+  let peak: number | null = null;
+  for (const quarter of quarters) {
+    const at = Date.parse(quarter.start);
+    if (quarter.complete && at >= hourStart && at < hourStart + HOUR_MS && (peak === null || quarter.demandKW > peak)) peak = quarter.demandKW;
+  }
+  return peak;
 }
 
 /** The highest-priced periods of the Tariff, the ones worth moving load out of. */
@@ -76,15 +80,92 @@ export function expensiveSpans(tariff: SiteTariff, days: LoadDays, timeZone: str
     .map((period) => ({ from: midnight + period.startMinute * 60_000, to: midnight + period.endMinute * 60_000, code: period.periodCode })));
 }
 
-/** Forecast energy over the points, and the share of it that falls in peak-priced periods. */
-export function forecastEnergy(points: readonly LoadForecastPoint[], tariff: SiteTariff | undefined, timeZone: string) {
-  let energyKWh = 0;
-  let expensiveKWh = 0;
+/** One forecast hour, read at its highest quarter-hour: the figure the month's highest is set by. */
+export interface OutlookHour {
+  readonly day: 'today' | 'tomorrow';
+  /** Site-local wall clock, e.g. "14:00–15:00". */
+  readonly span: string;
+  /** The hour's highest forecast quarter-hour and its band. */
+  readonly at: string;
+  readonly loadKW: number;
+  readonly lowerKW: number | null;
+  readonly upperKW: number | null;
+  readonly period: PeriodCode | null;
+  /** The period carries a demand rate, so a new highest in it raises the demand charge. */
+  readonly billed: boolean;
+  /** The same hour a day earlier, metered, at its highest quarter-hour. */
+  readonly previousKW: number | null;
+}
+
+/** The rest of today and tomorrow hour by hour, each at its highest forecast quarter-hour. */
+export function outlookHours(
+  points: readonly LoadForecastPoint[],
+  quarters: readonly QuarterHour[],
+  days: LoadDays,
+  tariff: SiteTariff | undefined,
+  timeZone: string,
+): OutlookHour[] {
+  const hourOf = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' });
+  const dayLength = days.today - days.yesterday;
+  const groups: { key: string; hour: number; points: LoadForecastPoint[] }[] = [];
   for (const point of points) {
-    const kWh = point.loadKW * 0.25;
-    energyKWh += kWh;
-    const period = tariff ? periodAt(tariff, new Date(point.at), timeZone) : null;
-    if (period && EXPENSIVE.includes(period.periodCode)) expensiveKWh += kWh;
+    const at = Date.parse(point.at);
+    if (at < days.today || at >= days.end) continue;
+    const hour = Number(hourOf.format(new Date(at)));
+    const key = `${at >= days.tomorrow ? 1 : 0}-${hour}`;
+    const last = groups.at(-1);
+    if (last?.key === key) last.points.push(point);
+    else groups.push({ key, hour, points: [point] });
   }
-  return { energyKWh, expensiveShare: tariff && energyKWh > 0 ? expensiveKWh / energyKWh : null };
+  const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+  return groups.map(({ hour, points: inHour }) => {
+    const highest = inHour.reduce((best, point) => (point.loadKW > best.loadKW ? point : best));
+    const at = Date.parse(highest.at);
+    const period = tariff ? periodAt(tariff, new Date(at), timeZone) : null;
+    return {
+      day: at >= days.tomorrow ? 'tomorrow' : 'today',
+      span: `${clock(hour)}–${clock(hour + 1)}`,
+      at: highest.at,
+      loadKW: highest.loadKW,
+      lowerKW: highest.lowerKW,
+      upperKW: highest.upperKW,
+      period: period?.periodCode ?? null,
+      billed: period !== null && period.demandRatePerKW > 0,
+      previousKW: meteredHourPeak(quarters, Math.floor(at / HOUR_MS) * HOUR_MS - dayLength),
+    };
+  });
+}
+
+/** A forecast hour that reaches this share of the month's highest is listed as close to it. */
+export const NEAR_PEAK_SHARE = 0.95;
+
+export interface DemandOutlook {
+  /**
+   * Hours forecast to reach {@link NEAR_PEAK_SHARE} of the month's highest, highest first. The forecast, not
+   * its upper bound: a wide band would list nearly every hour.
+   */
+  readonly near: readonly OutlookHour[];
+  /** The highest hour forecast above the month's highest; with a demand Tariff, only billed hours count. */
+  readonly over: OutlookHour | null;
+  /** The highest hour that counts, above the line or not. */
+  readonly highest: OutlookHour | null;
+}
+
+/**
+ * Whether the rest of today and tomorrow are forecast to set a new highest for the month. Where the
+ * Tariff bills demand, only hours in a billed period count: a new highest elsewhere costs nothing.
+ */
+export function demandOutlook(hours: readonly OutlookHour[], monthPeakKW: number, demandBilled: boolean): DemandOutlook {
+  const counted = demandBilled ? hours.filter((hour) => hour.billed) : hours;
+  const highest = counted.reduce<OutlookHour | null>((best, hour) => (!best || hour.loadKW > best.loadKW ? hour : best), null);
+  return {
+    near: hours.filter((hour) => hour.loadKW >= monthPeakKW * NEAR_PEAK_SHARE).sort((left, right) => right.loadKW - left.loadKW),
+    over: highest && highest.loadKW > monthPeakKW ? highest : null,
+    highest,
+  };
+}
+
+/** Whether any period of the Tariff carries a demand rate. */
+export function billsDemand(tariff: SiteTariff | undefined): boolean {
+  return Boolean(tariff?.periods.some((period) => period.demandRatePerKW > 0));
 }

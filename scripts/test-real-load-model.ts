@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demandSummary, demandWindows, quarterHours } from '../apps/hvac-web/src/features/load/demand-model.ts';
 import { forecastBetween, forecastPeak, hourlyForecast, parseLoadForecast } from '../apps/hvac-web/src/features/load/forecast-model.ts';
-import { expensiveSpans, forecastEnergy, loadCurveRows, loadDays, meteredHour, nearestQuarter } from '../apps/hvac-web/src/features/load/load-model.ts';
+import { billsDemand, demandOutlook, expensiveSpans, loadCurveRows, loadDays, meteredHourPeak, nearestQuarter, outlookHours } from '../apps/hvac-web/src/features/load/load-model.ts';
 
 type QuarterBucket = Parameters<typeof quarterHours>[0][number];
 type ForecastResponse = Parameters<typeof parseLoadForecast>[0];
@@ -145,27 +145,57 @@ test('today and tomorrow share one quarter-hour grid: metered load, yesterday un
   assert.deepEqual(rows[98], { at: Date.parse('2026-10-11T16:30:00Z'), actualKW: null, previousKW: null, forecastKW: 210, band: [200, 220] });
 });
 
-test('a metered hour averages its complete quarter-hours only', () => {
+test('a metered hour reads at its highest complete quarter-hour', () => {
   const now = new Date('2026-10-11T04:40:00Z');
   const quarters = quarterHours([
     bucket('2026-10-11T04:00:00Z', 100), bucket('2026-10-11T04:15:00Z', 200),
     { ...bucket('2026-10-11T04:30:00Z', 900), periodEnd: now.toISOString() },
   ], now);
-  assert.equal(meteredHour(quarters, Date.parse('2026-10-11T04:00:00Z')), 150);
-  assert.equal(meteredHour(quarters, Date.parse('2026-10-11T05:00:00Z')), null);
+  assert.equal(meteredHourPeak(quarters, Date.parse('2026-10-11T04:00:00Z')), 200);
+  assert.equal(meteredHourPeak(quarters, Date.parse('2026-10-11T05:00:00Z')), null);
 });
 
-test('peak-priced hours are shaded on both days, and the forecast says how much of its energy falls in them', () => {
+test('peak-priced hours are shaded on both days', () => {
   const days = loadDays(new Date('2026-10-11T04:00:00Z'), zone);
   assert.deepEqual(expensiveSpans(tariff, days, zone).map((span) => [new Date(span.from).toISOString(), new Date(span.to).toISOString(), span.code]), [
     ['2026-10-11T00:00:00.000Z', '2026-10-11T03:00:00.000Z', 'PEAK'],
     ['2026-10-12T00:00:00.000Z', '2026-10-12T03:00:00.000Z', 'PEAK'],
   ]);
-  // 09:00 Site time is peak, 12:00 flat; each quarter-hour point holds its load for 15 minutes.
-  const points = [
-    { at: '2026-10-12T01:00:00.000Z', loadKW: 300, lowerKW: null, upperKW: null, quality: 'VALID' as const },
-    { at: '2026-10-12T04:00:00.000Z', loadKW: 100, lowerKW: null, upperKW: null, quality: 'VALID' as const },
-  ];
-  assert.deepEqual(forecastEnergy(points, tariff, zone), { energyKWh: 100, expensiveShare: 0.75 });
-  assert.deepEqual(forecastEnergy(points, undefined, zone), { energyKWh: 100, expensiveShare: null });
+  assert.equal(billsDemand(tariff), true);
+  assert.equal(billsDemand(undefined), false);
+});
+
+const forecastAt = (at: string, loadKW: number, band: number | null = 10) => ({
+  at, loadKW, lowerKW: band === null ? null : loadKW - band, upperKW: band === null ? null : loadKW + band, quality: 'VALID' as const,
+});
+
+test('the outlook reads each forecast hour at its highest quarter-hour, with its price period and the metered hour a day earlier', () => {
+  // 12:00 on 11 October, Site time.
+  const now = new Date('2026-10-11T04:00:00Z');
+  const days = loadDays(now, zone);
+  // Tomorrow's 09:00 hour a day earlier is 01:00Z on 11 October.
+  const quarters = quarterHours([bucket('2026-10-11T01:00:00Z', 230), bucket('2026-10-11T01:15:00Z', 260)], now);
+  const hours = outlookHours([
+    forecastAt('2026-10-11T05:00:00Z', 180), forecastAt('2026-10-11T05:15:00Z', 190, null),
+    forecastAt('2026-10-12T01:00:00Z', 240), forecastAt('2026-10-12T01:30:00Z', 270),
+    forecastAt('2026-10-13T01:00:00Z', 999), // after tomorrow: off the page
+  ], quarters, days, tariff, zone);
+  assert.deepEqual(hours.map((hour) => [hour.day, hour.span, hour.loadKW, hour.upperKW, hour.period, hour.billed, hour.previousKW]), [
+    ['today', '13:00–14:00', 190, null, 'FLAT', false, null],
+    ['tomorrow', '09:00–10:00', 270, 280, 'PEAK', true, 260],
+  ]);
+});
+
+test('a new highest counts only in billed periods when the Tariff bills demand, and near hours are listed highest first by their forecast', () => {
+  const hour = (span: string, loadKW: number, upperKW: number | null, billed: boolean) => ({
+    day: 'tomorrow' as const, span, at: span, loadKW, lowerKW: null, upperKW, period: billed ? 'PEAK' as const : 'FLAT' as const, billed, previousKW: null,
+  });
+  const hours = [hour('08:00–09:00', 230, 260, true), hour('09:00–10:00', 238, 244, true), hour('14:00–15:00', 260, 270, false)];
+  const billed = demandOutlook(hours, 250, true);
+  assert.equal(billed.over, null);
+  assert.equal(billed.highest?.span, '09:00–10:00');
+  // 0.95 × 250 = 237.5: the 09:00 hour's forecast reaches it; 08:00 reaches it only with its band.
+  assert.deepEqual(billed.near.map((item) => item.span), ['14:00–15:00', '09:00–10:00']);
+  assert.equal(demandOutlook(hours, 250, false).over?.span, '14:00–15:00');
+  assert.equal(demandOutlook([], 250, true).highest, null);
 });
