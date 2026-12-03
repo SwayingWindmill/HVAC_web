@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 294,
+  "maxTotal": 285,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -51,9 +51,7 @@
     "apps/hvac-web/src/features/operations/digital-twin/components/TwinCorners.tsx": 10,
     "apps/hvac-web/src/features/operations/realtime/components/RecentEventsPanel.tsx": 3,
     "apps/hvac-web/src/features/operations/realtime/device-presentation.tsx": 1,
-    "apps/hvac-web/src/features/operations/systems-devices/components/DeviceInspector.tsx": 7,
-    "apps/hvac-web/src/features/operations/systems-devices/components/DeviceTile.tsx": 3,
-    "apps/hvac-web/src/features/operations/systems-devices/components/SystemsDevicesWorkspace.tsx": 3,
+    "apps/hvac-web/src/features/operations/systems-devices/components/DeviceInspector.tsx": 4,
     "apps/hvac-web/src/features/optimization/components/ExecutionMonitorsTable.tsx": 1,
     "apps/hvac-web/src/features/optimization/components/OptimizationReadinessDisclosure.tsx": 3,
     "apps/hvac-web/src/features/optimization/components/OptimizationShadowPanels.tsx": 10,

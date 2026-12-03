@@ -7,38 +7,34 @@ test('a workspace opened without a Site carries the default Site in the URL', as
   await expect(page.getByRole('heading', { name: '设备', exact: true })).toBeVisible();
 });
 
-test('the device wall lists registered equipment and counts only observed points', async ({ page }) => {
-  await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  const chiller = page.getByRole('button', { name: /CHILLER-01/ });
-  await expect(chiller).toContainText('运行');
-  // Command points are written, never observed; they must not count as missing data.
-  await expect(chiller).toContainText('点位 11/11');
-  await expect(page.getByRole('button', { name: /WEATHER-STATION-01/ })).toContainText('室外环境');
-});
+const directory = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: '设备目录' });
 
-test('the table view keeps the ledger columns', async ({ page }) => {
+test('the directory lists every device and a pick opens its file, counting only observed points', async ({ page }) => {
   await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  await page.getByRole('radio', { name: '表格' }).click();
-  await expect(page).toHaveURL(/layout=table/);
-  await expect(page.getByRole('row', { name: /CHILLER-01/ })).toContainText('11 / 11');
-});
-
-test('the device inspector shows current readings and the 24-hour trend', async ({ page }) => {
-  await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  await page.getByRole('button', { name: /CHILLER-01/ }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await directory(page).getByRole('link', { name: /CHILLER-01/ }).click();
   await expect(page).toHaveURL(/inspect=018f3e00-4000-7000-8000-000000000001/);
+  const file = page.getByRole('article', { name: 'CHILLER-01' });
+  await expect(file.getByRole('heading', { name: 'CHILLER-01' })).toBeVisible();
+  await expect(file).toContainText('运行');
+  // Command points are written, never observed; they must not count as missing data.
+  await expect(file.getByRole('region', { name: '点位' })).toContainText('11 / 11 正常');
+  await expect(directory(page).getByRole('region', { name: '室外环境' }).getByRole('link', { name: /WEATHER-STATION-01/ })).toBeVisible();
+});
 
-  const inspector = page.getByRole('dialog');
-  await expect(inspector.getByRole('heading', { name: 'CHILLER-01' })).toBeVisible();
-  await expect(inspector).toContainText('运行状态');
-  await expect(inspector).not.toContainText('RUNNING');
-  await expect(inspector).not.toContainText('启动冷水机');
-  await expect(inspector.locator('.recharts-surface')).toBeVisible();
+test('the device file shows its readings and the 24-hour trend without internal codes', async ({ page }) => {
+  await page.goto(`/operations/systems-devices?site=${SITE_ID}&inspect=018f3e00-4000-7000-8000-000000000001`);
+  const file = page.getByRole('article', { name: 'CHILLER-01' });
+  await expect(file.getByRole('heading', { name: 'CHILLER-01' })).toBeVisible();
+  await expect(file).toContainText('运行');
+  await expect(file).not.toContainText('RUNNING');
+  await expect(file).not.toContainText('启动冷水机');
+  await expect(file.locator('.recharts-surface')).toBeVisible();
 });
 
 test('a work order created from a device names the device as its origin', async ({ page, gateway }) => {
   await page.goto(`/operations/systems-devices?site=${SITE_ID}&inspect=018f3e00-4000-7000-8000-000000000001`);
-  const inspector = page.getByRole('dialog');
+  const inspector = page.getByRole('article', { name: 'CHILLER-01' });
   await inspector.getByRole('button', { name: '创建工单' }).click();
   await page.getByLabel('标题').fill('CHILLER-01：冷凝器清洗');
   await page.getByLabel('说明').fill('冷凝器逼近温度偏高，安排清洗');
@@ -53,7 +49,7 @@ test('a work order created from a device names the device as its origin', async 
 // #596: 解释 hands the assistant a question about the device in view.
 test('分析原因 opens the assistant with a question about the device in view', async ({ page }) => {
   await page.goto(`/operations/systems-devices?site=${SITE_ID}&inspect=018f3e00-4000-7000-8000-000000000001`);
-  await page.getByRole('dialog').getByRole('button', { name: '分析原因' }).click();
+  await page.getByRole('article', { name: 'CHILLER-01' }).getByRole('button', { name: '分析原因' }).click();
   const panel = page.getByRole('complementary', { name: 'AI 助手' });
   await expect(panel.getByRole('textbox', { name: '向助手提问' })).toHaveValue('「CHILLER-01」最近 24 小时的运行情况如何？当前读数是否有异常？');
 });
@@ -98,14 +94,14 @@ test('missing hourly buckets break the device inspector 24h curve instead of bri
   };
 
   await page.goto(`/operations/systems-devices?site=${SITE_ID}&inspect=018f3e00-4000-7000-8000-000000000001`);
-  const inspector = page.getByRole('dialog');
+  const inspector = page.getByRole('article', { name: 'CHILLER-01' });
   const curve = inspector.locator('path.recharts-line-curve').first();
   await expect(curve).toBeVisible();
   const pathD = (await curve.getAttribute('d')) ?? '';
   expect(pathD.match(/M/g)?.length).toBe(2);
 });
 
-test('tag filter and device inspector tag chips work at 1440px in light and dark themes', async ({
+test('searching by tag narrows the directory and the device file shows its tag chips at 1440px in light and dark themes', async ({
   page,
   gateway,
 }) => {
@@ -116,15 +112,14 @@ test('tag filter and device inspector tag chips work at 1440px in light and dark
   });
 
   await page.goto(`/operations/systems-devices?site=${SITE_ID}`);
-  await page.getByRole('combobox', { name: '设备标签' }).click();
-  await page.getByRole('option', { name: 'vendor:carrier' }).click();
+  await directory(page).getByRole('textbox', { name: '查找设备' }).fill('vendor:carrier');
 
-  await expect(page).toHaveURL(/tag=vendor%3Acarrier/);
-  await expect(page.getByRole('button', { name: /CHILLER-01/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /CHWP-01/ })).toHaveCount(0);
+  await expect(page).toHaveURL(/q=vendor%3Acarrier/);
+  await expect(directory(page).getByRole('link', { name: /CHILLER-01/ })).toBeVisible();
+  await expect(directory(page).getByRole('link', { name: /CHWP-01/ })).toHaveCount(0);
 
-  await page.getByRole('button', { name: /CHILLER-01/ }).click();
-  const inspector = page.getByRole('dialog');
+  await directory(page).getByRole('link', { name: /CHILLER-01/ }).click();
+  const inspector = page.getByRole('article', { name: 'CHILLER-01' });
   await expect(inspector.getByLabel('设备标签')).toContainText('vendor:carrier');
   await expect(inspector.getByLabel('设备标签')).toContainText('criticality:tier1');
   await captureVerifyScreenshot(page, 'p1-web-governance/p1-ops-tags-light.png');
