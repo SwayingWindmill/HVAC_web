@@ -8,11 +8,6 @@ import {
   type TrendPresetId,
 } from './trends-model.ts';
 
-export interface TrendOverlayFlags {
-  readonly alarms: boolean;
-  readonly commands: boolean;
-}
-
 export interface TrendOverlayAlarmInput {
   readonly alarmId: string;
   readonly siteId: string;
@@ -112,27 +107,6 @@ const COMMAND_CAPABILITY_LABELS: Readonly<Record<string, string>> = {
   MODE: '模式切换',
   RESET: '复位指令',
 };
-
-export function parseTrendOverlays(raw: string | undefined): TrendOverlayFlags {
-  if (!raw) return { alarms: false, commands: false };
-  const tokens = new Set(
-    raw
-      .split(',')
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  return {
-    alarms: tokens.has('alarms'),
-    commands: tokens.has('commands'),
-  };
-}
-
-export function formatTrendOverlays(flags: TrendOverlayFlags): string | undefined {
-  const parts: string[] = [];
-  if (flags.alarms) parts.push('alarms');
-  if (flags.commands) parts.push('commands');
-  return parts.length > 0 ? parts.join(',') : undefined;
-}
 
 function resolveCommandTimestampMs(command: TrendOverlayCommandInput): number {
   for (let idx = command.transitions.length - 1; idx >= 0; idx -= 1) {
@@ -293,7 +267,6 @@ export interface TrendDeepLinkSearch {
   readonly to: string;
   readonly points?: string;
   readonly preset?: TrendPresetId;
-  readonly overlays: string;
   readonly source: 'alarm' | 'diagnostic';
   readonly sourceId: string;
   readonly sourceTitle: string;
@@ -358,7 +331,6 @@ export function buildAlarmTrendSearch(input: {
     from: new Date(safeStartMs).toISOString(),
     to: new Date(safeEndMs).toISOString(),
     ...(refs.length > 0 ? { points: refs.join(',') } : { preset: 'plant-overview' }),
-    overlays: 'alarms,commands',
     source: 'alarm',
     sourceId: input.alarm.alarmId,
     sourceTitle: input.alarm.title,
@@ -408,7 +380,6 @@ export function buildFindingTrendSearch(input: {
     from: new Date(safeStartMs).toISOString(),
     to: new Date(safeEndMs).toISOString(),
     ...(refs.length > 0 ? { points: refs.join(',') } : { preset: 'pump-hydraulics' }),
-    overlays: 'alarms,commands',
     source: 'diagnostic',
     sourceId: input.finding.id,
     sourceTitle: input.title,

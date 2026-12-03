@@ -1,100 +1,66 @@
 import { SITE_ID } from './gateway';
 import { expect, test } from './test';
 
-test('sidebar opens 历史趋势 with default preset, unit-grouped charts, and Chinese point labels', async ({ page }) => {
+test('sidebar opens 历史趋势 with every reading listed, a one-line answer, and Chinese labels', async ({ page }) => {
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await page.getByRole('link', { name: '历史趋势' }).click();
   await expect(page).toHaveURL(/\/operations\/trends/);
 
   await expect(page.getByRole('heading', { name: '历史趋势' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: '冷站功率与供回水' })).toHaveAttribute('aria-checked', 'true');
-
-  // Separate physical unit lanes: kW and °C
-  await expect(page.getByRole('region', { name: /功率 \/ 负荷 \(kW\)/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: /温度 \/ 温差 \(°C\)/ })).toBeVisible();
-
-  // Chinese domain labels, never raw English source keys
-  await expect(page.getByText('中央空调总功率').first()).toBeVisible();
-  await expect(page.getByText('供水温度').first()).toBeVisible();
+  const readings = page.getByRole('region', { name: '这段时间的读数' });
+  await expect(readings).toBeVisible();
+  await expect(readings.getByText('中央空调总功率').first()).toBeVisible();
+  await expect(readings.getByText('供水温度').first()).toBeVisible();
   await expect(page.getByText('chiller leaving chilled water temperature')).toHaveCount(0);
+  await expect(page.getByText(/超出正常范围|都在范围内|缺数据|请按曲线判断|出现故障/).first()).toBeVisible();
 });
 
-test('window presets, 1-minute granularity, previous-day comparison, and URL sharing stay in sync', async ({ page }) => {
+test('time range, interval, opening a reading and the yesterday comparison stay in the URL', async ({ page }) => {
   await page.goto(`/operations/trends?site=${SITE_ID}`);
 
   await page.getByRole('radiogroup', { name: '时间范围' }).getByRole('radio', { name: '1 小时' }).click();
   await expect(page).toHaveURL(/window=1h/);
-  await expect(page.getByRole('radiogroup', { name: '聚合粒度' }).getByRole('radio', { name: '1 分钟' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('combobox', { name: '时间间隔' })).toContainText('1 分钟');
 
-  const compareToggle = page.getByRole('switch', { name: '对比昨日同时段' });
-  await compareToggle.click();
+  const readings = page.getByRole('region', { name: '这段时间的读数' });
+  const opener = readings.getByRole('button', { name: /中央空调总功率/ }).first();
+  await opener.click();
+  await expect(opener).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveURL(/focus=/);
+
+  await readings.getByRole('switch', { name: '对比昨日同时段' }).click();
   await expect(page).toHaveURL(/compare=prev/);
 
-  await page.getByRole('radio', { name: '水泵流量与温差' }).click();
-  await expect(page).toHaveURL(/preset=pump-hydraulics/);
-  await expect(page.getByRole('region', { name: /流量 \(m³\/h\)/ })).toBeVisible();
+  await opener.click();
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).not.toHaveURL(/focus=/);
 });
 
-test('switching to 统计表 displays latest, average, extremes with timestamps, and coverage ratio', async ({ page }) => {
+test('rows can be listed by device, and run states are drawn as blocks with a shared cursor', async ({ page }) => {
   await page.goto(`/operations/trends?site=${SITE_ID}&window=1h`);
+  const readings = page.getByRole('region', { name: '这段时间的读数' });
 
-  await page.getByRole('radio', { name: '统计表' }).click();
-  await expect(page).toHaveURL(/view=table/);
+  await readings.getByRole('radio', { name: '按设备' }).click();
+  await expect(page).toHaveURL(/order=device/);
+  await expect(readings.getByRole('region', { name: 'CHILLER-01' })).toBeVisible();
 
-  const table = page.getByRole('table', { name: '趋势统计表' });
-  await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader', { name: '最新值' })).toBeVisible();
-  await expect(table.getByRole('columnheader', { name: '平均值' })).toBeVisible();
-  await expect(table.getByRole('columnheader', { name: '最小值' })).toBeVisible();
-  await expect(table.getByRole('columnheader', { name: '最大值' })).toBeVisible();
-  await expect(table.getByRole('columnheader', { name: '覆盖率' })).toBeVisible();
-  await expect(table.getByRole('row', { name: /中央空调总功率/ })).toContainText(/100%/);
+  const run = readings.locator('[data-state-kind="RUNNING"]').first();
+  await expect(run).toBeVisible();
+  await expect(readings.getByText('最新', { exact: true })).toBeVisible();
+  await run.hover();
+  await expect(readings.getByText('最新', { exact: true })).toHaveCount(0);
 });
 
-test('point picker stages selections up to the 8-point cap and applies to URL on 应用', async ({ page }) => {
-  await page.goto(`/operations/trends?site=${SITE_ID}`);
-
-  await page.getByRole('button', { name: /点位 \(\d+\/8\)/ }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-
-  // Select unchecked points until reaching 8/8
-  while (true) {
-    const statusText = await dialog.getByText(/已选 \d+ \/ 8/).textContent();
-    if (statusText?.includes('已选 8 / 8')) break;
-    const nextUnchecked = dialog.locator('[role="checkbox"][aria-checked="false"]:not([disabled])').first();
-    await nextUnchecked.click();
-  }
-
-  await expect(dialog.getByText('已选 8 / 8')).toBeVisible();
-  const remainingUnchecked = dialog.locator('[role="checkbox"][aria-checked="false"]');
-  await expect(remainingUnchecked.first()).toBeDisabled();
-
-  // URL only updates after clicking 应用
-  await expect(page).not.toHaveURL(/points=/);
-  await dialog.getByRole('button', { name: '应用' }).click();
-  await expect(page).toHaveURL(/points=/);
-  await expect(page.getByRole('button', { name: '点位 (8/8)' })).toBeVisible();
-});
-
-test('bottom 设备启停状态 lane renders run/stop segments and updates two-way synchronized cursor on hover', async ({ page }) => {
+test('the strip above the readings steps the window earlier', async ({ page }) => {
   await page.goto(`/operations/trends?site=${SITE_ID}&window=1h`);
-
-  const stateRegion = page.getByRole('region', { name: '设备启停状态' });
-  const powerRegion = page.getByRole('region', { name: /功率 \/ 负荷 \(kW\)/ });
-  await expect(stateRegion).toBeVisible();
-  await expect(stateRegion).toContainText('CHILLER-01');
-  await expect(stateRegion.locator('[data-state-kind="RUNNING"]').first()).toBeVisible();
-  await expect(stateRegion.locator('[data-state-kind="STOPPED"]').first()).toBeVisible();
-
-  // Hover over the STOPPED segment and verify two-way synchronized cursor readout on both state lane and gauge chart
-  await stateRegion.locator('[data-state-kind="STOPPED"]').first().hover();
-  await expect(stateRegion).toContainText(/时间 \d{2}:\d{2}/);
-  await expect(stateRegion.getByTestId('state-readout-CHILLER-01')).toHaveText('停止');
-  await expect(powerRegion).toContainText(/\d+\.\d+ kW/);
+  const strip = page.getByRole('region', { name: '选择时段' });
+  await expect(strip.getByRole('button', { name: '往后一段' })).toBeDisabled();
+  await strip.getByRole('button', { name: '往前一段' }).click();
+  await expect(page).toHaveURL(/window=custom/);
+  await expect(strip.getByRole('button', { name: '往后一段' })).toBeEnabled();
 });
 
-test('toggling 叠加告警 and 叠加控制指令 renders event rail, collapses dense events, and creates a work order with trend context', async ({ page, gateway }) => {
+test('alarms and commands sit on the time axis, collapse when close, and an alarm opens a work order with the trend window', async ({ page, gateway }) => {
   const nowMs = Date.now();
   const twentyMinAgo = new Date(nowMs - 20 * 60_000).toISOString();
   const nineteenMinAgo = new Date(nowMs - 19 * 60_000 - 30_000).toISOString();
@@ -121,46 +87,36 @@ test('toggling 叠加告警 and 叠加控制指令 renders event rail, collapses
 
   await page.goto(`/operations/trends?site=${SITE_ID}&window=1h`);
 
-  await page.getByRole('switch', { name: '叠加告警' }).click();
-  await page.getByRole('switch', { name: '叠加控制指令' }).click();
-  await expect(page).toHaveURL(/overlays=alarms%2Ccommands|overlays=alarms,commands/);
-
   const rail = page.getByRole('region', { name: '事件时间轴' });
   await expect(rail).toBeVisible();
   const clusterBtn = rail.getByRole('button', { name: /2 条事件/ });
-  await expect(clusterBtn).toBeVisible();
   await clusterBtn.click();
 
   const popover = page.getByRole('dialog');
   await expect(popover).toContainText('冷冻水回水温度过低');
   await expect(popover).toContainText('7.5');
 
-  // Create a work order directly from the alarm event card; verify trend context is pre-populated
   await popover.getByRole('button', { name: '创建工单' }).click();
   const woDialog = page.getByRole('dialog', { name: '由告警创建工单' });
   await expect(woDialog).toBeVisible();
-  await expect(woDialog.getByLabel('说明')).toHaveValue(/趋势时段：[\s\S]*排查点位：/);
+  await expect(woDialog.getByLabel('说明')).toHaveValue(/趋势时段：/);
   await woDialog.getByRole('button', { name: '创建工单' }).click();
   await expect(woDialog).toBeHidden();
 
   const createWrite = gateway.writes.find((w) => w.method === 'POST' && w.path.endsWith('/work-orders'));
   expect(createWrite?.body).toMatchObject({
     sourceReferences: [{ domain: 'ALARM', resourceId: gateway.alarms[0].alarmId, relationship: 'ORIGIN' }],
-    description: expect.stringMatching(/趋势时段：[\s\S]*排查点位：/),
+    description: expect.stringMatching(/趋势时段：/),
   });
 });
 
-test('denied alarm and command permissions disable overlay switches without blocking trend charts', async ({ page, gateway }) => {
+test('denied alarm and command permissions leave the readings working', async ({ page, gateway }) => {
   gateway.alarmsDenied = true;
   gateway.commandsDenied = true;
 
-  await page.goto(`/operations/trends?site=${SITE_ID}&window=1h&overlays=alarms,commands`);
+  await page.goto(`/operations/trends?site=${SITE_ID}&window=1h`);
 
-  // Trend charts still render normally
-  await expect(page.getByText('功率 / 负荷')).toBeVisible();
-
-  await expect(page.getByRole('switch', { name: '叠加告警' })).toBeDisabled();
-  await expect(page.getByText('无告警查看权限')).toBeVisible();
-  await expect(page.getByRole('switch', { name: '叠加控制指令' })).toBeDisabled();
-  await expect(page.getByText('无指令查看权限')).toBeVisible();
+  await expect(page.getByRole('region', { name: '这段时间的读数' }).getByText('中央空调总功率').first()).toBeVisible();
+  await expect(page.getByText('当前账号不能查看告警和控制指令')).toBeVisible();
+  await expect(page.getByRole('region', { name: '事件时间轴' })).toHaveCount(0);
 });

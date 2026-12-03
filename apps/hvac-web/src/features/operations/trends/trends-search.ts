@@ -14,8 +14,10 @@ export const trendsSearchSchema = z.object({
     .optional()
     .catch(undefined),
   compare: z.enum(['prev']).optional().catch(undefined),
-  view: z.enum(['chart', 'table']).optional().catch(undefined),
-  overlays: z.string().optional().catch(undefined),
+  /** The reading opened as a large chart. */
+  focus: z.string().optional().catch(undefined),
+  /** Rows ordered by device instead of problems first. */
+  order: z.enum(['device']).optional().catch(undefined),
   source: z.enum(['alarm', 'diagnostic']).optional().catch(undefined),
   sourceId: z.string().optional().catch(undefined),
   sourceTitle: z.string().optional().catch(undefined),

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 356,
+  "maxTotal": 331,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -54,13 +54,6 @@
     "apps/hvac-web/src/features/operations/systems-devices/components/DeviceInspector.tsx": 7,
     "apps/hvac-web/src/features/operations/systems-devices/components/DeviceTile.tsx": 3,
     "apps/hvac-web/src/features/operations/systems-devices/components/SystemsDevicesWorkspace.tsx": 3,
-    "apps/hvac-web/src/features/operations/trends/components/PointPickerPopover.tsx": 2,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsChartStack.tsx": 5,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsControlStrip.tsx": 2,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsEventRail.tsx": 4,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsStateLane.tsx": 8,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsSummaryTable.tsx": 2,
-    "apps/hvac-web/src/features/operations/trends/components/TrendsWorkspace.tsx": 2,
     "apps/hvac-web/src/features/optimization/components/ExecutionMonitorsTable.tsx": 1,
     "apps/hvac-web/src/features/optimization/components/OptimizationProposalPanel.tsx": 11,
     "apps/hvac-web/src/features/optimization/components/OptimizationReadinessDisclosure.tsx": 3,

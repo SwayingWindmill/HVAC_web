@@ -29,9 +29,11 @@ export function trendAggregateWindowQuery(input: {
   readonly fromMs: number;
   readonly toMs: number;
   readonly granularity: TrendGranularity;
+  /** Time slots in the window; sets how many keys fit in one request. */
+  readonly slotCount: number;
   readonly enabled?: boolean;
 }) {
-  const requests = groupTrendDeviceRequests(input.points);
+  const requests = groupTrendDeviceRequests(input.points, input.slotCount);
   const requestSignature = requests
     .map((req) => `${req.deviceId}:${req.keys.join(',')}`)
     .sort()
@@ -75,7 +77,11 @@ export function trendAggregateWindowQuery(input: {
           }
         }),
       );
-      return new Map(entries);
+      const merged = new Map<string, DeviceHistoryAggregateBucket[]>();
+      for (const [deviceId, buckets] of entries) {
+        merged.set(deviceId, [...(merged.get(deviceId) ?? []), ...buckets]);
+      }
+      return merged;
     },
     staleTime: 30_000,
     retry: (failureCount, error) => {

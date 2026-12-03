@@ -382,7 +382,6 @@ export function buildDeviationTrendsSearch(
     to: new Date(deviation.endMs + padMs).toISOString(),
     granularity: 'QUARTER_HOUR',
     ...(refs.length > 0 ? { points: refs.join(',') } : {}),
-    overlays: 'alarms,commands',
   };
 }
 
