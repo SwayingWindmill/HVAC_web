@@ -192,7 +192,7 @@ export function scheduleErrorMessage(
       if (code === 'REGISTRY_REVISION_CONFLICT') {
         return context === 'exception'
           ? '该运行例外已被其他成员更新，请刷新页面后重试'
-          : '周运行计划已被其他成员更新，请点击「刷新最新计划」核对后重新保存';
+          : '每周规则已被其他成员更新，请点击「刷新最新计划」核对后重新保存';
       }
       if (code === 'OPERATING_EXCEPTION_STATE_CONFLICT') {
         return '该运行例外当前状态不支持此操作，请刷新页面查看最新状态';
@@ -210,7 +210,7 @@ export function scheduleErrorMessage(
     if (status === 400 || code === 'REGISTRY_MUTATION_INVALID') {
       return context === 'exception'
         ? '填写的例外日期、时段或原因不符合规则，请检查后重试'
-        : '填写的周运行计划时段或宽限参数不符合规则，请检查后重试';
+        : '填写的每周规则时段或宽限参数不符合规则，请检查后重试';
     }
     return fallback;
   }

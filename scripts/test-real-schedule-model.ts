@@ -14,7 +14,14 @@ import {
   findActiveDeviationWorkOrder,
   findOverlappingMinuteSlot,
   mergeWeeklyScheduleSpans,
-  resolveEffectiveWeek,
+  buildActualRunSegments,
+  classifyRunningBuckets,
+  estimateDeviationEnergyKwh,
+  pendingChangesByDate,
+  resolveEffectiveRange,
+  resolvePlanState,
+  summarizeDeviations,
+  summarizeWeeklyRule,
   splitScheduleSlotDraft,
   validateCoolingSlotRowInput,
 } from '../apps/hvac-web/src/features/schedules/schedule-model.ts';
@@ -245,7 +252,7 @@ test('splitScheduleSlotDraft splits cross-midnight slot across Sunday->Monday wi
   assert.equal(crossSpan.targetSupplyTempC, 7.5);
 });
 
-test('resolveEffectiveWeek applies APPROVED exceptions as full-day 00:00-24:00 overrides without leaving truncated weekly remnants', () => {
+test('resolveEffectiveRange applies APPROVED exceptions as full-day 00:00-24:00 overrides without leaving truncated weekly remnants', () => {
   const crossMidnightFriday = splitScheduleSlotDraft({
     dayOfWeek: 5,
     startMinute: 22 * 60,
@@ -343,16 +350,17 @@ test('resolveEffectiveWeek applies APPROVED exceptions as full-day 00:00-24:00 o
     },
   ];
 
-  const week = resolveEffectiveWeek({
+  const week = resolveEffectiveRange({
     schedule,
     exceptions,
-    anchorDate: '2026-10-14',
+    startDate: '2026-10-12',
+    dayCount: 7,
     timezone: TIMEZONE,
   });
 
   assert.equal(week.days.length, 7);
-  assert.equal(week.mondayDate, '2026-10-12');
-  assert.equal(week.sundayDate, '2026-10-18');
+  assert.equal(week.startDate, '2026-10-12');
+  assert.equal(week.endDate, '2026-10-18');
 
   // Wednesday (index 2): MAINTENANCE_WINDOW -> 0 effective slots!
   const wednesday = week.days[2];
@@ -436,16 +444,17 @@ test('detectUnscheduledRunningDeviations respects pre-cool/coast-down grace wind
   ]);
 
   const nowMs = mondayMidnightUtc + 23 * 60 * 60_000 + 30 * 60_000; // Monday 23:30 CST
-  const weekWithoutException = resolveEffectiveWeek({
+  const weekWithoutException = resolveEffectiveRange({
     schedule,
     exceptions: [],
-    anchorDate: '2026-10-12',
+    startDate: '2026-10-12',
+    dayCount: 7,
     timezone: TIMEZONE,
   });
 
   const deviations = detectUnscheduledRunningDeviations({
     siteId: SITE_ID,
-    week: weekWithoutException,
+    range: weekWithoutException,
     targets,
     bucketsByDevice,
     nowMs,
@@ -460,6 +469,24 @@ test('detectUnscheduledRunningDeviations respects pre-cool/coast-down grace wind
   assert.equal(dev.durationMinutes, 30);
   assert.equal(dev.averagePowerKw, 170);
   assert.deepEqual(dev.runningDeviceNames, ['1 号离心冷水机']);
+
+  // The actual-running line covers every running bucket, grace windows included; standby (18 kW) is not running.
+  const runningBuckets = classifyRunningBuckets({ range: weekWithoutException, targets, bucketsByDevice, nowMs });
+  assert.deepEqual(
+    buildActualRunSegments(runningBuckets).map((segment) => [segment.date, segment.startMinute, segment.endMinute]),
+    [
+      ['2026-10-12', 7 * 60 + 15, 7 * 60 + 45],
+      ['2026-10-12', 21 * 60 + 15, 21 * 60 + 30],
+      ['2026-10-12', 22 * 60 + 30, 23 * 60],
+    ],
+  );
+  // Extra energy is average chiller power × duration: 170 kW × 0.5 h.
+  assert.equal(estimateDeviationEnergyKwh(dev), 85);
+  assert.deepEqual(summarizeDeviations([dev]), { count: 1, minutes: 30, energyKwh: 85, energyPartial: false });
+  assert.deepEqual(
+    summarizeDeviations([dev, { ...dev, id: 'deviation:state-only', averagePowerKw: null, maxPowerKw: null }]),
+    { count: 2, minutes: 60, energyKwh: 85, energyPartial: true },
+  );
 
   // Trends deep-link jumps directly to the deviation window with QUARTER_HOUR granularity and monitored points.
   const trendsSearch = buildDeviationTrendsSearch(dev, targets);
@@ -512,15 +539,16 @@ test('detectUnscheduledRunningDeviations respects pre-cool/coast-down grace wind
     updatedAt: '2026-10-12T15:20:00.000Z',
   };
 
-  const weekWithApprovedOvertime = resolveEffectiveWeek({
+  const weekWithApprovedOvertime = resolveEffectiveRange({
     schedule,
     exceptions: [approvedOvertime],
-    anchorDate: '2026-10-12',
+    startDate: '2026-10-12',
+    dayCount: 7,
     timezone: TIMEZONE,
   });
   const clearedDeviations = detectUnscheduledRunningDeviations({
     siteId: SITE_ID,
-    week: weekWithApprovedOvertime,
+    range: weekWithApprovedOvertime,
     targets,
     bucketsByDevice,
     nowMs,
@@ -590,10 +618,11 @@ test('extractSchedulePlantMonitorTargets reads Asset.ratedPower, matches Songyax
     updatedAt: '2026-10-12T00:00:00.000Z',
     slots: [{ dayOfWeek: 1, startMinute: 480, endMinute: 1080 }],
   };
-  const week = resolveEffectiveWeek({
+  const week = resolveEffectiveRange({
     schedule,
     exceptions: [],
-    anchorDate: '2026-10-12',
+    startDate: '2026-10-12',
+    dayCount: 7,
     timezone: TIMEZONE,
   });
 
@@ -612,7 +641,7 @@ test('extractSchedulePlantMonitorTargets reads Asset.ratedPower, matches Songyax
 
   const deviations = detectUnscheduledRunningDeviations({
     siteId: SITE_ID,
-    week,
+    range: week,
     targets,
     bucketsByDevice: new Map([
       [
@@ -707,10 +736,11 @@ test('detectUnscheduledRunningDeviations prefers run_state over power for combin
     updatedAt: '2026-10-12T00:00:00.000Z',
     slots: [{ dayOfWeek: 1, startMinute: 480, endMinute: 1080 }],
   };
-  const week = resolveEffectiveWeek({
+  const week = resolveEffectiveRange({
     schedule,
     exceptions: [],
-    anchorDate: '2026-10-12',
+    startDate: '2026-10-12',
+    dayCount: 7,
     timezone: TIMEZONE,
   });
 
@@ -747,7 +777,7 @@ test('detectUnscheduledRunningDeviations prefers run_state over power for combin
 
   const deviations = detectUnscheduledRunningDeviations({
     siteId: SITE_ID,
-    week,
+    range: week,
     targets,
     bucketsByDevice: new Map([
       [
@@ -774,4 +804,152 @@ test('detectUnscheduledRunningDeviations prefers run_state over power for combin
   assert.equal(deviations[0].averagePowerKw, 70);
   assert.equal(deviations[1].startMinute, 240);
   assert.equal(deviations[1].averagePowerKw, 58);
+});
+
+test('two-week range around today: dates cross a month, weekly rule reads as words, pending requests preview per date, and now resolves to cooling or the next start', () => {
+  const schedule: OperatingSchedule = {
+    id: '01990000-6000-7000-8000-000000000002',
+    tenantId: TENANT_ID,
+    siteId: SITE_ID,
+    timezone: TIMEZONE,
+    name: '商场周计划',
+    preCoolLeadMinutes: 30,
+    coastDownLagMinutes: 30,
+    revision: 3,
+    updatedBy: '018f3e00-2000-7000-8000-000000000001',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    slots: [
+      ...[1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, startMinute: 480, endMinute: 1260, targetSupplyTempC: 7 })),
+      { dayOfWeek: 6, startMinute: 540, endMinute: 1080 },
+    ],
+  };
+  const pendingOvertime: OperatingException = {
+    id: '01990000-7000-7000-8000-0000000000a1',
+    tenantId: TENANT_ID,
+    siteId: SITE_ID,
+    title: '周六加班供冷',
+    kind: 'OVERTIME_COOLING',
+    startDate: '2026-12-05',
+    endDate: '2026-12-05',
+    replacementSlots: [{ startMinute: 540, endMinute: 1320 }],
+    reason: '商场周年庆闭店延后',
+    status: 'PENDING_APPROVAL',
+    requestedBy: '018f3e00-2000-7000-8000-000000000002',
+    requestedByDisplay: '王磊',
+    decidedBy: null,
+    decidedByDisplay: null,
+    decidedAt: null,
+    decisionNote: '',
+    revision: 1,
+    createdAt: '2026-12-01T02:12:00.000Z',
+    updatedAt: '2026-12-01T02:12:00.000Z',
+  };
+  const pendingMaintenance: OperatingException = {
+    ...pendingOvertime,
+    id: '01990000-7000-7000-8000-0000000000a2',
+    title: '冷机年度检修',
+    kind: 'MAINTENANCE_WINDOW',
+    startDate: '2026-12-05',
+    endDate: '2026-12-08',
+    replacementSlots: [],
+    createdAt: '2026-12-02T01:40:00.000Z',
+  };
+
+  const range = resolveEffectiveRange({
+    schedule,
+    exceptions: [pendingOvertime, pendingMaintenance],
+    startDate: '2026-11-26',
+    dayCount: 14,
+    timezone: TIMEZONE,
+  });
+  assert.equal(range.days.length, 14);
+  assert.equal(range.endDate, '2026-12-09');
+  assert.deepEqual(
+    range.days.slice(4, 7).map((day) => [day.date, day.label]),
+    [['2026-11-30', '周一'], ['2026-12-01', '周二'], ['2026-12-02', '周三']],
+  );
+  // Pending requests never change the effective plan.
+  assert.equal(range.days.find((day) => day.date === '2026-12-05')?.effectiveSlots.length, 1);
+
+  assert.deepEqual(summarizeWeeklyRule(schedule.slots), [
+    { days: '周一至周五', ranges: ['08:00–21:00'], bars: [{ startMinute: 480, endMinute: 1260 }] },
+    { days: '周六', ranges: ['09:00–18:00'], bars: [{ startMinute: 540, endMinute: 1080 }] },
+    { days: '周日', ranges: [], bars: [] },
+  ]);
+
+  const changes = pendingChangesByDate(range, [pendingMaintenance, pendingOvertime]);
+  // The earliest submitted request leads on a shared date; the other is counted.
+  assert.equal(changes.get('2026-12-05')?.exception.id, pendingOvertime.id);
+  assert.deepEqual(changes.get('2026-12-05')?.proposedSlots, [{ startMinute: 540, endMinute: 1320 }]);
+  assert.equal(changes.get('2026-12-05')?.otherPendingCount, 1);
+  assert.deepEqual(changes.get('2026-12-08')?.proposedSlots, []);
+  assert.equal(changes.has('2026-12-04'), false);
+
+  // Wednesday 2026-12-02 15:20 CST is inside the 08:00–21:00 slot; 22:00 is off with Thursday 08:00 next.
+  const cooling = resolvePlanState(range, Date.parse('2026-12-02T07:20:00.000Z'));
+  assert.equal(cooling.kind, 'COOLING');
+  assert.equal(cooling.kind === 'COOLING' ? new Date(cooling.stopMs).toISOString() : null, '2026-12-02T13:00:00.000Z');
+  const off = resolvePlanState(range, Date.parse('2026-12-02T14:00:00.000Z'));
+  assert.equal(off.kind === 'OFF' ? off.nextStart?.date : null, '2026-12-03');
+});
+
+test('page summary: status line and numbers come from the range on screen, and a failed history read shows "—" with the reason instead of zero', async () => {
+  const { buildScheduleSummary } = await import('../apps/hvac-web/src/features/schedules/schedule-summary.ts');
+  const schedule: OperatingSchedule = {
+    id: '01990000-6000-7000-8000-000000000003',
+    tenantId: TENANT_ID,
+    siteId: SITE_ID,
+    timezone: TIMEZONE,
+    name: '商场周计划',
+    preCoolLeadMinutes: 30,
+    coastDownLagMinutes: 30,
+    revision: 1,
+    updatedBy: '018f3e00-2000-7000-8000-000000000001',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    slots: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, startMinute: 480, endMinute: 1260 })),
+  };
+  const range = resolveEffectiveRange({ schedule, exceptions: [], startDate: '2026-11-26', dayCount: 14, timezone: TIMEZONE });
+  const deviation = {
+    id: 'deviation:2026-12-01T14:15:00.000Z',
+    kind: 'UNSCHEDULED_RUNNING' as const,
+    date: '2026-12-01',
+    dayOfWeek: 2,
+    startMs: Date.parse('2026-12-01T14:15:00.000Z'),
+    endMs: Date.parse('2026-12-01T15:30:00.000Z'),
+    startMinute: 1335,
+    endMinute: 1410,
+    durationMinutes: 75,
+    runningDeviceIds: [CHILLER_DEVICE_ID],
+    runningDeviceNames: ['冷机 1 号'],
+    averagePowerKw: 186,
+    maxPowerKw: 198,
+  };
+  const pending = [{ status: 'PENDING_APPROVAL', startDate: '2026-12-08' }, { status: 'PENDING_APPROVAL', startDate: '2026-12-05' }] as OperatingException[];
+  const base = { range, todayDate: '2026-12-02', nowMs: Date.parse('2026-12-02T07:20:00.000Z'), timezone: TIMEZONE, pendingExceptions: pending };
+
+  const read = buildScheduleSummary({ ...base, deviations: [deviation], historyState: 'read' });
+  assert.deepEqual(read.status, { tone: 'minor', text: '3 项需要处理：1 段计划外开机待核查，2 条运行例外待审批' });
+  assert.deepEqual(
+    read.metrics.map((metric) => [metric.label, metric.value, metric.compare]),
+    [
+      ['现在', '供冷中', '21:00 停机'],
+      ['计划外开机', '1.3', '1 段'],
+      ['计划外多用电（估算）', '233', '按冷机平均功率估算'],
+      ['待审批运行例外', '2', '最早 12-05 生效'],
+    ],
+  );
+
+  const failed = buildScheduleSummary({ ...base, deviations: [], historyState: 'error', pendingExceptions: [] });
+  assert.equal(failed.status.tone, 'warning');
+  assert.deepEqual(
+    failed.metrics.slice(1, 3).map((metric) => [metric.value, metric.missingReason]),
+    [[null, '历史读数读取失败'], [null, '历史读数读取失败']],
+  );
+
+  // Looking at another fortnight: no "now" number, and evenings off show the next start.
+  const later = buildScheduleSummary({ ...base, todayDate: '2026-12-20', deviations: [], historyState: 'read', pendingExceptions: [] });
+  assert.equal(later.metrics[0].key, 'deviation-hours');
+  assert.equal(later.status.text, '已过去的日期都按计划运行');
+  const evening = buildScheduleSummary({ ...base, nowMs: Date.parse('2026-12-02T14:00:00.000Z'), deviations: [], historyState: 'read', pendingExceptions: [] });
+  assert.equal(evening.metrics[0].compare, '下次开机 明天 08:00');
 });

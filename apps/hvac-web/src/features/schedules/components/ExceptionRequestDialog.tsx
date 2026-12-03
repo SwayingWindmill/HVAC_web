@@ -225,7 +225,7 @@ export function ExceptionRequestDialog({
         <DialogHeader>
           <DialogTitle>要申请哪几天的运行例外？</DialogTitle>
           <DialogDescription>
-            已生效的运行例外将按站点本地日历日全天（00:00–24:00）覆盖常规周运行计划，首尾日期均包含在内。
+            已生效的运行例外将按站点本地日历日全天（00:00–24:00）覆盖每周规则，首尾日期均包含在内。
           </DialogDescription>
         </DialogHeader>
 
@@ -318,7 +318,7 @@ export function ExceptionRequestDialog({
                 <div>
                   <span className="text-xs font-medium text-foreground">加班供冷时段（每日重复）</span>
                   <p className="text-xs text-muted-foreground">
-                    替代所选日期原有的常规周计划；参考供水温度仅作值班交接参考，不自动下发指令。
+                    替代所选日期原有的每周规则；参考供水温度仅作值班交接参考，不自动下发指令。
                   </p>
                 </div>
                 <Button
