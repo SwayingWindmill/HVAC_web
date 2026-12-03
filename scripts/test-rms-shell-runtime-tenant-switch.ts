@@ -566,7 +566,7 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
     .flatMap((group) => group.items.map((item) => item.id));
   assert.ok(commandSearchIds.includes('notifications'));
 
-  // Denying alarm.list and work-order.list keeps 故障诊断 under operations and drops alarms/notifications/work-center.
+  // Denying alarm.list and work-order.list drops alarms/work-center; 通知 stays for the commands a Site reader may see.
   const withoutAlarmsAndOrders = navExports.filterNavigationGroups(
     navExports.APP_NAVIGATION_CONFIG,
     fullCapabilities.filter((cap) => cap !== 'alarm.list' && cap !== 'work-order.list'),
@@ -574,7 +574,7 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
   const opsGroup = withoutAlarmsAndOrders.find((group) => group.id === 'operations');
   assert.deepEqual(
     Array.from(opsGroup?.items ?? [], (item) => item.id),
-    ['operations-diagnostics'],
+    ['notifications', 'operations-diagnostics'],
   );
 
   // Denying both device.read and asset.read hides 集成管理 (OR requirement).
