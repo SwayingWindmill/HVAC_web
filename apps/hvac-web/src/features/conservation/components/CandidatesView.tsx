@@ -1,27 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { Lightbulb, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
+import { ArrowLeft, ChevronRight, Lightbulb, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
 import type { AutoControlConfirmationMode } from '@/api/generated/platformGateway.gen';
 import { Panel } from '@/blocks/panel';
-import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
+import { MainWithAside, PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TabsContent } from '@/components/ui/tabs';
 import { SETTLED, siteCommandsQuery } from '@/features/control/command-api';
 import { ConfirmCommand, type PendingCommand } from '@/features/control/components/CommandConfirmation';
 import { controlTargets, type ControlSetting, type ControlTarget } from '@/features/control/control-model';
 import { activeLocks, siteControlStateQuery, type SiteControlMode } from '@/features/control/control-state';
 import { useRealtimePlant } from '@/features/operations/realtime/use-realtime-plant';
-import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
-import { workOrderKeys } from '@/features/work-orders/work-order-queries';
-import { useNow } from '@/hooks/use-now';
-import { formatDecimal, formatTime } from '@/lib/operator-format';
+import { siteAutoControlLeaseQuery } from '@/features/optimization/auto-control-api';
+import { resolveAutoControlExecutionMode } from '@/features/optimization/auto-control-model';
+import { AutoControlPanel } from '@/features/optimization/components/AutoControlPanel';
+import { OptimizationAnalysisTab } from '@/features/optimization/components/OptimizationAnalysisTab';
+import { OptimizationProposalPanel, type AuxiliaryControlBinding } from '@/features/optimization/components/OptimizationProposalPanel';
+import { ReadinessDisclosure } from '@/features/optimization/components/OptimizationReadinessDisclosure';
+import { PlantChangePreview } from '@/features/optimization/components/PlantChangePreview';
+import { StagingPanel, stagingCommandFor } from '@/features/optimization/components/StagingPanel';
 import {
   buildOptimizationWorkOrderDraft,
   buildReadinessSummary,
@@ -36,30 +41,26 @@ import {
   preparationReadinessReasons,
   recommendedAuxiliaryValue,
   recommendedSetpoint,
-} from '../optimization-model';
-import { siteAutoControlLeaseQuery } from '../auto-control-api';
-import { resolveAutoControlExecutionMode } from '../auto-control-model';
-import { formatKW, plantChangeView, stopsLead } from '../plant-change-model';
+} from '@/features/optimization/optimization-model';
+import { formatKW, plantChangeView, stopsLead } from '@/features/optimization/plant-change-model';
 import {
   latestPreparationQuery,
   latestRecommendationQuery,
   latestStagingQuery,
   recommendationWorkOrdersQuery,
   requestRecommendation,
-} from '../query';
-import { stagingView } from '../staging-model';
-import { AutoControlPanel } from './AutoControlPanel';
-import { OptimizationAnalysisTab } from './OptimizationAnalysisTab';
-import {
-  OptimizationProposalPanel,
-  type AuxiliaryControlBinding,
-} from './OptimizationProposalPanel';
-import { PlantChangePreview } from './PlantChangePreview';
-import { ReadinessDisclosure } from './OptimizationReadinessDisclosure';
-import { StagingPanel } from './StagingPanel';
+} from '@/features/optimization/query';
+import { KIND_LABEL as STAGING_KIND_LABEL, stagingView } from '@/features/optimization/staging-model';
+import type { MeasurePrefill } from '@/features/savings/components/RegisterMeasureDialog';
+import type { Measure } from '@/features/savings/savings-model';
+import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
+import { workOrderKeys } from '@/features/work-orders/work-order-queries';
+import { useNow } from '@/hooks/use-now';
+import { formatCompactTime, formatDecimal, formatTime } from '@/lib/operator-format';
+import { candidateStatus } from '../conservation-model';
+import { CandidateRail, CandidateTable, executedId, type CandidateRow } from './CandidateList';
 
 const siteRoute = getRouteApi('/_app/_site');
-const pageRoute = getRouteApi('/_app/_site/energy-analysis/optimization');
 
 // A requested run publishes within seconds; past this the page stops waiting and says so.
 const RUN_PATIENCE_MS = 90_000;
@@ -72,12 +73,24 @@ function supplySetpoint(targets: readonly ControlTarget[]): { target: ControlTar
   return null;
 }
 
-export function OptimizationWorkspace() {
+/**
+ * 候选建议: what the optimization service proposes now — the supply temperature change and the stops — with the plant
+ * they would change, each one's own confirmation, and the way to register it as a measure. Estimates stay estimates.
+ */
+export function CandidatesView({ tabs, registerButton, measures, analysis, selectedId, canManage, onSelect, onAnalysis, onRegister, onOpenMeasure }: {
+  readonly tabs: ReactNode;
+  readonly registerButton: ReactNode;
+  readonly measures: readonly Measure[];
+  readonly analysis: boolean;
+  readonly selectedId: string | undefined;
+  readonly canManage: boolean;
+  readonly onSelect: (id: string) => void;
+  readonly onAnalysis: (open: boolean) => void;
+  readonly onRegister: (prefill: MeasurePrefill) => void;
+  readonly onOpenMeasure: (measureId: string) => void;
+}) {
   const { site, principal } = siteRoute.useRouteContext();
-  const search = pageRoute.useSearch();
-  const navigate = useNavigate({ from: '/energy-analysis/optimization' });
   const queryClient = useQueryClient();
-  const activeView = search.view ?? 'proposal';
   const capabilities = principal.authorization.capabilities;
   const canReadSite = capabilities.includes('site.read');
   const canManageLease = capabilities.includes('schedule.manage');
@@ -89,14 +102,8 @@ export function OptimizationWorkspace() {
   const [pending, setPending] = useState<PendingCommand | null>(null);
   const [creatingWorkOrder, setCreatingWorkOrder] = useState(false);
   const latest = useQuery(latestRecommendationQuery(site.id, waiting?.runId ?? null));
-  const commands = useQuery({
-    ...siteCommandsQuery(site.id),
-    enabled: canReadSite,
-  });
-  const autoControlLease = useQuery({
-    ...siteAutoControlLeaseQuery(site.id),
-    enabled: canReadSite,
-  });
+  const commands = useQuery({ ...siteCommandsQuery(site.id), enabled: canReadSite });
+  const autoControlLease = useQuery({ ...siteAutoControlLeaseQuery(site.id), enabled: canReadSite });
   const confirmationMode: AutoControlConfirmationMode = autoControlLease.data?.confirmationMode ?? 'MANUAL_CONFIRM';
   const { plant, registry } = useRealtimePlant();
   const staging = useQuery(latestStagingQuery(site.id));
@@ -257,6 +264,58 @@ export function OptimizationWorkspace() {
     plantPowerKW: plantPower ?? stagingResult?.totals?.powerBeforeKW ?? null,
   }), [plant.units, lockedAssetIds, pendingDeviceIds, stagingResult, recommendation, supplyChange, plantPower]);
 
+  // Every candidate as one row: the supply temperature change, then each stop in the service's order.
+  const rows = useMemo((): readonly CandidateRow[] => {
+    const list: CandidateRow[] = [];
+    if (recommendation && supplyChange) {
+      const title = `冷冻水供水温度 ${celsius(recommendation.baseline.supplyTempC)} → ${celsius(recommendation.candidate.supplyTempC)}`;
+      const proposed = formatCompactTime(recommendation.createdAt, site.timezone);
+      list.push({
+        id: `supply:${recommendation.id}`,
+        source: 'supply',
+        title,
+        kind: '供水温度',
+        estimate: `日省约 ${formatDecimal(recommendation.saving.energyKWhPerDay, 0)} kWh`,
+        proposedAt: recommendation.createdAt,
+        origin: '优化计算',
+        proposer: `优化计算 · ${proposed}`,
+        command: sent,
+        ...candidateStatus(sent?.commandId ?? null, measures),
+        prefill: {
+          name: title, kind: 'SETPOINT_RESET',
+          description: `按 ${proposed} 的优化建议调整冷冻水供水温度`,
+          evidence: `${proposed} 优化建议`,
+          evidenceCommandId: executedId(sent),
+        },
+      });
+    }
+    const evaluatedAt = staging.data?.evaluatedAt ?? null;
+    for (const card of stagingResult?.cards ?? []) {
+      const command = stagingCommandFor(card, commands.data ?? [], evaluatedAt);
+      const proposed = evaluatedAt ? formatCompactTime(evaluatedAt, site.timezone) : '';
+      list.push({
+        id: `staging:${card.id}`,
+        source: 'staging',
+        title: `停 ${card.assetName}`,
+        kind: STAGING_KIND_LABEL[card.kind],
+        estimate: `−${formatKW(card.savingKW)} kW`,
+        proposedAt: evaluatedAt ?? '',
+        origin: '减台评估',
+        proposer: `减台评估 · ${proposed}`,
+        command,
+        ...candidateStatus(command?.commandId ?? null, measures),
+        prefill: {
+          name: `停 ${card.assetName}`, kind: 'CONTROL_SEQUENCE',
+          description: `按 ${proposed} 的减台评估停 ${card.assetName}`,
+          evidence: `${proposed} 减台评估`,
+          evidenceCommandId: executedId(command),
+        },
+      });
+    }
+    return list;
+  }, [recommendation, supplyChange, sent, measures, stagingResult, staging.data?.evaluatedAt, commands.data, site.timezone]);
+  const selected = rows.find((row) => row.id === selectedId) ?? rows[0];
+
   const stagingPanel = (
     <StagingPanel
       siteId={site.id}
@@ -379,7 +438,7 @@ export function OptimizationWorkspace() {
     },
     {
       key: 'after',
-      label: '全部采纳后',
+      label: '全部采纳后 · 预计',
       value: changes.afterKW === null ? null : `约 ${formatKW(changes.afterKW)}`,
       unit: 'kW',
       missingReason: changes.savingKW > 0 ? '无法读取冷站总电表' : '没有能降功率的建议',
@@ -387,7 +446,7 @@ export function OptimizationWorkspace() {
     },
     {
       key: 'saving',
-      label: '可降功率',
+      label: '可降功率 · 预计',
       value: changes.savingKW > 0 ? `−${formatKW(changes.savingKW)}` : null,
       unit: 'kW',
       missingReason: '没有能降功率的建议',
@@ -417,70 +476,83 @@ export function OptimizationWorkspace() {
     />
   ) : null;
 
-  const proposalView = activeView === 'proposal';
-  // With nothing to stop, the stop card is one line under the plant instead of a stretched, empty card in the right column.
-  const stagingIdle = !staging.isPending && (stagingResult === null || stagingResult.cards.length === 0);
-  const asideCards = stagingIdle ? supplyCard : stopsLead(changes) ? <>{stagingPanel}{supplyCard}</> : <>{supplyCard}{stagingPanel}</>;
+  const proposedAt = recommendation ? formatCompactTime(recommendation.createdAt, site.timezone) : null;
+  const caption = proposedAt ? <>来源：优化服务 · <span className="font-mono">{proposedAt}</span> · 预计数字不计入节电</> : '来源：优化服务 · 预计数字不计入节电';
+  const aside = (
+    <>
+      {selected ? (
+        <CandidateRail
+          row={selected}
+          siteId={site.id}
+          timeZone={site.timezone}
+          canManage={canManage}
+          onRegister={() => onRegister(selected.prefill)}
+          onOpenMeasure={onOpenMeasure}
+          onAnalysis={() => onAnalysis(true)}
+        />
+      ) : null}
+      {selected?.source === 'staging' || stopsLead(changes) ? <>{stagingPanel}{supplyCard}</> : <>{supplyCard}{stagingPanel}</>}
+    </>
+  );
 
   return (
-    <Tabs
-      value={activeView}
-      onValueChange={(nextView) => {
-        void navigate({
-          search: (prev) => ({
-            ...prev,
-            view: nextView === 'analysis' ? 'analysis' : undefined,
-          }),
-        });
-      }}
-      className="contents"
-    >
+    <>
       <PageSkeleton
         header={{
-          title: '优化建议',
+          title: '节能',
           description: site.displayName,
           meta: executionBadge,
-          actions: (
-            <div className="flex flex-wrap items-center gap-3">
-              <TabsList>
-                <TabsTrigger value="proposal">当前建议</TabsTrigger>
-                <TabsTrigger value="analysis">模型与负荷分析</TabsTrigger>
-              </TabsList>
-              {recommendation ? generateButton('outline') : null}
-            </div>
-          ),
+          actions: <>{tabs}{recommendation ? generateButton('outline') : null}{registerButton}</>,
         }}
-        metrics={proposalView ? metrics : undefined}
-        main={proposalView ? (
-          <TabsContent value="proposal" className="flex min-w-0 flex-1 flex-col gap-4 *:data-[slot=panel]:last-of-type:flex-1">
-            {notices}
-            <PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} />
-            {stagingIdle ? <div>{stagingPanel}</div> : null}
-          </TabsContent>
-        ) : (
-          <TabsContent value="analysis" className="flex flex-col gap-4">
-            <OptimizationAnalysisTab
-              siteId={site.id}
-              timeZone={site.timezone}
-              recommendation={recommendation}
-              active={activeView === 'analysis'}
-              canManageControl={canManageLease}
-            />
+        metrics={analysis ? undefined : metrics}
+        main={(
+          <TabsContent value="candidates" className="flex min-w-0 flex-1 flex-col gap-4">
+            {analysis ? (
+              <section aria-label="模型与负荷分析" className="flex flex-col gap-4">
+                <div>
+                  <Button variant="ghost" size="sm" onClick={() => onAnalysis(false)}><ArrowLeft data-icon="inline-start" />返回候选建议</Button>
+                </div>
+                <OptimizationAnalysisTab
+                  siteId={site.id}
+                  timeZone={site.timezone}
+                  recommendation={recommendation}
+                  active
+                  canManageControl={canManageLease}
+                />
+              </section>
+            ) : (
+              <MainWithAside
+                main={<>{notices}<CandidateTable rows={rows} selectedId={selected?.id} caption={caption} onSelect={onSelect} onAnalysis={() => onAnalysis(true)} /><PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} /></>}
+                aside={aside}
+              />
+            )}
           </TabsContent>
         )}
-        aside={proposalView ? asideCards : undefined}
-        breakdown={proposalView ? <ReadinessDisclosure readiness={readiness} recommendation={recommendation} /> : undefined}
-        detail={proposalView ? (
-          <div id="auto-control">
-            <AutoControlPanel
-              siteId={site.id}
-              timeZone={site.timezone}
-              csrfToken={principal.session.csrfToken}
-              canRead={canReadSite}
-              canManage={canManageLease}
-            />
-          </div>
-        ) : undefined}
+        breakdown={analysis ? undefined : <ReadinessDisclosure readiness={readiness} recommendation={recommendation} />}
+        detail={analysis ? undefined : (
+          <Collapsible>
+            <Panel>
+              <CollapsibleTrigger asChild>
+                <button type="button" className="group flex h-12 items-center gap-2 px-4 text-left text-title font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft">
+                  <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+                  设置
+                  <span className="text-xs font-normal text-muted-foreground">自动控制授权、执行后 30 分钟跟踪</span>
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div id="auto-control" className="border-t border-divider p-4">
+                  <AutoControlPanel
+                    siteId={site.id}
+                    timeZone={site.timezone}
+                    csrfToken={principal.session.csrfToken}
+                    canRead={canReadSite}
+                    canManage={canManageLease}
+                  />
+                </div>
+              </CollapsibleContent>
+            </Panel>
+          </Collapsible>
+        )}
       />
 
       {workOrderDraft && recommendation ? (
@@ -504,6 +576,6 @@ export function OptimizationWorkspace() {
       ) : null}
 
       <ConfirmCommand pending={pending} siteId={site.id} csrfToken={principal.session.csrfToken} onClose={() => setPending(null)} />
-    </Tabs>
+    </>
   );
 }

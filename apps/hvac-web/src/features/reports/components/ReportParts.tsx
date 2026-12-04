@@ -286,7 +286,7 @@ export function SavingsPanel({ siteId, totals, note, footer }: {
   const rate = totals ? siteSavingsRate(totals) : null;
   return (
     <Panel role="region" aria-label="节能成效" className="break-inside-avoid">
-      <PanelHeader title="节能成效" caption={note} action={<PanelLink to="/energy-analysis/savings" search={{ site: siteId }}>节能项目</PanelLink>} />
+      <PanelHeader title="节能成效" caption={note} action={<PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'verified' }}>已核实措施</PanelLink>} />
       <div className="flex flex-1 flex-col gap-3 px-4 pt-3 pb-4">
         {totals === null ? <Skeleton className="h-11" /> : (
           <dl className="flex flex-wrap gap-x-6 gap-y-3">

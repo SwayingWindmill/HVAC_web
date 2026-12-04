@@ -1,6 +1,6 @@
 # Energy optimization
 
-The `/energy-analysis/optimization` route opens on `当前建议` with two sections: `减台与辅机停机` (stop a chiller the others can cover, every chiller during the schedule's off hours, or a pump or tower still running for a stopped chiller, each confirmed by a person) and `供水温度优化` (chilled-water supply temperature reset recommendations, dispatched as setpoint commands or manual adjustment work orders). `模型与负荷分析` inspects chiller COP shadow evaluations.
+The `候选建议` tab of `/energy-analysis/conservation` (`?tab=candidates`; the old `/energy-analysis/optimization` redirects there) lists every candidate in `候选建议列表` (status `待处理` / `已下发 · 待登记` / `已登记为措施`) with the right column `选中的候选` (a four-step `进度` list, evidence links, `登记为措施…` prefilled from the candidate). Under it sit two cards: `减台与辅机停机` (stop a chiller the others can cover, every chiller during the schedule's off hours, or a pump or tower still running for a stopped chiller, each confirmed by a person) and `当前建议` (chilled-water supply temperature reset, dispatched as a setpoint command or a manual adjustment work order). `模型与负荷分析 ›` opens `?view=analysis` with the chiller COP shadow evaluations. `自动控制授权` and the 30-minute monitors sit in the collapsed `设置` panel at the bottom.
 
 ## Sub-features
 
@@ -15,7 +15,7 @@ The `/energy-analysis/optimization` route opens on `当前建议` with two secti
 
 ## How to get to it (user POV)
 
-- Click `节能` → `优化建议` in the sidebar, or open `/energy-analysis/optimization?site=<SITE_ID>`.
+- Click `能源` → `节能` in the sidebar (opens `候选建议`), or open `/energy-analysis/conservation?site=<SITE_ID>&tab=candidates`.
 
 ## Driving it with Playwright
 
@@ -25,7 +25,7 @@ Preconditions:
 
 - **Staging.** With an idle-tower recommendation for `CT-01` and a `ASSET_CONTROL_LOCKED` diagnostic for `CWP-01`, assert the row, the paused line and that no `MANUAL` text renders; confirm with a code and assert the submitted body carries `verificationCode`.
 - **Supply temperature.** Trigger `生成建议` without `nextRecommendation` to assert the prerequisite `alert`; then set `gateway.nextRecommendation = fixture('optimization-latest.json')`, assert `当前建议`, `预计效果` and collapsed `前置与安全条件：6/6 就绪`, expand and check the shadow tab.
-- **Readiness gaps, auto-control lease, and monitors.** Set `gateway.optimizationPreparation` to `NOT_CALIBRATED` and `PENDING` to verify `响应系数还没标定` and `共享租户策略还没确认` appear while `减台与辅机停机` stays active; verify lease arming (validation bounds, `MFA_NOT_CONFIGURED` link to `/system?tab=users`, TOTP `246810` to `AUTO_WITH_LEASE`), `30 分钟执行监护` table (`DataTableBlock`) with translated Chinese trip reasons, and lease revocation back to `MANUAL_CONFIRM`.
+- **Readiness gaps, auto-control lease, and monitors.** Set `gateway.optimizationPreparation` to `NOT_CALIBRATED` and `PENDING` to verify `响应系数还没标定` and `共享租户策略还没确认` appear while `减台与辅机停机` stays active; click `设置` to expand the settings panel (again after every reload), then verify lease arming (validation bounds, `MFA_NOT_CONFIGURED` link to `/system?tab=users`, TOTP `246810` to `AUTO_WITH_LEASE`), `30 分钟执行监护` table (`DataTableBlock`) with translated Chinese trip reasons, and lease revocation back to `MANUAL_CONFIRM`.
 - **Proof.** Capture pass output and `1440×900` light/dark screenshots under `.scratch/verify/<slug>/`.
 
 ## Gotchas

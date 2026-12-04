@@ -47,8 +47,8 @@ This directory indexes user-facing verification journeys for HVAC Web across all
 - [Energy consumption](./energy-consumption.md) covers `/energy-analysis/consumption` period energy/COP/cost tabs, TOU breakdown, and scroll-stable hourly tables (`e2e/consumption.spec.ts`).
 - [Energy load](./energy-load.md) covers `/energy-analysis/load` quarter-hour demand KPIs, 24-hour load forecast curves/tables, daily peaks, and peak-demand billing status (`e2e/load.spec.ts`).
 - [Energy billing](./energy-billing.md) covers `/energy-analysis/billing` monthly budgets, utility settlement reconciliation, whole-building allocation, and 1440px layout (`e2e/billing.spec.ts`).
-- [Energy optimization](./energy-optimization.md) covers `/energy-analysis/optimization` recommendation runs, readiness progressive disclosure, command dispatch, and manual fallback (`e2e/optimization.spec.ts`).
-- [Energy savings](./energy-savings.md) covers `/energy-analysis/savings` measure registration in Site local time, baseline fit gates (`CV(RMSE)`), and verified avoided energy (`e2e/savings.spec.ts`).
+- [Energy optimization](./energy-optimization.md) covers the `候选建议` tab of `/energy-analysis/conservation` (recommendation runs, readiness progressive disclosure, command dispatch, and manual fallback) (`e2e/optimization.spec.ts`).
+- [Energy savings](./energy-savings.md) covers the `已批准` / `执行中` / `已核实` tabs of `/energy-analysis/conservation` (measure registration in Site local time, baseline fit gates (`CV(RMSE)`), and verified avoided energy) (`e2e/savings.spec.ts`).
 - [Energy reports](./energy-reports.md) covers `/reports` live current-month compilation, archived closed-month snapshots, and annual month-by-month tables (`e2e/reports.spec.ts`).
 - [Site benchmark](./site-benchmark.md) covers `/benchmark` cross-site plant COP, floor-area intensity, `CDD26` climate adjustment, and denied-site isolation (`e2e/benchmark.spec.ts`).
 

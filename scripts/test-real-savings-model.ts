@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures } from '../apps/hvac-web/src/features/savings/savings-model.ts';
+import { candidateStatus, candidateSteps, measureStage, measureSteps, measuresIn } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
 
 type Measure = Parameters<typeof measureActions>[0];
 type DayList = Parameters<typeof dayRows>[0];
@@ -124,4 +125,42 @@ test('payback runs on money saved so far and says how many months are left at th
   assert.equal(payback({ investmentCny: 10_000, totals: saved(12_000, 60) })?.share, 1);
   assert.equal(payback({ investmentCny: 10_000, totals: saved(0, 0) })?.monthsLeft, null);
   assert.equal(payback({ investmentCny: null, totals: saved(100, 3) }), null);
+});
+
+// 节能 page: each tab reads its own owner and status; saved energy only ever comes from a verified day.
+test('a measure sits in 已批准 while planned, 执行中 until a day is verified, 已核实 once one is', () => {
+  assert.equal(measureStage({ status: 'PLANNED', totals: totals(0) }), 'approved');
+  assert.equal(measureStage({ status: 'IMPLEMENTED', totals: totals(0) }), 'executing');
+  assert.equal(measureStage({ status: 'IMPLEMENTED', totals: totals(3) }), 'verified');
+  assert.equal(measureStage({ status: 'ENDED', totals: totals(6) }), 'verified');
+  // Ended before any day was verified: never counted as verified.
+  assert.equal(measureStage({ status: 'ENDED', totals: totals(0) }), 'executing');
+  const list = [{ status: 'PLANNED', totals: totals(0) }, { status: 'IMPLEMENTED', totals: totals(2) }] as const;
+  assert.equal(measuresIn(list, 'verified').length, 1);
+});
+
+test('a candidate is open until a command goes out, and registered once a measure cites that command', () => {
+  const measures = [{ id: 'm1', evidenceCommandId: 'c1' }];
+  assert.deepEqual(candidateStatus(null, measures), { status: 'open', measureId: null });
+  assert.deepEqual(candidateStatus('c2', measures), { status: 'sent', measureId: null });
+  assert.deepEqual(candidateStatus('c1', measures), { status: 'registered', measureId: 'm1' });
+  const steps = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', status: 'sent' });
+  assert.deepEqual(steps.map((step) => step.state), ['done', 'current', 'todo', 'todo']);
+  assert.equal(steps[1].note, '指令已下发，还没有登记为措施');
+});
+
+test("a measure's steps follow its own record: planned, implemented on a failed baseline, verified and ended", () => {
+  const base = {
+    status: 'PLANNED', evidence: '', evidenceCommandId: null, createdAt: '2026-10-01T00:00:00Z', plannedAt: '2026-10-02T00:00:00Z',
+    implementedAt: null, endedAt: null, baseline: null, totals: totals(0),
+  } as const;
+  assert.deepEqual(measureSteps(base).map((step) => step.state), ['done', 'done', 'current', 'todo']);
+  assert.equal(measureSteps(base)[0].note, '人工提出');
+  const untrusted = measureSteps({ ...base, status: 'IMPLEMENTED', implementedAt: '2026-10-02T00:00:00Z', baseline: { from: '', to: '', samples: 15, expectedHours: 336, model: null, trusted: false, reason: 'TOO_FEW_HOURS' } });
+  assert.equal(untrusted[3].note, '对比基线不可靠：对比基线期完整小时不足 72 小时');
+  assert.equal(untrusted[3].warning, true);
+  const ended = measureSteps({ ...base, status: 'ENDED', evidenceCommandId: 'c1', implementedAt: '2026-10-02T00:00:00Z', endedAt: '2026-10-09T00:00:00Z', totals: totals(6) });
+  assert.deepEqual(ended.map((step) => step.state), ['done', 'done', 'done', 'done']);
+  assert.equal(ended[0].note, '来自已执行的控制指令');
+  assert.equal(ended[3].note, '已核实 6 天 · 已结束');
 });

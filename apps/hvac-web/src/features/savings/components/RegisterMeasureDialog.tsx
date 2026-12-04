@@ -37,8 +37,19 @@ const MEASURE_KINDS = ['SETPOINT_RESET', 'CONTROL_SEQUENCE', 'EQUIPMENT_RETROFIT
 const optionalNumber = (value: string) => (value.trim() === '' ? undefined : Number(value));
 const nonNegative = (value: string) => value.trim() === '' || (Number.isFinite(Number(value)) && Number(value) >= 0) || '请填写不小于 0 的数字';
 
-export function RegisterMeasureDialog({ open, machines, onOpenChange, onRegistered }: {
+/** What a candidate fills in before the operator reviews it. */
+export interface MeasurePrefill {
+  readonly name: string;
+  readonly kind: MeasureKind;
+  readonly description: string;
+  readonly evidence: string;
+  /** The executed command that carried the candidate out, when one did. */
+  readonly evidenceCommandId: string | null;
+}
+
+export function RegisterMeasureDialog({ open, prefill, machines, onOpenChange, onRegistered }: {
   readonly open: boolean;
+  readonly prefill?: MeasurePrefill | null;
   /** The plant's machines, until the asset model loads null. */
   readonly machines: readonly Machine[] | null;
   readonly onOpenChange: (open: boolean) => void;
@@ -51,7 +62,7 @@ export function RegisterMeasureDialog({ open, machines, onOpenChange, onRegister
           <DialogTitle>登记节能措施</DialogTitle>
           <DialogDescription>登记后为“计划中”。实施时再确认实施时间，系统据此用实施前 14 天的数据算出对比基线。</DialogDescription>
         </DialogHeader>
-        <MeasureFields machines={machines} onCancel={() => onOpenChange(false)} onRegistered={(measure) => { onRegistered(measure); onOpenChange(false); }} />
+        <MeasureFields prefill={prefill ?? null} machines={machines} onCancel={() => onOpenChange(false)} onRegistered={(measure) => { onRegistered(measure); onOpenChange(false); }} />
       </DialogContent>
     </Dialog>
   );
@@ -59,7 +70,8 @@ export function RegisterMeasureDialog({ open, machines, onOpenChange, onRegister
 
 // Mounts with each opening, so a new form is planned for the time it was opened and
 // keeps what the operator types however long they take.
-function MeasureFields({ machines, onCancel, onRegistered }: {
+function MeasureFields({ prefill, machines, onCancel, onRegistered }: {
+  readonly prefill: MeasurePrefill | null;
   readonly machines: readonly Machine[] | null;
   readonly onCancel: () => void;
   readonly onRegistered: (measure: Measure) => void;
@@ -67,8 +79,9 @@ function MeasureFields({ machines, onCancel, onRegistered }: {
   const { site, principal } = siteRoute.useRouteContext();
   const form = useForm<MeasureForm>({
     defaultValues: {
-      name: '', kind: 'SETPOINT_RESET', plannedAt: siteInputValue(new Date(), site.timezone),
-      description: '', investmentCny: '', expectedAnnualKWh: '', evidence: '', evidenceCommandId: NO_COMMAND, boundary: PLANT_METER,
+      name: prefill?.name ?? '', kind: prefill?.kind ?? 'SETPOINT_RESET', plannedAt: siteInputValue(new Date(), site.timezone),
+      description: prefill?.description ?? '', investmentCny: '', expectedAnnualKWh: '', evidence: prefill?.evidence ?? '',
+      evidenceCommandId: prefill?.evidenceCommandId ?? NO_COMMAND, boundary: PLANT_METER,
     },
   });
   const register = useMutation({
