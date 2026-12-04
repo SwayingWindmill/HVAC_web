@@ -2,14 +2,17 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { AlertCircle, ChevronRight, Lock, PackageOpen, RefreshCw } from 'lucide-react';
+import { PageHeader } from '@/blocks/page-header';
 import { Panel } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
 import { DataFreshness } from '@/components/hvac/data-freshness';
-import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
+import { PageSkeleton, type BigNumber, type PageSkeletonProps } from '@/components/hvac/page-skeleton';
 import type { PageStatusTone } from '@/components/hvac/page-skeleton-model';
+import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sparkline } from '@/components/ui/sparkline';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { activeLocks, siteControlStateQuery } from '@/features/control/control-state';
 import { DataGapBanner } from '@/features/data-gaps/DataGapBanner';
 import { dataGapsKeys } from '@/features/data-gaps/query';
@@ -17,19 +20,25 @@ import { formatDecimal } from '@/lib/operator-format';
 import { buildHydraulicSchematic } from '../hydraulic-schematic-model';
 import { copUncertaintyText, coolingUncertaintyText, equipmentStatus, findPlantUnit, PLANT_CATEGORY_LABELS, plantReading, probeOffsetText, type PlantReading, type PlantView } from '../plant-model';
 import { copSeries, COOLING_KEY, POWER_KEY } from '../plant-trend';
-import { plantIssues, powerSplit, type PlantIssue } from '../process-flow-model';
+import { plantIssues, type PlantIssue } from '../process-flow-model';
 import { useRealtimePlant } from '../use-realtime-plant';
 import { usePlantHistory } from '../use-plant-history';
 import { LiveIndicator } from '../device-presentation';
 import { ParallelBranchesPanel } from './ParallelBranchesPanel';
 import { PlantProcessFlow } from './PlantProcessFlow';
-import { OutdoorCard, PowerSplitCard } from './PlantSideCards';
+import { EnergyUseLink, OutdoorCard } from './PlantSideCards';
 import { PlantTrendPanel, type TrendWindow } from './PlantTrendPanel';
 import { RecentEvents } from './RecentEventsPanel';
 
 const LazyDeviceInspector = lazy(() =>
   import('../../systems-devices/components/DeviceInspector').then((mod) => ({ default: mod.DeviceInspector })),
 );
+// The 3D stack loads only when someone switches to 三维 (docs/specs/digital-twin.md 性能).
+const LazyDigitalTwin = lazy(() =>
+  import('../../digital-twin/components/DigitalTwinWorkspace').then((mod) => ({ default: mod.DigitalTwinWorkspace })),
+);
+
+const VIEW_SELECTED = 'data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary';
 
 const pageRoute = getRouteApi('/_app/_site/operations/realtime');
 const siteRoute = getRouteApi('/_app/_site');
@@ -86,16 +95,104 @@ function statusRow(issues: readonly PlantIssue[], onInspect: (deviceId: string) 
   };
 }
 
+type RealtimeView = 'flow' | '3d';
+
+/**
+ * 实时运行: one header over two views of the same plant, the 流程图 and the 三维 scene (?view=3d). The page
+ * holds the realtime session itself, so switching views reuses the Snapshot instead of fetching it again.
+ */
 export function RealtimeWorkspace() {
   const { principal } = siteRoute.useRouteContext();
-  const { site, plant, mode, registry, current, currentUnavailable, refresh } = useRealtimePlant();
+  const { site, plant, mode, refresh } = useRealtimePlant();
   const queryClient = useQueryClient();
   const search = pageRoute.useSearch();
   const navigate = useNavigate({ from: '/operations/realtime' });
-  const loading = registry.isPending || (current.isPending && current.fetchStatus !== 'idle');
   const equipment = equipmentStatus(plant);
   const controlState = useQuery(siteControlStateQuery(site.id));
   const locks = useMemo(() => activeLocks(controlState.data), [controlState.data]);
+  const canSeeScene = principal.authorization.capabilities.includes('asset.read');
+  const view: RealtimeView = search.view === '3d' && canSeeScene ? '3d' : 'flow';
+  const switchView = (next: RealtimeView) => void navigate({
+    search: (previous) => ({ ...previous, view: next === '3d' ? '3d' : undefined, inspect: undefined }),
+    replace: true,
+  });
+
+  const header: PageSkeletonProps['header'] = {
+    title: '实时运行',
+    description: (
+      <span className="flex flex-wrap items-center gap-x-1.5">
+        <DataFreshness observedAt={plant.latestSampleAt} refreshIntervalMs={REFRESH_INTERVAL_MS} timeZone={site.timezone} />
+        <span aria-hidden="true">·</span>
+        <span>本页只看不控，操作请到</span>
+        <Link to="/operations/control" search={{ site: site.id }} className="font-medium text-primary hover:underline">运行控制</Link>
+      </span>
+    ),
+    meta: <LiveIndicator mode={mode} />,
+    actions: (
+      <>
+        {canSeeScene ? (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={view}
+            onValueChange={(next) => {
+              if (next === 'flow' || next === '3d') switchView(next);
+            }}
+            aria-label="视图"
+          >
+            <ToggleGroupItem value="flow" className={VIEW_SELECTED}>流程图</ToggleGroupItem>
+            <ToggleGroupItem value="3d" className={VIEW_SELECTED}>三维</ToggleGroupItem>
+          </ToggleGroup>
+        ) : null}
+        {equipment.total > 0 ? (
+          <Button variant="ghost" asChild className="text-secondary-foreground">
+            <Link to="/operations/systems-devices" search={{ site: site.id }}>
+              主要设备 {equipment.running} / {equipment.total} 运行
+              <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : null}
+        {locks.size > 0 ? (
+          <Button variant="ghost" asChild className="text-secondary-foreground">
+            <Link to="/operations/control" search={{ site: site.id }}>
+              <Lock className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+              {locks.size} 台锁定
+              <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : null}
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="刷新"
+          title="刷新"
+          onClick={() => { refresh(); void queryClient.invalidateQueries({ queryKey: dataGapsKeys.site(site.id) }); }}
+        >
+          <RefreshCw aria-hidden="true" />
+        </Button>
+      </>
+    ),
+  };
+
+  if (view === '3d') {
+    return (
+      <Main fixed>
+        <PageHeader {...header} />
+        <Suspense fallback={<Skeleton className="min-h-[600px] flex-1 rounded-xl" />}>
+          <LazyDigitalTwin />
+        </Suspense>
+      </Main>
+    );
+  }
+  return <PlantFlowView header={header} locks={locks} />;
+}
+
+function PlantFlowView({ header, locks }: { readonly header: PageSkeletonProps['header']; readonly locks: ReturnType<typeof activeLocks> }) {
+  const { principal } = siteRoute.useRouteContext();
+  const { site, plant, registry, current, currentUnavailable } = useRealtimePlant();
+  const search = pageRoute.useSearch();
+  const navigate = useNavigate({ from: '/operations/realtime' });
+  const loading = registry.isPending || (current.isPending && current.fetchStatus !== 'idle');
   const lockedAssetIds = useMemo(() => new Set(locks.keys()), [locks]);
   const inspected = findPlantUnit(plant, search.inspect);
   const [inspectorMounted, setInspectorMounted] = useState(() => Boolean(search.inspect));
@@ -120,7 +217,6 @@ export function RealtimeWorkspace() {
   );
   const schematic = useMemo(() => buildHydraulicSchematic(plant), [plant]);
   const issues = useMemo(() => plantIssues(plant, schematic.anomalies), [plant, schematic.anomalies]);
-  const split = useMemo(() => powerSplit(plant), [plant]);
   const ready = !loading && plant.devices.length > 0;
   const probeNote = probeOffsetText(plant);
 
@@ -133,48 +229,7 @@ export function RealtimeWorkspace() {
 
   return (
     <PageSkeleton
-      header={{
-        title: '实时运行',
-        description: (
-          <span className="flex flex-wrap items-center gap-x-1.5">
-            <DataFreshness observedAt={plant.latestSampleAt} refreshIntervalMs={REFRESH_INTERVAL_MS} timeZone={site.timezone} />
-            <span aria-hidden="true">·</span>
-            <span>本页只看不控，操作请到</span>
-            <Link to="/operations/control" search={{ site: site.id }} className="font-medium text-primary hover:underline">运行控制</Link>
-          </span>
-        ),
-        meta: <LiveIndicator mode={mode} />,
-        actions: (
-          <>
-            {equipment.total > 0 ? (
-              <Button variant="ghost" asChild className="text-secondary-foreground">
-                <Link to="/operations/systems-devices" search={{ site: site.id }}>
-                  主要设备 {equipment.running} / {equipment.total} 运行
-                  <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden="true" />
-                </Link>
-              </Button>
-            ) : null}
-            {locks.size > 0 ? (
-              <Button variant="ghost" asChild className="text-secondary-foreground">
-                <Link to="/operations/control" search={{ site: site.id }}>
-                  <Lock className="size-3.5 text-subtle-foreground" aria-hidden="true" />
-                  {locks.size} 台锁定
-                  <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden="true" />
-                </Link>
-              </Button>
-            ) : null}
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="刷新"
-              title="刷新"
-              onClick={() => { refresh(); void queryClient.invalidateQueries({ queryKey: dataGapsKeys.site(site.id) }); }}
-            >
-              <RefreshCw aria-hidden="true" />
-            </Button>
-          </>
-        ),
-      }}
+      header={header}
       status={ready ? statusRow(issues, handleInspect) : undefined}
       metrics={metrics}
       asideFrom="6xl"
@@ -229,7 +284,7 @@ export function RealtimeWorkspace() {
       )}
       aside={ready ? (
         <>
-          {split ? <PowerSplitCard split={split} /> : null}
+          <EnergyUseLink siteId={site.id} />
           <OutdoorCard
             dryBulb={schematic.ambient.outdoorDryBulb}
             wetBulb={schematic.ambient.outdoorWetBulb}

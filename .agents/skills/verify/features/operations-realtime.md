@@ -1,6 +1,6 @@
 # Operations realtime
 
-The `/operations/realtime` route presents the plant's live COP, total power, instantaneous cooling load and chilled supply/return as a big-number strip, the `冷站流程` process diagram (condenser and chilled-water loops with pipe readings and grouped equipment tiles), the power split, outdoor air, recent events, and the quarter-hour `制冷量与功率` trend.
+The `/operations/realtime` route presents the plant's live COP, total power, instantaneous cooling load and chilled supply/return as a big-number strip, the `冷站流程` process diagram (condenser and chilled-water loops with pipe readings and grouped equipment tiles), a one-line link to 能耗分析 for the power breakdown, outdoor air, recent events, and the quarter-hour `制冷量与功率` trend. A `流程图 / 三维` toggle in the header switches to the 3D scene (`?view=3d`, see `operations-digital-twin.md`).
 
 ## Sub-features
 

@@ -440,7 +440,7 @@ export function TwinLoop({ title, flow, nodes, difference, siteId }: {
       <Link to="/operations/realtime" search={{ site: siteId }} className="m-2 flex w-[138px] shrink-0 flex-col gap-1 rounded-lg border border-divider bg-muted px-3 py-2.5 outline-none hover:border-input-hover focus-visible:border-ring @[1120px]/twin:w-[170px]">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Thermometer className="size-3.5" aria-hidden="true" />供回水温差</span>
         <span className="text-xl leading-[26px] font-semibold"><Value value={difference} unit="°C" /></span>
-        <span className="flex items-center text-xs font-medium text-primary">实时运行<ChevronRight className="ml-auto size-3.5" aria-hidden="true" /></span>
+        <span className="flex items-center text-xs font-medium text-primary">看流程图<ChevronRight className="ml-auto size-3.5" aria-hidden="true" /></span>
       </Link>
     </section>
   );

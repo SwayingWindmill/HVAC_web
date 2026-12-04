@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   Bell,
-  Box,
   CalendarCheck2,
   CalendarClock,
   FileText,
@@ -70,7 +69,6 @@ export const APP_NAVIGATION_CONFIG: readonly AppNavigationGroup[] = [
       { id: 'operations-realtime', title: '实时运行', path: '/operations/realtime', icon: Activity, requiredCapabilities: ['site.read'], anyCapabilities: ['telemetry.snapshot.read', 'telemetry.batch.read'] },
       { id: 'operations-trends', title: '历史趋势', path: '/operations/trends', icon: TrendingUp, requiredCapabilities: ['site.read', 'telemetry.history.read'] },
       { id: 'operations-systems-devices', title: '设备', path: '/operations/systems-devices', icon: ServerCog, requiredCapabilities: ['site.read', 'device.list'] },
-      { id: 'operations-digital-twin', title: '数字孪生', path: '/operations/digital-twin', icon: Box, requiredCapabilities: ['site.read', 'asset.read'] },
     ],
   },
   {

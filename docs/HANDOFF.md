@@ -11,7 +11,7 @@
 | 分组 | 页面 | 数据从哪来 |
 | --- | --- | --- |
 | 总览 | `/overview` | 能耗、冷站实时运行、告警、故障诊断、工单、优化建议、电价、关键点位数据缺口提示条（`GET /api/v1/sites/{siteId}/data-gaps`，与能耗分析、实时运行、能源报告共用，有中断时直达电表数据核对，#799） |
-| 运行 | 实时运行、历史趋势（`/operations/trends`）、运行计划（`/operations/schedules`）、设备、数字孪生（`/operations/digital-twin`） | 遥测快照与推送、设备登记与历史（1 分钟 / 5 分钟 / 15 分钟 / 按小时 / 按日汇总）、告警重叠窗口、控制指令；运行计划由登记模块保存每周供冷窗口与全天例外，核查停机窗口内的计划外开机并创建现场核查工单（目标供水温度仅作交接参考，`docs/specs/operating-schedule.md`）；数字孪生末端楼宇布局存放在登记模块 `Site.buildingPlan`（`core_registry.sites.building_plan`，由站点清单 `deploy/sites/<站点>.site.json` 经 `site-onboarding.mjs` 写入，目前只有松雅轩，规格 `docs/specs/digital-twin.md`） |
+| 运行 | 实时运行、历史趋势（`/operations/trends`）、运行计划（`/operations/schedules`）、设备（数字孪生是实时运行的三维视图 `/operations/realtime?view=3d`） | 遥测快照与推送、设备登记与历史（1 分钟 / 5 分钟 / 15 分钟 / 按小时 / 按日汇总）、告警重叠窗口、控制指令；运行计划由登记模块保存每周供冷窗口与全天例外，核查停机窗口内的计划外开机并创建现场核查工单（目标供水温度仅作交接参考，`docs/specs/operating-schedule.md`）；数字孪生末端楼宇布局存放在登记模块 `Site.buildingPlan`（`core_registry.sites.building_plan`，由站点清单 `deploy/sites/<站点>.site.json` 经 `site-onboarding.mjs` 写入，目前只有松雅轩，规格 `docs/specs/digital-twin.md`） |
 | 能源 | 能耗分析（含「用电去向」总表和分表，以及含负荷预测的「用电负荷」页签）、电费账单（`/energy-analysis/billing`） | 能耗序列（Cube）、设备统计、站点电价、负荷预测；电费账单由登记模块保存月度预算与两部制结算电费单（专变核对或整栋总表分摊，确认归档后在能源报告旁路展示，`docs/specs/electricity-billing.md`） |
 | 能源 | 优化建议（`/energy-analysis/optimization`） | 预测每小时 `:07` 跑，优化每小时 `:20` 跑（可手动触发）；「当前建议」按有无可写供水温度设定点走控制审批或创建人工调温工单，「模型与负荷分析」只读查询冷机 COP 影子评估与 24 小时负荷预测（`docs/specs/optimization-workspace.md`、`docs/specs/chiller-cop-model.md`） |
 | 能源 | 节能项目（`/energy-analysis/savings`） | `mv-service`：节能措施、固定基线、已验证日（ADR 0021） |
