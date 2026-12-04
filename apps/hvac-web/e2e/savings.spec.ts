@@ -6,7 +6,7 @@ const MEASURES = `/api/v1/sites/${SITE_ID}/savings/measures`;
 
 test('a measure is registered on the Site clock and implemented, and a baseline too thin to fit says so instead of verifying', async ({ page, gateway }) => {
   await page.goto(`/energy-analysis/savings?site=${SITE_ID}`);
-  await expect(page).toHaveURL(new RegExp('/energy-analysis/conservation\?.*tab=verified'));
+  await expect(page).toHaveURL(/\/energy-analysis\/conservation\?.*tab=verified/);
   await expect(page.getByText('还没有核实过节电的措施', { exact: false })).toBeVisible();
   await expect(page.getByRole('region', { name: '本月节能成效' })).toHaveCount(0);
 
