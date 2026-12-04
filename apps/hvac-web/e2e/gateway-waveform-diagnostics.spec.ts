@@ -28,8 +28,9 @@ test('high-frequency waveform capture workbench and gateway drawer remote diagno
   await page.setViewportSize({ width: 1440, height: 900 });
   gateway.principalOverride = grantDeviceWritePrincipal();
 
-  // 1. Open /operations/diagnostics & switch to 高频波形抓拍 view
+  // 1. The old diagnostics waveform link lands on 规则与策略 › 波形抓拍规则
   await page.goto(`/operations/diagnostics?site=${SITE_ID}&view=waveforms`);
+  await expect(page).toHaveURL(/\/settings\/rules\?.*section=waveforms/);
   await expect(page.getByRole('region', { name: '高频波形触发规则' })).toBeVisible();
   await expect(page.getByRole('list', { name: '波形触发规则列表' })).toContainText('冷冻水供温突变监测');
 

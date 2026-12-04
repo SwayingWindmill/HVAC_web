@@ -1,16 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { ArrowLeft, ChevronRight, Lightbulb, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Lightbulb, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
 import type { AutoControlConfirmationMode } from '@/api/generated/platformGateway.gen';
-import { Panel } from '@/blocks/panel';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { MainWithAside, PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { TabsContent } from '@/components/ui/tabs';
@@ -21,7 +20,6 @@ import { activeLocks, siteControlStateQuery, type SiteControlMode } from '@/feat
 import { useRealtimePlant } from '@/features/operations/realtime/use-realtime-plant';
 import { siteAutoControlLeaseQuery } from '@/features/optimization/auto-control-api';
 import { resolveAutoControlExecutionMode } from '@/features/optimization/auto-control-model';
-import { AutoControlPanel } from '@/features/optimization/components/AutoControlPanel';
 import { OptimizationAnalysisTab } from '@/features/optimization/components/OptimizationAnalysisTab';
 import { OptimizationProposalPanel, type AuxiliaryControlBinding } from '@/features/optimization/components/OptimizationProposalPanel';
 import { ReadinessDisclosure } from '@/features/optimization/components/OptimizationReadinessDisclosure';
@@ -93,7 +91,6 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
   const queryClient = useQueryClient();
   const capabilities = principal.authorization.capabilities;
   const canReadSite = capabilities.includes('site.read');
-  const canManageLease = capabilities.includes('schedule.manage');
   const canListWorkOrders = capabilities.includes('work-order.list');
   const canCreateWorkOrder = capabilities.includes('work-order.create');
   const now = useNow(30_000);
@@ -517,7 +514,6 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
                   timeZone={site.timezone}
                   recommendation={recommendation}
                   active
-                  canManageControl={canManageLease}
                 />
               </section>
             ) : (
@@ -530,28 +526,9 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
         )}
         breakdown={analysis ? undefined : <ReadinessDisclosure readiness={readiness} recommendation={recommendation} />}
         detail={analysis ? undefined : (
-          <Collapsible>
-            <Panel>
-              <CollapsibleTrigger asChild>
-                <button type="button" className="group flex h-12 items-center gap-2 px-4 text-left text-title font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft">
-                  <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
-                  设置
-                  <span className="text-xs font-normal text-muted-foreground">自动控制授权、执行后 30 分钟跟踪</span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div id="auto-control" className="border-t border-divider p-4">
-                  <AutoControlPanel
-                    siteId={site.id}
-                    timeZone={site.timezone}
-                    csrfToken={principal.session.csrfToken}
-                    canRead={canReadSite}
-                    canManage={canManageLease}
-                  />
-                </div>
-              </CollapsibleContent>
-            </Panel>
-          </Collapsible>
+          <div>
+            <PanelLink to="/settings/rules" search={{ site: site.id, section: 'optimization' }}>自动控制授权已移到 规则与策略</PanelLink>
+          </div>
         )}
       />
 

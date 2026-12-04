@@ -21,7 +21,7 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
     },
   };
 
-  await page.goto(`/system?tab=governance&section=alarm-templates&site=${SITE_ID}`);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=alarm-templates`);
   await expect(page.getByText('跨站点告警规则基准模板库')).toBeVisible();
   await expect(page.getByRole('heading', { name: '冷机供水温度骤升基准模板' })).toBeVisible();
 
@@ -68,7 +68,7 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await page.goto(`/operations/alarms?site=${SITE_ID}&tab=rules`);
+  await page.goto(`/settings/rules?site=${SITE_ID}`);
   await expect(page.getByRole('table', { name: '正在生效的规则' })).toContainText('1 号冷机供水温度骤升');
   const slopeRuleRow = page.getByRole('table', { name: '正在生效的规则' })
     .getByRole('row')
@@ -111,12 +111,12 @@ test('read-only principal cannot rollout templates or reset site rule drift (403
     },
   };
 
-  await page.goto(`/system?tab=governance&section=alarm-templates&site=${SITE_ID}`);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=alarm-templates`);
   await expect(page.getByText('跨站点告警规则基准模板库')).toBeVisible();
   await expect(page.getByRole('button', { name: '新建基准模板' })).toBeDisabled();
   await expect(page.getByRole('button', { name: '发布新版本' })).toBeDisabled();
 
-  await page.goto(`/operations/alarms?site=${SITE_ID}&tab=rules`);
+  await page.goto(`/settings/rules?site=${SITE_ID}`);
   await page.getByRole('button', { name: '模板偏离核对' }).click();
   await expect(page.getByRole('button', { name: '重置为模板默认值' })).toBeDisabled();
   await page.keyboard.press('Escape');
