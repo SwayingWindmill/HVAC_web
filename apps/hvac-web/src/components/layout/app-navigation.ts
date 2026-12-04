@@ -6,7 +6,6 @@ import {
   CalendarCheck2,
   CalendarClock,
   FileText,
-  Gauge,
   LayoutDashboard,
   Leaf,
   Lightbulb,
@@ -94,7 +93,6 @@ export const APP_NAVIGATION_CONFIG: readonly AppNavigationGroup[] = [
     section: 'main',
     items: [
       { id: 'analytics-consumption', title: '能耗分析', path: '/energy-analysis/consumption', icon: LineChart, requiredCapabilities: ['site.read'] },
-      { id: 'analytics-load', title: '用电负荷', path: '/energy-analysis/load', icon: Gauge, requiredCapabilities: ['site.read'] },
       { id: 'analytics-billing', title: '电费账单', path: '/energy-analysis/billing', icon: Receipt, requiredCapabilities: ['site.read'] },
       { id: 'analytics-optimization', title: '优化建议', path: '/energy-analysis/optimization', icon: Lightbulb, requiredCapabilities: ['site.read'] },
       { id: 'analytics-savings', title: '节能项目', path: '/energy-analysis/savings', icon: Leaf, requiredCapabilities: ['site.read'] },
