@@ -58,8 +58,8 @@ test('leaving system management with an unsaved registry import asks before drop
   await expect(page).toHaveURL(/tab=registry/);
   await expect(source).toHaveValue('{"draft": true}');
 
-  // Away from its pages the 运维 group is folded; open it to reach 告警.
-  await page.getByRole('button', { name: '运维，展开', exact: true }).click();
+  // Away from its pages the 处置 group is folded; open it to reach 告警.
+  await page.getByRole('button', { name: '处置，展开', exact: true }).click();
   await page.getByRole('link', { name: '告警', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toContainText('站点与设备登记管理');
   await page.getByRole('alertdialog').getByRole('button', { name: '继续编辑', exact: true }).click();
@@ -442,7 +442,10 @@ test('shell sidebar and header skip alarm and work-order queries when capabiliti
   expect(alarmOrWorkOrderRequests).toEqual([]);
 
   const sidebar = page.locator('[data-sidebar="sidebar"]');
+  // 故障诊断 and 运行控制 keep the 处置 group a folded group even without alarms and work orders.
+  await sidebar.getByRole('button', { name: '处置，展开', exact: true }).click();
   await expect(sidebar.getByRole('link', { name: '故障诊断', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: '运行控制', exact: true })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: '告警', exact: true })).toHaveCount(0);
   await expect(sidebar.getByRole('link', { name: '工单', exact: true })).toHaveCount(0);
 

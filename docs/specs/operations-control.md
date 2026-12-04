@@ -1,6 +1,6 @@
 # 运行控制：控制方式、单机锁定、机组启停与高风险确认
 
-`/operations/control`（侧栏「运行控制」）。后端契约见 `cmd/energy-api/internal/gateway/control_exit.go`、`command.go` 和 `libs/commandmodel/model.go`。已实现。
+`/operations/control`（侧栏「处置」分组「运行控制」）。后端契约见 `cmd/energy-api/internal/gateway/control_exit.go`、`command.go` 和 `libs/commandmodel/model.go`。已实现。
 
 ## 页面上有什么
 

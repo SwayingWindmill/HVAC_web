@@ -10,6 +10,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -17,7 +18,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -326,9 +326,8 @@ export function AppSidebar({ className, onNavigate }: AppSidebarProps) {
   const visibleGroups = filterNavigationGroups(APP_NAVIGATION_CONFIG, capabilities, { sidebarOnly: true });
   const groups = (section: AppNavigationGroup['section']) => visibleGroups.filter((group) => group.section === section);
   const mainGroups = groups('main');
-  const controlGroups = groups('control');
-  const platformItems = groups('platform').flatMap((group) => group.items);
-
+  const configGroups = groups('config');
+  const configItems = configGroups.flatMap((group) => group.items);
   return (
     <Sidebar collapsible="icon" className={className}>
       <SidebarContent className="gap-0 px-2.5 pt-3.5">
@@ -343,42 +342,28 @@ export function AppSidebar({ className, onNavigate }: AppSidebarProps) {
             </SidebarMenu>
           </SidebarGroup>
         ) : null}
-        {mainGroups.length > 0 && controlGroups.length > 0 ? <SidebarSeparator className="mx-1.5 my-3 bg-divider" /> : null}
-        {controlGroups.length > 0 ? (
-          <SidebarGroup className="p-0">
-            <SidebarMenu>
-              {controlGroups.map((group) => (
-                <SinglePageItem
-                  key={group.id}
-                  group={group}
-                  count={counts[group.items[0].id]}
-                  hasWaitingAlarms={hasWaitingAlarms}
-                  currentPath={currentPath}
-                  link={link}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        ) : null}
       </SidebarContent>
       <SidebarFooter className="gap-1 px-2.5 pb-2.5">
-        {platformItems.length > 0 ? (
-          <SidebarMenu className="gap-0.5">
-            {platformItems.map((item) => {
-              const active = isNavActive(item.path, currentPath);
-              const Icon = item.icon;
-              return (
-                <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton asChild isActive={active} tooltip={item.title} className={cn(!active && 'h-[30px] font-normal text-muted-foreground')}>
-                    <a {...link(item)} aria-current={active ? 'page' : undefined}>
-                      <Icon aria-hidden="true" className="size-[15px]!" />
-                      <span>{item.title}</span>
-                    </a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
-          </SidebarMenu>
+        {configItems.length > 0 ? (
+          <SidebarGroup className="p-0">
+            <SidebarGroupLabel id="sidebar-config-label" className="h-6 px-2">{configGroups[0].label}</SidebarGroupLabel>
+            <SidebarMenu className="gap-0.5" aria-labelledby="sidebar-config-label">
+              {configItems.map((item) => {
+                const active = isNavActive(item.path, currentPath);
+                const Icon = item.icon;
+                return (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={item.title} className={cn(!active && 'h-[30px] font-normal text-muted-foreground')}>
+                      <a {...link(item)} aria-current={active ? 'page' : undefined}>
+                        <Icon aria-hidden="true" className="size-[15px]!" />
+                        <span>{item.title}</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroup>
         ) : null}
         <SidebarControls />
       </SidebarFooter>
