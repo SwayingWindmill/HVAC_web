@@ -45,7 +45,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
 
   return (
     <Panel role="region" aria-label="节能成效" className="shrink-0">
-      <PanelHeader title="节能" action={<PanelLink to="/energy-analysis/savings" search={{ site: siteId }}>节能项目</PanelLink>} />
+      <PanelHeader title="节能" action={<PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'verified' }}>已核实措施</PanelLink>} />
 
       <div className="flex flex-col gap-1 px-4 pt-3 pb-3.5">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -76,7 +76,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
         <p className="px-4 py-3 text-xs text-muted-foreground">优化建议暂不可用</p>
       ) : recommendation ? (
         <Link
-          to="/energy-analysis/optimization"
+          to="/energy-analysis/conservation"
           search={{ site: siteId }}
           className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-divider px-4 py-3 outline-none hover:bg-accent focus-visible:bg-accent"
         >
@@ -96,7 +96,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
           </span>
         </Link>
       ) : (
-        <Link to="/energy-analysis/optimization" search={{ site: siteId }} className="block px-4 py-3 text-xs text-muted-foreground hover:text-foreground hover:underline">
+        <Link to="/energy-analysis/conservation" search={{ site: siteId }} className="block px-4 py-3 text-xs text-muted-foreground hover:text-foreground hover:underline">
           暂无建议，请先生成
         </Link>
       )}
@@ -104,7 +104,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
       <SectionTitle
         title="措施"
         count={measures.data ? reporting.length : undefined}
-        action={<PanelLink to="/energy-analysis/savings" search={{ site: siteId }}>登记措施</PanelLink>}
+        action={<PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'approved' }}>登记措施</PanelLink>}
       />
       {measures.isPending ? <div className="p-4"><Skeleton className="h-10" /></div> : reporting.length === 0 ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">没有在统计的措施</p>
@@ -113,8 +113,8 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
           {reporting.slice(0, MEASURE_LIMIT).map((measure) => (
             <li key={measure.id} className="border-b border-divider last:border-b-0">
               <Link
-                to="/energy-analysis/savings"
-                search={{ site: siteId, inspect: measure.id }}
+                to="/energy-analysis/conservation"
+                search={{ site: siteId, measure: measure.id }}
                 className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 outline-none hover:bg-accent focus-visible:bg-accent"
               >
                 <span className="truncate text-sm font-semibold">{measure.name}</span>
@@ -131,7 +131,7 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
       {reporting.length > MEASURE_LIMIT ? (
         <div className="flex items-center justify-between border-t border-divider px-4 py-2.5 text-xs text-muted-foreground">
           还有 {reporting.length - MEASURE_LIMIT} 项
-          <PanelLink to="/energy-analysis/savings" search={{ site: siteId }}>全部措施</PanelLink>
+          <PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'verified' }}>全部措施</PanelLink>
         </div>
       ) : null}
     </Panel>

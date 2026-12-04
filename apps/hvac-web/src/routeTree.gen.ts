@@ -19,6 +19,7 @@ import { Route as AppSiteOverviewRouteImport } from './routes/_app._site.overvie
 import { Route as AppSiteReportsRouteImport } from './routes/_app._site.reports'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app.settings.integrations'
 import { Route as AppSiteEnergyAnalysisBillingRouteImport } from './routes/_app._site.energy-analysis.billing'
+import { Route as AppSiteEnergyAnalysisConservationRouteImport } from './routes/_app._site.energy-analysis.conservation'
 import { Route as AppSiteEnergyAnalysisConsumptionRouteImport } from './routes/_app._site.energy-analysis.consumption'
 import { Route as AppSiteEnergyAnalysisLoadRouteImport } from './routes/_app._site.energy-analysis.load'
 import { Route as AppSiteEnergyAnalysisOptimizationRouteImport } from './routes/_app._site.energy-analysis.optimization'
@@ -81,6 +82,12 @@ const AppSiteEnergyAnalysisBillingRoute =
   AppSiteEnergyAnalysisBillingRouteImport.update({
     id: '/energy-analysis/billing',
     path: '/energy-analysis/billing',
+    getParentRoute: () => AppSiteRoute,
+  } as any)
+const AppSiteEnergyAnalysisConservationRoute =
+  AppSiteEnergyAnalysisConservationRouteImport.update({
+    id: '/energy-analysis/conservation',
+    path: '/energy-analysis/conservation',
     getParentRoute: () => AppSiteRoute,
   } as any)
 const AppSiteEnergyAnalysisConsumptionRoute =
@@ -174,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppSiteReportsRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/energy-analysis/billing': typeof AppSiteEnergyAnalysisBillingRoute
+  '/energy-analysis/conservation': typeof AppSiteEnergyAnalysisConservationRoute
   '/energy-analysis/consumption': typeof AppSiteEnergyAnalysisConsumptionRoute
   '/energy-analysis/load': typeof AppSiteEnergyAnalysisLoadRoute
   '/energy-analysis/optimization': typeof AppSiteEnergyAnalysisOptimizationRoute
@@ -198,6 +206,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AppSiteReportsRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/energy-analysis/billing': typeof AppSiteEnergyAnalysisBillingRoute
+  '/energy-analysis/conservation': typeof AppSiteEnergyAnalysisConservationRoute
   '/energy-analysis/consumption': typeof AppSiteEnergyAnalysisConsumptionRoute
   '/energy-analysis/load': typeof AppSiteEnergyAnalysisLoadRoute
   '/energy-analysis/optimization': typeof AppSiteEnergyAnalysisOptimizationRoute
@@ -225,6 +234,7 @@ export interface FileRoutesById {
   '/_app/_site/reports': typeof AppSiteReportsRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/_site/energy-analysis/billing': typeof AppSiteEnergyAnalysisBillingRoute
+  '/_app/_site/energy-analysis/conservation': typeof AppSiteEnergyAnalysisConservationRoute
   '/_app/_site/energy-analysis/consumption': typeof AppSiteEnergyAnalysisConsumptionRoute
   '/_app/_site/energy-analysis/load': typeof AppSiteEnergyAnalysisLoadRoute
   '/_app/_site/energy-analysis/optimization': typeof AppSiteEnergyAnalysisOptimizationRoute
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings/integrations'
     | '/energy-analysis/billing'
+    | '/energy-analysis/conservation'
     | '/energy-analysis/consumption'
     | '/energy-analysis/load'
     | '/energy-analysis/optimization'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings/integrations'
     | '/energy-analysis/billing'
+    | '/energy-analysis/conservation'
     | '/energy-analysis/consumption'
     | '/energy-analysis/load'
     | '/energy-analysis/optimization'
@@ -301,6 +313,7 @@ export interface FileRouteTypes {
     | '/_app/_site/reports'
     | '/_app/settings/integrations'
     | '/_app/_site/energy-analysis/billing'
+    | '/_app/_site/energy-analysis/conservation'
     | '/_app/_site/energy-analysis/consumption'
     | '/_app/_site/energy-analysis/load'
     | '/_app/_site/energy-analysis/optimization'
@@ -391,6 +404,13 @@ declare module '@tanstack/react-router' {
       path: '/energy-analysis/billing'
       fullPath: '/energy-analysis/billing'
       preLoaderRoute: typeof AppSiteEnergyAnalysisBillingRouteImport
+      parentRoute: typeof AppSiteRoute
+    }
+    '/_app/_site/energy-analysis/conservation': {
+      id: '/_app/_site/energy-analysis/conservation'
+      path: '/energy-analysis/conservation'
+      fullPath: '/energy-analysis/conservation'
+      preLoaderRoute: typeof AppSiteEnergyAnalysisConservationRouteImport
       parentRoute: typeof AppSiteRoute
     }
     '/_app/_site/energy-analysis/consumption': {
@@ -499,6 +519,7 @@ interface AppSiteRouteChildren {
   AppSiteOverviewRoute: typeof AppSiteOverviewRoute
   AppSiteReportsRoute: typeof AppSiteReportsRoute
   AppSiteEnergyAnalysisBillingRoute: typeof AppSiteEnergyAnalysisBillingRoute
+  AppSiteEnergyAnalysisConservationRoute: typeof AppSiteEnergyAnalysisConservationRoute
   AppSiteEnergyAnalysisConsumptionRoute: typeof AppSiteEnergyAnalysisConsumptionRoute
   AppSiteEnergyAnalysisLoadRoute: typeof AppSiteEnergyAnalysisLoadRoute
   AppSiteEnergyAnalysisOptimizationRoute: typeof AppSiteEnergyAnalysisOptimizationRoute
@@ -520,6 +541,8 @@ const AppSiteRouteChildren: AppSiteRouteChildren = {
   AppSiteOverviewRoute: AppSiteOverviewRoute,
   AppSiteReportsRoute: AppSiteReportsRoute,
   AppSiteEnergyAnalysisBillingRoute: AppSiteEnergyAnalysisBillingRoute,
+  AppSiteEnergyAnalysisConservationRoute:
+    AppSiteEnergyAnalysisConservationRoute,
   AppSiteEnergyAnalysisConsumptionRoute: AppSiteEnergyAnalysisConsumptionRoute,
   AppSiteEnergyAnalysisLoadRoute: AppSiteEnergyAnalysisLoadRoute,
   AppSiteEnergyAnalysisOptimizationRoute:

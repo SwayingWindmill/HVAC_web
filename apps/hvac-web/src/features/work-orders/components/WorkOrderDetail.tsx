@@ -271,7 +271,7 @@ export function WorkOrderDetail({ workOrderId, listed }: {
                       {sourceDevice.name}
                     </Link>
                   ) : optimizationSource ? (
-                    <Link to="/energy-analysis/optimization" search={{ site: site.id }} className="text-primary hover:underline">
+                    <Link to="/energy-analysis/conservation" search={{ site: site.id }} className="text-primary hover:underline">
                       查看优化建议
                     </Link>
                   ) : '人工创建'}

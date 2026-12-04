@@ -1,6 +1,6 @@
 # Energy savings
 
-The `/energy-analysis/savings` route registers energy conservation measures on Site time (`登记措施`), fits M&V baselines upon implementation (`确认实施并拟合基线`), checks baseline goodness-of-fit gates (`CV(RMSE)`, completeness), and tracks verified avoided kWh/cost.
+The `已批准` / `执行中` / `已核实` tabs of `/energy-analysis/conservation` (the old `/energy-analysis/savings` redirects to `?tab=verified`, keeping `inspect`) list the Site's energy conservation measures by stage: `已批准` is status `PLANNED`, `执行中` is implemented without a verified day (baseline untrusted or waiting for the first day), `已核实` has at least one verified day and alone carries saved energy (`本月节能成效` on top). `登记措施` registers on Site time; the right column `选中措施` shows the four-step `进度` and opens the measure sheet (`确认实施并计算基线`, baseline checks, daily results).
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ The `/energy-analysis/savings` route registers energy conservation measures on S
 
 ## How to get to it (user POV)
 
-- Click `节能` → `节能项目` in the sidebar, or open `/energy-analysis/savings?site=<SITE_ID>`.
+- Click `能源` → `节能` in the sidebar and pick a tab, or open `/energy-analysis/conservation?site=<SITE_ID>&tab=verified`.
 
 ## Driving it with Playwright
 
@@ -18,7 +18,7 @@ Preconditions:
 
 - Tier 1: run `CI=1 PLAYWRIGHT_PORT=5194 npm run web:e2e -- --workers=1 e2e/savings.spec.ts`.
 
-- **Register, implement, and inspect baseline fit.** On `/energy-analysis/savings?site=${SITE_ID}`, click `登记措施`, submit `冷冻水供水温度由 7 °C 提高到 8 °C`, click `确认实施` → `确认实施并拟合基线`, assert `对比基线的检验` table (`15 / 336（4%）`, `未拟合`), press `Escape`, and verify `节能措施列表` shows `对比基线不可靠`.
+- **Register, implement, and inspect baseline fit.** On `/energy-analysis/conservation?site=${SITE_ID}&tab=verified`, click `登记措施`, submit `冷冻水供水温度由 7 °C 提高到 8 °C`, click `确认实施` → `确认实施并拟合基线`, assert `对比基线的检验` table (`15 / 336（4%）`, `未拟合`), press `Escape`, switch to `执行中`, and verify the `执行中的措施` row shows `对比基线不可靠`.
 - **Proof.** Capture pass output and `1440×900` screenshot under `.scratch/verify/<slug>/`.
 
 ## Gotchas

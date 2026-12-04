@@ -8,7 +8,6 @@ import {
   FileText,
   LayoutDashboard,
   Leaf,
-  Lightbulb,
   LineChart,
   Plug,
   Receipt,
@@ -95,8 +94,7 @@ export const APP_NAVIGATION_CONFIG: readonly AppNavigationGroup[] = [
     items: [
       { id: 'analytics-consumption', title: '能耗分析', path: '/energy-analysis/consumption', icon: LineChart, requiredCapabilities: ['site.read'] },
       { id: 'analytics-billing', title: '电费账单', path: '/energy-analysis/billing', icon: Receipt, requiredCapabilities: ['site.read'] },
-      { id: 'analytics-optimization', title: '优化建议', path: '/energy-analysis/optimization', icon: Lightbulb, requiredCapabilities: ['site.read'] },
-      { id: 'analytics-savings', title: '节能项目', path: '/energy-analysis/savings', icon: Leaf, requiredCapabilities: ['site.read'] },
+      { id: 'analytics-conservation', title: '节能', path: '/energy-analysis/conservation', icon: Leaf, requiredCapabilities: ['site.read'] },
       { id: 'reports', title: '报告', path: '/reports', icon: FileText, requiredCapabilities: ['site.read'] },
       { id: 'benchmark', title: '站点对标', path: '/benchmark', icon: Trophy, scope: 'platform', requiredCapabilities: ['site.list'] },
     ],
