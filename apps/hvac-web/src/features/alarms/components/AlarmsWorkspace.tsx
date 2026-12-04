@@ -6,7 +6,6 @@ import { PanelLink } from '@/blocks/panel';
 import { PageSkeleton } from '@/components/hvac/page-skeleton';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDeviceNames } from '@/features/assets/use-device-names';
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback';
 import { useNow } from '@/hooks/use-now';
@@ -20,14 +19,12 @@ import {
   type AlarmListFilter,
 } from '../alarm-api';
 import { alarmPageStatus, alarmsByDevice, alarmsInWindow, meanTimeToClear } from '../alarm-history';
-import { siteAlarmRulesBundleQuery } from '../alarm-rules';
 import { sortAlarmsForOperators } from '../alarm-presentation';
 import { buildAlarmTimeline, mergeAlarms, timelineTicks } from '../alarm-timeline';
 import { useAlarmActions } from '../use-alarm-actions';
 import { AlarmDetailPane } from './AlarmDetailPane';
 import { AlarmNowPanel, type AlarmHistorySummary } from './AlarmNowPanel';
 import { AlarmQueueTable, type AlarmView } from './AlarmQueueTable';
-import { AlarmRulesTable } from './AlarmRulesTable';
 import { AlarmTimelinePanel } from './AlarmTimelinePanel';
 
 const siteRoute = getRouteApi('/_app/_site');
@@ -69,8 +66,6 @@ export function AlarmsWorkspace() {
   const deviceNames = useDeviceNames(site.id);
   const deviceName = useCallback((deviceId: string | null) => (deviceId ? deviceNames.get(deviceId) ?? '未登记设备' : '站点'), [deviceNames]);
   const myId = principal.principalId;
-  const capabilities = principal.authorization.capabilities;
-  const canManage = capabilities.includes('schedule.manage');
   const now = useNow(30_000);
   const { acknowledge, canCreateWorkOrder } = useAlarmActions();
   const [searchDraft, setSearchDraft] = useState(search.q ?? '');
@@ -80,8 +75,6 @@ export function AlarmsWorkspace() {
 
   const active = useQuery(activeAlarmsQuery(site.id));
   const history = useQuery(alarmHistoryQuery(site.id));
-  const rules = useQuery(siteAlarmRulesBundleQuery(site.id));
-  const showingRules = search.tab === 'rules';
   const filter = VIEW_FILTERS[view];
   const list = useInfiniteQuery({
     queryKey: alarmKeys.list(site.id, filter),
@@ -134,8 +127,7 @@ export function AlarmsWorkspace() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (
-        showingRules
-        || search.inspect
+        search.inspect
         || event.isComposing
         || event.keyCode === 229
         || event.metaKey
@@ -166,13 +158,13 @@ export function AlarmsWorkspace() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showingRules, search.inspect, alarms, cursorId, openAlarm, startWorkOrder, acknowledge.isPending, acknowledge.mutate, canCreateWorkOrder]);
+  }, [search.inspect, alarms, cursorId, openAlarm, startWorkOrder, acknowledge.isPending, acknowledge.mutate, canCreateWorkOrder]);
 
   const readingMore = filtered && hasNextPage && !isFetchNextPageError && loadedPages < FILTER_AUTO_PAGE_LIMIT;
   const counts: Partial<Record<AlarmView, number>> = active.data
     ? { active: activeItems.length, unack: waiting.length, suppressed: activeItems.filter((alarm) => Boolean(alarm.suppression)).length }
     : {};
-  const status = showingRules ? null : alarmPageStatus(active.data?.items, { pending: active.isPending, failed: active.isError });
+  const status = alarmPageStatus(active.data?.items, { pending: active.isPending, failed: active.isError });
   const top = windowed ? alarmsByDevice(windowed)[0] : undefined;
   const historySummary: AlarmHistorySummary | null = windowed ? {
     days,
@@ -182,7 +174,7 @@ export function AlarmsWorkspace() {
   } : null;
   const refreshAll = () => {
     setRefreshing(true);
-    void Promise.allSettled([active.refetch(), list.refetch(), history.refetch(), rules.refetch()]).then(() => setRefreshing(false));
+    void Promise.allSettled([active.refetch(), list.refetch(), history.refetch()]).then(() => setRefreshing(false));
   };
 
   return (
@@ -193,20 +185,7 @@ export function AlarmsWorkspace() {
           description: site.displayName,
           actions: (
             <>
-              {showingRules && canManage ? (
-                <PanelLink to="/system" search={{ tab: 'governance', site: site.id, section: 'alarms' }}>
-                  告警通知与发送失败记录
-                </PanelLink>
-              ) : null}
-              <Tabs value={showingRules ? 'rules' : 'alarms'} onValueChange={(value) => setSearch({ tab: value === 'rules' ? 'rules' : undefined })}>
-                <TabsList aria-label="告警页视图">
-                  <TabsTrigger value="alarms">告警记录</TabsTrigger>
-                  <TabsTrigger value="rules">
-                    正在生效的规则
-                    {rules.data ? <span className="font-mono text-micro text-subtle-foreground">{rules.data.items.length}</span> : null}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+              <PanelLink to="/settings/rules" search={{ site: site.id }}>告警规则已移到 规则与策略</PanelLink>
               <Button variant="outline" size="icon" aria-label={refreshing ? '正在刷新' : '刷新'} title="刷新" disabled={refreshing} onClick={refreshAll}>
                 <RefreshCw aria-hidden="true" className={cn(refreshing && 'animate-spin motion-reduce:animate-none')} />
               </Button>
@@ -223,17 +202,7 @@ export function AlarmsWorkspace() {
           },
         } : {})}
         asideFrom="5xl"
-        main={showingRules ? (
-          <AlarmRulesTable
-            key={site.id}
-            siteId={site.id}
-            canManage={canManage}
-            canReadGatewayShadow={capabilities.includes('device.read')}
-            canManageGatewayShadow={capabilities.includes('device.write')}
-            csrfToken={principal.session.csrfToken}
-            timeZone={site.timezone}
-          />
-        ) : (
+        main={(
           <>
             <AlarmTimelinePanel
               timeline={timeline}
@@ -281,28 +250,26 @@ export function AlarmsWorkspace() {
             />
           </>
         )}
-        {...(showingRules ? {} : {
-          aside: (
-            <AlarmNowPanel
-              waiting={waiting}
-              isPending={active.isPending}
-              isError={active.isError}
-              onRetry={() => void active.refetch()}
-              deviceName={deviceName}
-              now={now}
-              onOpen={openAlarm}
-              onAcknowledge={(alarm) => acknowledge.mutate({ alarm, comment: '' })}
-              acknowledging={acknowledge.isPending ? acknowledge.variables?.alarm.alarmId ?? null : null}
-              onCreateWorkOrder={startWorkOrder}
-              canCreateWorkOrder={canCreateWorkOrder}
-              onShowAll={() => setSearch({ view: 'unack', inspect: undefined })}
-              history={historySummary}
-            />
-          ),
-        })}
+        aside={(
+          <AlarmNowPanel
+            waiting={waiting}
+            isPending={active.isPending}
+            isError={active.isError}
+            onRetry={() => void active.refetch()}
+            deviceName={deviceName}
+            now={now}
+            onOpen={openAlarm}
+            onAcknowledge={(alarm) => acknowledge.mutate({ alarm, comment: '' })}
+            acknowledging={acknowledge.isPending ? acknowledge.variables?.alarm.alarmId ?? null : null}
+            onCreateWorkOrder={startWorkOrder}
+            canCreateWorkOrder={canCreateWorkOrder}
+            onShowAll={() => setSearch({ view: 'unack', inspect: undefined })}
+            history={historySummary}
+          />
+        )}
       />
       {/* Not modal: the list and timeline stay usable beside the open alarm, so another row opens in its place. */}
-      <Sheet modal={false} open={Boolean(search.inspect) && !showingRules} onOpenChange={(open) => { if (!open) { setCreatingWorkOrder(false); setSearch({ inspect: undefined }); } }}>
+      <Sheet modal={false} open={Boolean(search.inspect)} onOpenChange={(open) => { if (!open) { setCreatingWorkOrder(false); setSearch({ inspect: undefined }); } }}>
         <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-sheet-wide" onInteractOutside={(event) => event.preventDefault()}>
           <SheetTitle className="sr-only">告警详情</SheetTitle>
           <SheetDescription className="sr-only">所选告警的状态、处理记录和可执行的操作</SheetDescription>

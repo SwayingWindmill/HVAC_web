@@ -93,8 +93,8 @@ test('分析原因 opens the assistant with a question about the alarm in view',
 // #693: the rules the Site evaluates now, read-only, in the operator's words.
 test('正在生效的规则 lists each rule with its devices, conditions and severity', async ({ page }) => {
   await page.goto(`/operations/alarms?site=${SITE_ID}`);
-  await page.getByRole('tab', { name: /正在生效的规则/ }).click();
-  await expect(page).toHaveURL(/tab=rules/);
+  await page.getByRole('link', { name: '告警规则已移到 规则与策略' }).click();
+  await expect(page).toHaveURL(/\/settings\/rules\?/);
 
   const table = page.getByRole('table', { name: '正在生效的规则' });
   const rule = (title: string) => table.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
@@ -151,7 +151,7 @@ test('正在生效的规则 lists each rule with its devices, conditions and sev
 });
 
 test('模拟试算 dry-runs a multi-step sampling sequence without mutating alarms', async ({ page, gateway }) => {
-  await page.goto(`/operations/alarms?site=${SITE_ID}&tab=rules`);
+  await page.goto(`/settings/rules?site=${SITE_ID}`);
   const appearance = page.getByRole('radiogroup', { name: '外观' });
   await appearance.getByRole('radio', { name: '浅色' }).click();
   const table = page.getByRole('table', { name: '正在生效的规则' });
@@ -273,7 +273,7 @@ test('operators can unassign, suppress and unsuppress alarms, and review evaluat
 });
 
 test('operators can edit rules on the DAG canvas, dry-run drafts, diff and hot-publish, and roll back revisions', async ({ page, gateway }) => {
-  await page.goto(`/operations/alarms?site=${SITE_ID}&tab=rules`);
+  await page.goto(`/settings/rules?site=${SITE_ID}`);
   await expect(page.getByText('生效版本 v1', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '拓扑画布' }).click();
@@ -374,7 +374,7 @@ test('operators can author streaming window rules, compile edge bundles and push
       capabilities: [...principalFixture.authorization.capabilities, 'device.write'],
     },
   };
-  await page.goto(`/operations/alarms?site=${SITE_ID}&tab=rules`);
+  await page.goto(`/settings/rules?site=${SITE_ID}`);
   await expect(page.getByText('生效版本 v1', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '新建规则' }).click();

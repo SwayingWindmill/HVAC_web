@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Site } from '@/api/generated/platformGateway.gen';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
+import { PanelLink } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
 import {
   Select,
@@ -14,18 +15,14 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { AlarmRoutingPanel } from '@/features/alarms/components/AlarmRoutingPanel';
 import { RuleActionDeadLettersPanel } from '@/features/alarms/components/RuleActionDeadLettersPanel';
 import { ControlAlarmDeadLettersPanel } from '@/features/control/components/ControlAlarmDeadLettersPanel';
-import { AlarmTemplatesWorkbench } from '@/features/alarms/components/AlarmTemplatesWorkbench';
 import { EdgeModelsGovernancePanel } from './EdgeModelsGovernancePanel';
-import { OptimizationGovernancePanel } from './OptimizationGovernancePanel';
 
-export type GovernanceSection = 'control' | 'alarms' | 'optimization' | 'edge-models' | 'alarm-templates';
+export type GovernanceSection = 'control' | 'alarms' | 'edge-models';
 
 const GOVERNANCE_SECTIONS: readonly { readonly value: GovernanceSection; readonly label: string }[] = [
   { value: 'control', label: '发送失败的控制告警' },
   { value: 'alarms', label: '告警通道与发送失败记录' },
-  { value: 'optimization', label: '分回路策略与拦截记录' },
   { value: 'edge-models', label: '网关模型与参数' },
-  { value: 'alarm-templates', label: '告警规则模板库' },
 ];
 
 export function EngineeringGovernanceTab({
@@ -115,6 +112,7 @@ export function EngineeringGovernanceTab({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        <PanelLink to="/settings/rules" search={{ site: site.id, section: 'optimization' }}>告警规则模板和求解器设置已移到 规则与策略</PanelLink>
       </div>
 
       {section === 'control' ? (
@@ -140,28 +138,12 @@ export function EngineeringGovernanceTab({
             timeZone={site.timezone}
           />
         </div>
-      ) : section === 'optimization' ? (
-        <OptimizationGovernancePanel
-          siteId={site.id}
-          timeZone={site.timezone}
-          active={active && section === 'optimization'}
-          canManage={canManage}
-          csrfToken={csrfToken}
-        />
-      ) : section === 'edge-models' ? (
+      ) : (
         <EdgeModelsGovernancePanel
           siteId={site.id}
           timeZone={site.timezone}
           gateways={activeGateways}
           active={active && section === 'edge-models'}
-          canManage={canManage}
-          csrfToken={csrfToken}
-        />
-      ) : (
-        <AlarmTemplatesWorkbench
-          sites={sites}
-          timeZone={site.timezone}
-          active={active && section === 'alarm-templates'}
           canManage={canManage}
           csrfToken={csrfToken}
         />

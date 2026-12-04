@@ -41,13 +41,11 @@ export function OptimizationAnalysisTab({
   timeZone,
   recommendation,
   active,
-  canManageControl = false,
 }: {
   readonly siteId: string;
   readonly timeZone: string;
   readonly recommendation: OptimizationRecommendation | null;
   readonly active: boolean;
-  readonly canManageControl?: boolean;
 }) {
   const nameByDevice = useDeviceNames(siteId);
   const governanceQuery = useQuery(siteOptimizationGovernanceSummaryQuery(siteId, active));
@@ -69,7 +67,6 @@ export function OptimizationAnalysisTab({
       <EffectComparisonPanel
         siteId={siteId}
         timeZone={timeZone}
-        canManageControl={canManageControl}
         isPending={governanceQuery.isPending}
         isError={governanceQuery.isError}
         summary={governanceQuery.data ?? null}
@@ -137,7 +134,6 @@ export function OptimizationAnalysisTab({
 function EffectComparisonPanel({
   siteId,
   timeZone,
-  canManageControl,
   isPending,
   isError,
   summary,
@@ -145,7 +141,6 @@ function EffectComparisonPanel({
 }: {
   readonly siteId: string;
   readonly timeZone: string;
-  readonly canManageControl: boolean;
   readonly isPending: boolean;
   readonly isError: boolean;
   readonly summary: OptimizationGovernanceSummary | null;
@@ -156,11 +151,9 @@ function EffectComparisonPanel({
       <InfoTip>
         按室外湿球温度与冷负荷同步分箱对比 AI 自动控制与规则基准能效，仅展示统计周期内的客观对照结果。
       </InfoTip>
-      {canManageControl ? (
-        <PanelLink to="/system" search={{ tab: 'governance', site: siteId, section: 'optimization' }}>
-          分批与拦截记录
-        </PanelLink>
-      ) : null}
+      <PanelLink to="/settings/rules" search={{ site: siteId, section: 'optimization' }}>
+        求解器与拦截记录已移到 规则与策略
+      </PanelLink>
     </div>
   );
 
@@ -213,14 +206,7 @@ function EffectComparisonPanel({
         action={headerAction}
       />
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-divider px-5 py-4 sm:grid-cols-3 lg:grid-cols-6">
-        <FactTile label="当前生效求解器" valueClassName="text-sm font-semibold text-foreground">
-          <span>{summary.activeSolver.solverLabel}</span>
-          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-            {summary.activeSolver.loopLabel}
-            {summary.activeSolver.hasDeploymentBinding ? ' · 已绑定站点版本' : ''}
-          </span>
-        </FactTile>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-divider px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
         <FactTile label="AI 自动控制时段加权 COP" valueClassName="text-lg font-semibold text-foreground">
           {summary.copComparison.weightedAiCOPLabel}
         </FactTile>

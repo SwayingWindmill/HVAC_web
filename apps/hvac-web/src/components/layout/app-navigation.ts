@@ -13,6 +13,7 @@ import {
   LineChart,
   Plug,
   Receipt,
+  ScrollText,
   ServerCog,
   Settings,
   ShieldAlert,
@@ -109,6 +110,7 @@ export const APP_NAVIGATION_CONFIG: readonly AppNavigationGroup[] = [
     section: 'config',
     items: [
       { id: 'operations-schedules', title: '运行计划', path: '/operations/schedules', icon: CalendarClock, requiredCapabilities: ['site.read'] },
+      { id: 'rules', title: '规则与策略', path: '/settings/rules', icon: ScrollText, requiredCapabilities: ['site.read'] },
       { id: 'integrations', title: '集成管理', path: '/settings/integrations', icon: Plug, scope: 'platform', requiredCapabilities: ['site.list'], anyCapabilities: ['device.read', 'asset.read'] },
       { id: 'system', title: '系统管理', path: '/system', icon: Settings, scope: 'platform', requiredCapabilities: ['site.list'] },
     ],

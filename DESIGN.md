@@ -32,6 +32,7 @@
   | 用电的分项构成 | 能耗分析（用电去向） | 和总用电共用一个统计期间 |
   | 负荷（15 分钟平均功率，电价里叫需量）与负荷预测 | 用电负荷 | 优化建议读最新负荷预测 |
   | 告警、工单、指令的数量 | 各自列表的筛选页签 | 侧栏角标与之一致 |
+  | 告警规则、告警规则模板、波形抓拍规则、求解器、自动控制授权与拦截记录 | 规则与策略 | 告警、故障诊断、优化建议只放「已移到 规则与策略 ›」链接 |
 - **文案用日常说法**：界面上用值班人员平时说的词，专业名词（如 IPMVP、R²）只放在 ⓘ 提示里；禁止用单字模板拼接中文词（如 `` `${noun}均` ``、`` `逐时${title}` ``，一律按枚举写完整词典），正文中不用数学符号 `Σ`。常用替换如下：
 
   | 不用 | 改用 |
@@ -360,7 +361,7 @@
 | **运行监控** | 设备现在在干什么、哪台不对？ | 设备或水路主视图占大部分；读数带正常范围；右栏放选中对象 | 实时运行、运行控制、数字孪生、设备 | `PageSkeleton` `EquipmentSymbol` `EquipmentTile` `RangeBar` `DataFreshness` `Panel` `FactTile` |
 | **分析** | 这段时间怎么样、为什么？ | 页头时段 → 指标页签驱动主图 → 构成 → 明细表（图在上、表在下） | 能耗分析各页、历史趋势、报告 | `PageSkeleton` `MetricTabsChartCard` `HeatmapChartCard` `DataTableBlock` `Table` `TimeSeriesCanvas` |
 | **工作队列** | 有哪些事要处理、先处理哪件？ | 筛选页签 → 按紧急程度排序的列表 → `?inspect=` 详情侧栏 | 告警、故障诊断、工单、通知 | `Main` `PageHeader` `Panel` `DataTableBlock` `StatusBadge` `SeverityMark` `Sheet` |
-| **配置** | 规则和资料设得对不对？ | 分区表单或表格；保存才生效 | 系统、集成、运行计划 | `Main` `PageHeader` `Panel` `PanelHeader` `Field` `DataTableBlock` `ConfirmDiscardDialog` |
+| **配置** | 规则和资料设得对不对？ | 分区表单或表格；保存才生效 | 系统、集成、运行计划、规则与策略 | `Main` `PageHeader` `Panel` `PanelHeader` `Field` `DataTableBlock` `ConfirmDiscardDialog` |
 
 - **工作队列的主列表**用 Data Table 分页，不在面板里滚动；4.2 的“还有 N 条 · 前往 … ›”管的是其他页面里的摘要列表。
 - **对标、报告**这类需要逐项比较的页面，可以在分析原型里用排行列表代替主图。
