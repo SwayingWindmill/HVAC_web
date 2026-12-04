@@ -566,7 +566,7 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
     .flatMap((group) => group.items.map((item) => item.id));
   assert.ok(commandSearchIds.includes('notifications'));
 
-  // Denying alarm.list and work-order.list drops alarms/work-center; 通知 stays for the commands a Site reader may see.
+  // Denying alarm.list and work-order.list drops alarms/work-center; 通知 stays for the commands a Site reader may see, and 运行控制 sits in the same 处置 group.
   const withoutAlarmsAndOrders = navExports.filterNavigationGroups(
     navExports.APP_NAVIGATION_CONFIG,
     fullCapabilities.filter((cap) => cap !== 'alarm.list' && cap !== 'work-order.list'),
@@ -574,7 +574,7 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
   const opsGroup = withoutAlarmsAndOrders.find((group) => group.id === 'operations');
   assert.deepEqual(
     Array.from(opsGroup?.items ?? [], (item) => item.id),
-    ['notifications', 'operations-diagnostics'],
+    ['notifications', 'operations-diagnostics', 'operations-control'],
   );
 
   // Denying both device.read and asset.read hides 集成管理 (OR requirement).
@@ -583,10 +583,10 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
     ['site.list', 'site.read'],
     { sidebarOnly: true },
   );
-  const platformIds = Array.from(withoutIntegrations)
-    .filter((group) => group.section === 'platform')
+  const configIds = Array.from(withoutIntegrations)
+    .filter((group) => group.section === 'config')
     .flatMap((group) => Array.from(group.items, (item) => item.id));
-  assert.deepEqual(platformIds, ['system']);
+  assert.deepEqual(configIds, ['operations-schedules', 'system']);
 
   // Empty capabilities drops all navigation groups cleanly.
   assert.deepEqual(Array.from(navExports.filterNavigationGroups(navExports.APP_NAVIGATION_CONFIG, [])), []);
