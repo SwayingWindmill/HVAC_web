@@ -17,7 +17,10 @@ import {
 } from "../model";
 import type { useEnergyComparison } from "../query";
 
-export type ConsumptionMetric = "electricityKWh" | "coolingKWh" | "cop";
+/** The metrics read bucket by bucket over the period. */
+type EnergyMetric = "electricityKWh" | "coolingKWh" | "cop";
+/** The anchor card's tabs: the period's energy metrics, and load, which always reads today, tomorrow and this month. */
+export type ConsumptionMetric = EnergyMetric | "load";
 export type Comparison = NonNullable<ReturnType<typeof useEnergyComparison>["data"]>;
 
 /** Each bucket as the owner priced it, the previous period's lined up with the current one's. */
@@ -67,7 +70,7 @@ export const GRANULARITY_COPY: Readonly<Record<Granularity, {
   },
 };
 
-const CHART_TITLE: Readonly<Record<Granularity, Readonly<Record<ConsumptionMetric, string>>>> = {
+const CHART_TITLE: Readonly<Record<Granularity, Readonly<Record<EnergyMetric, string>>>> = {
   hour: { electricityKWh: "每小时空调用电", coolingKWh: "每小时供冷量", cop: "逐时综合能效走势" },
   day: { electricityKWh: "每日空调用电", coolingKWh: "每日供冷量", cop: "每日综合能效走势" },
   month: { electricityKWh: "每月空调用电", coolingKWh: "每月供冷量", cop: "每月综合能效走势" },
@@ -77,12 +80,12 @@ const CHART_TITLE: Readonly<Record<Granularity, Readonly<Record<ConsumptionMetri
  * The chart's unit for the selected metric. Large buckets step up (kWh → MWh) so the y-axis keeps
  * short ticks instead of clipping seven-digit labels.
  */
-function chartUnit(metric: ConsumptionMetric, largest: number): { readonly divisor: number; readonly unit: string } {
+function chartUnit(metric: EnergyMetric, largest: number): { readonly divisor: number; readonly unit: string } {
   if (metric === "cop") return { divisor: 1, unit: "COP" };
   return largest >= 10_000 ? { divisor: 1000, unit: "MWh" } : { divisor: 1, unit: "kWh" };
 }
 
-const COMPARE_KEY: Readonly<Record<ConsumptionMetric, string>> = {
+const COMPARE_KEY: Readonly<Record<EnergyMetric, string>> = {
   electricityKWh: "previousElectricityKWh", coolingKWh: "previousCoolingKWh", cop: "previousCop",
 };
 
@@ -116,14 +119,16 @@ function peakOf<T>(entries: readonly T[], value: (entry: T) => number): T | null
 /**
  * The page's anchor: three metric tabs (electricity, cooling, efficiency) that each answer
  * "how much, compared with the same span before", driving one bar chart of the period bucket by bucket with
- * the span before marked over each bar. The estimated cost has its own card beside the chart.
+ * the span before marked over each bar, and the load tab, which brings its own curve. The estimated cost has
+ * its own card beside the chart.
  */
-export function PeriodChart({ comparison, previousLabel, metric, onMetricChange, timeZone }: {
+export function PeriodChart({ comparison, previousLabel, metric, onMetricChange, timeZone, load }: {
   readonly comparison: Comparison;
   readonly previousLabel: string;
   readonly metric: ConsumptionMetric;
   readonly onMetricChange: (metric: ConsumptionMetric) => void;
   readonly timeZone: string;
+  readonly load: MetricTab<"load">;
 }) {
   const { current, previous, buckets } = comparison;
   const granularity = current.granularity;
@@ -166,7 +171,7 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
       ? <Warn title={current.missingMeters.length > 0 ? `缺 ${missingAll}，综合能效可能偏高` : undefined}>能效可能偏高</Warn>
       : `${previousLabel} ${previous.cop === null ? "—" : formatDecimal(previous.cop, 2)}`;
 
-  const metrics: MetricTab<ConsumptionMetric>[] = [
+  const metrics: MetricTab<EnergyMetric>[] = [
     {
       key: "electricityKWh", label: "空调用电", compareKey: "previousElectricityKWh", partialKey: "electricityKWhPartial",
       value: electricity.value, unit: electricity.unit, fractionDigits: 1, invertDelta: true,
@@ -231,7 +236,7 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
       aria-label="期间用能"
       data={chartData}
       xKey="label"
-      selected={active.key}
+      selected={metric}
       onSelectedChange={onMetricChange}
       color="var(--chart-1)"
       compareColor="var(--muted-foreground)"
@@ -244,7 +249,7 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
       yDomain="zero"
       chartClassName="h-[340px]"
       empty="所选时段暂无计量数据"
-      metrics={metrics}
+      metrics={[...metrics, load]}
       chartTitle={(
         <>
           <span className="shrink-0 font-semibold">{CHART_TITLE[granularity][active.key]}</span>

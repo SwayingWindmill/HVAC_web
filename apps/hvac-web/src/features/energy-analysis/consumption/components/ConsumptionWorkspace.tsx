@@ -12,6 +12,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CategoryTrend, destinationCsv, EnergyDestination } from "@/features/breakdown/components/EnergyDestination";
 import { useEnergyBreakdown } from "@/features/breakdown/query";
 import { DataGapBanner } from "@/features/data-gaps/DataGapBanner";
+import { LoadBreakdown, LoadDescription, loadMetricTab, loadStatus } from "@/features/load/components/LoadTab";
+import { useLoadOutlook } from "@/features/load/use-load-outlook";
 import { dataGapsKeys } from "@/features/data-gaps/query";
 import { siteTariffQuery } from "@/api/site-tariff";
 import { PERIOD_LABEL, PERIOD_ORDER, sumCosts, type SiteTariffWithCalendar } from "@/features/tariff/tariff-model";
@@ -59,6 +61,8 @@ const tariffCodes = (tariff: SiteTariffWithCalendar) => PERIOD_ORDER.filter((cod
  * the same span before, and why? The metric tabs drive the anchor chart; the column beside it reads the chart
  * (what it cost, how each layer of the plant did, whether the meters agree); below sit the period's split by
  * category and the last week's hourly rhythm, then the detail tabs with what the charts do not show.
+ * The 用电负荷 tab reads today, tomorrow and this month whatever the period: while it is open the period
+ * control steps aside and the blocks below it answer whether the month's highest load will be passed.
  */
 export function ConsumptionWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
@@ -72,6 +76,9 @@ export function ConsumptionWorkspace() {
   const query = useEnergyComparison(period);
   const tariff = useQuery(siteTariffQuery(site.id));
   const destination = useEnergyBreakdown(period);
+  const { load, forecast, refresh: refreshLoad } = useLoadOutlook({ siteId: site.id, timeZone: site.timezone, csrfToken: principal.session.csrfToken });
+  const loadTab = useMemo(() => loadMetricTab(load), [load]);
+  const showsLoad = metric === "load";
   const comparison = query.data;
   const capabilities = principal.authorization.capabilities;
   const canOpenIntegrations = capabilities.includes("site.list") && (capabilities.includes("device.read") || capabilities.includes("asset.read"));
@@ -97,6 +104,7 @@ export function ConsumptionWorkspace() {
     void destination.query.refetch();
     void destination.previous.refetch();
     void queryClient.invalidateQueries({ queryKey: dataGapsKeys.site(site.id) });
+    refreshLoad();
   };
 
   const exportCsv = () => {
@@ -124,13 +132,18 @@ export function ConsumptionWorkspace() {
   };
 
   const status = comparison ? incompleteStatus(comparison.current) : null;
+  const pageStatus = showsLoad ? loadStatus(load, site.id) : status ? {
+    tone: "warning" as const,
+    text: <span data-testid="consumption-incomplete-notice">{status}</span>,
+    ...(canOpenIntegrations ? { action: <PanelLink to="/settings/integrations" search={{ site: site.id, view: "anomalies" }}>异常清洗留痕</PanelLink> } : {}),
+  } : undefined;
   const breakdownPending = destination.registry.isPending || (destination.machines !== null && destination.machines.length > 0 && destination.query.isPending);
 
   return (
     <PageSkeleton
       header={{
         title: "能耗分析",
-        description: (
+        description: showsLoad ? <LoadDescription forecast={forecast} timeZone={site.timezone} /> : (
           <span className="flex flex-wrap items-center gap-x-1.5">
             {comparison ? (
               <>
@@ -147,24 +160,20 @@ export function ConsumptionWorkspace() {
         ),
         actions: (
           <>
-            <PeriodTabs aria-label="统计期间" options={PERIOD_OPTIONS} value={period} onValueChange={(value) => setSearch({ period: value })} />
+            {showsLoad ? null : <PeriodTabs aria-label="统计期间" options={PERIOD_OPTIONS} value={period} onValueChange={(value) => setSearch({ period: value })} />}
             <Button variant="outline" size="icon" aria-label="刷新能耗" title="刷新" onClick={refresh}>
               <RefreshCw aria-hidden="true" />
             </Button>
-            <Button variant="outline" disabled={!comparison?.buckets.length} onClick={exportCsv}>
-              <Download aria-hidden="true" data-icon="inline-start" />
-              导出
-            </Button>
+            {showsLoad ? null : (
+              <Button variant="outline" disabled={!comparison?.buckets.length} onClick={exportCsv}>
+                <Download aria-hidden="true" data-icon="inline-start" />
+                导出
+              </Button>
+            )}
           </>
         ),
       }}
-      {...(status ? {
-        status: {
-          tone: "warning" as const,
-          text: <span data-testid="consumption-incomplete-notice">{status}</span>,
-          ...(canOpenIntegrations ? { action: <PanelLink to="/settings/integrations" search={{ site: site.id, view: "anomalies" }}>异常清洗留痕</PanelLink> } : {}),
-        },
-      } : {})}
+      {...(pageStatus ? { status: pageStatus } : {})}
       main={(
         <>
           <DataGapBanner siteId={site.id} timeZone={site.timezone} context="consumption" />
@@ -187,12 +196,12 @@ export function ConsumptionWorkspace() {
               </div>
             </Panel>
           ) : (
-            <PeriodChart comparison={comparison} previousLabel={previousLabel} metric={metric} onMetricChange={(next) => setSearch({ metric: next })} timeZone={site.timezone} />
+            <PeriodChart comparison={comparison} previousLabel={previousLabel} metric={metric} onMetricChange={(next) => setSearch({ metric: next })} timeZone={site.timezone} load={loadTab} />
           )}
         </>
       )}
       asideFrom="5xl"
-      aside={(
+      aside={showsLoad ? undefined : (
         <>
           <CostPanel tariff={tariff} pricing={pricing} previousLabel={previousLabel} timeZone={site.timezone} onRetry={() => void tariff.refetch()} />
           <EfficiencyLayersPanel
@@ -205,13 +214,13 @@ export function ConsumptionWorkspace() {
           />
         </>
       )}
-      breakdown={(
+      breakdown={showsLoad ? <LoadBreakdown load={load} siteId={site.id} /> : (
         <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-5">
           <div className="min-w-0 *:h-full @5xl/main:col-span-2"><CompositionPanel result={destination} previousLabel={previousLabel} /></div>
           <div className="min-w-0 *:h-full @5xl/main:col-span-3"><RhythmPanel /></div>
         </div>
       )}
-      detail={comparison ? (
+      detail={comparison && !showsLoad ? (
         <DetailTabs
           comparison={comparison}
           view={view}

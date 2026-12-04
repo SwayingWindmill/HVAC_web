@@ -231,7 +231,7 @@ test('shadow evaluation is lazy-loaded only on the analysis tab and renders non-
 
   const forecastRegion = analysisPanel.getByRole('region', { name: '未来 24 小时负荷预测' });
   await expect(forecastRegion).toBeVisible();
-  await expect(forecastRegion.getByRole('link', { name: '查看用电负荷' })).toHaveAttribute('href', new RegExp('/energy-analysis/load'));
+  await expect(forecastRegion.getByRole('link', { name: '查看用电负荷' })).toHaveAttribute('href', /\/energy-analysis\/consumption\?.*metric=load/);
   await forecastRegion.getByRole('tab', { name: '表格' }).click();
   await expect(forecastRegion.getByRole('table', { name: '未来 24 小时负荷预测表' })).toBeVisible();
 });

@@ -378,7 +378,7 @@ export function ForecastSummaryPanel({
                 onValueChange={setViewMode}
               />
             ) : null}
-            <PanelLink to="/energy-analysis/load" search={{ site: siteId }}>
+            <PanelLink to="/energy-analysis/consumption" search={{ site: siteId, metric: "load" }}>
               查看用电负荷
             </PanelLink>
           </>

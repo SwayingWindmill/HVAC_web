@@ -4,11 +4,16 @@ import { captureVerifyScreenshot, expect, test } from './test';
 
 const { recordedAt } = JSON.parse(readFileSync(new URL('./fixtures/demand-quarter-hours.json', import.meta.url), 'utf8'));
 
-test('load answers whether the rest of today or tomorrow will pass the month\'s highest: when, by how much, and where to act', async ({ page, gateway }) => {
+test('the load tab of energy analysis answers whether the rest of today or tomorrow will pass the month\'s highest: when, by how much, and where to act', async ({ page, gateway }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(recordedAt));
   gateway.forecastOrigin = recordedAt;
+  // The old address lands on the tab.
   await page.goto(`/energy-analysis/load?site=${SITE_ID}`);
+  await expect(page).toHaveURL(/\/energy-analysis\/consumption\?.*metric=load/);
+  await expect(page.getByRole('tab', { name: /用电负荷/ })).toHaveAttribute('aria-selected', 'true');
+  // Load always reads today, tomorrow and this month, so the period control steps aside.
+  await expect(page.getByLabel('统计期间')).toHaveCount(0);
 
   // The Tariff bills peak-period demand, so the status names the highest billed hour above the line, not the
   // higher valley-period one at 22:30.
@@ -17,8 +22,8 @@ test('load answers whether the rest of today or tomorrow will pass the month\'s 
   await expect(status.getByRole('link', { name: '前往运行计划' })).toHaveAttribute('href', /\/operations\/schedules\?.*date=2026-10-12/);
 
   // The quarter-hour still running is current load, not a peak.
-  const metrics = page.locator('[data-slot=page-metrics]');
-  await expect(metrics).toContainText('当前负荷247.2kW22:30–22:45 统计中');
+  await expect(page.getByRole('tab', { name: /用电负荷/ })).toContainText('247.2kW当前 22:30–22:45 统计中');
+  const metrics = page.locator('dl[aria-label=负荷最高]');
   await expect(metrics).toContainText('今日最高247.2kW21:45 · 负荷率 97%');
   await expect(metrics).toContainText('本月最高247.2kW10/11 21:45 · 平时段');
   await expect(metrics).toContainText('明天最高（预测）256.0kW22:30 · 谷时段 · 高于本月最高 8.8 kW');
@@ -54,12 +59,12 @@ test('without a Tariff every hour counts, and a forecast far above anything mete
   gateway.forecastOrigin = recordedAt;
   gateway.forecastScale = 50;
   gateway.tariff = null;
-  await page.goto(`/energy-analysis/load?site=${SITE_ID}`);
+  await page.goto(`/energy-analysis/consumption?site=${SITE_ID}&metric=load`);
 
   // No price periods: the highest forecast hour is the one named, with no billing note.
   const status = page.locator('[data-slot=page-status]');
   await expect(status).toContainText(/明天 22:00–23:00 预计 12,\d{3}\.\d kW，超过本月最高 12,\d{3}\.\d kW前往运行计划/);
-  await expect(page.locator('[data-slot=page-metrics]')).toContainText(/明天最高（预测）12,\d{3}\.\dkW/);
+  await expect(page.locator('dl[aria-label=负荷最高]')).toContainText(/明天最高（预测）12,\d{3}\.\dkW/);
   const near = page.getByRole('table', { name: '接近本月最高的时段' });
   await expect(near.getByRole('row')).toHaveCount(7);
   await expect(near.getByRole('cell', { name: '—' }).first()).toBeVisible();

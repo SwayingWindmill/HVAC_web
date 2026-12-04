@@ -40,6 +40,8 @@ export interface MetricTab<K extends string = string> {
   info?: string
   /** Key of the running bucket's partial value, drawn hatched on top of the bars. */
   partialKey?: string
+  /** Shown in the tab panel in place of the chart, for a metric read in its own chart form (load against today and tomorrow). */
+  panel?: React.ReactNode
 }
 
 export interface MetricTabsChartCardProps<K extends string = string>
@@ -289,6 +291,8 @@ function MetricTabsChartCard<K extends string = string>({
         })}
       </div>
       <CardContent id={`${id}-panel`} role="tabpanel" className="flex flex-col gap-2 px-5 pt-3.5 pb-3">
+        {active.panel ?? (
+        <>
         {chartTitle ? <div className="flex min-h-7 items-center gap-2.5 text-sm">{chartTitle}</div> : null}
         {data.length === 0 && empty ? (
           <div className={cn("text-muted-foreground grid h-40 place-items-center text-sm", chartClassName)}>{empty}</div>
@@ -307,6 +311,8 @@ function MetricTabsChartCard<K extends string = string>({
           animate={false}
           className={cn("h-40", chartClassName)}
         />
+        )}
+        </>
         )}
       </CardContent>
     </Card>
