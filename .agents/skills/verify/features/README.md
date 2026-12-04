@@ -55,5 +55,6 @@ This directory indexes user-facing verification journeys for HVAC Web across all
 ### 平台与系统管理
 
 - [Integrations workspace](./integrations-workspace.md) covers `/settings/integrations` tabs (`现场网关`, `无线集中器`, `电表数据核对`, `传感器校准`), enrollment-code disposal on `Escape`, permanent gateway revocation, and concentrator RF/EID Flash writes (`e2e/integrations.spec.ts`, `e2e/gateway-credentials.spec.ts`, `e2e/concentrators.spec.ts`).
+- [Rules and policies](./rules-and-policies.md) covers `/settings/rules` section index, alarm rules, alarm rule templates, waveform capture rules, solver and auto-control authorization, and redirects from the old duty-page tabs (`e2e/rules-and-policies.spec.ts`).
 - [System users and roles](./system-users-and-roles.md) covers `/system?tab=users` user administration, role summaries, password change, and capability group rendering without unnamed keys (`e2e/users.spec.ts`, `e2e/system.spec.ts`).
 - [System governance and audit log](./system-governance-and-audit.md) covers `/system` platform overview, `站点与组织`, `设备与点位登记` unsaved draft guard, `操作记录` (`audit.read` + translated facts), and `AI 助手` usage (`e2e/system.spec.ts`, `e2e/edge-models.spec.ts`, `e2e/alarm-templates.spec.ts`).
