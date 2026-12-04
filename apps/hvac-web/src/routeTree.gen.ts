@@ -32,6 +32,7 @@ import { Route as AppSiteOperationsSchedulesRouteImport } from './routes/_app._s
 import { Route as AppSiteOperationsSystemsDevicesRouteImport } from './routes/_app._site.operations.systems-devices'
 import { Route as AppSiteOperationsTrendsRouteImport } from './routes/_app._site.operations.trends'
 import { Route as AppSiteOperationsWorkCenterRouteImport } from './routes/_app._site.operations.work-center'
+import { Route as AppSiteSettingsRulesRouteImport } from './routes/_app._site.settings.rules'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -158,6 +159,11 @@ const AppSiteOperationsWorkCenterRoute =
     path: '/operations/work-center',
     getParentRoute: () => AppSiteRoute,
   } as any)
+const AppSiteSettingsRulesRoute = AppSiteSettingsRulesRouteImport.update({
+  id: '/settings/rules',
+  path: '/settings/rules',
+  getParentRoute: () => AppSiteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/operations/systems-devices': typeof AppSiteOperationsSystemsDevicesRoute
   '/operations/trends': typeof AppSiteOperationsTrendsRoute
   '/operations/work-center': typeof AppSiteOperationsWorkCenterRoute
+  '/settings/rules': typeof AppSiteSettingsRulesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/operations/systems-devices': typeof AppSiteOperationsSystemsDevicesRoute
   '/operations/trends': typeof AppSiteOperationsTrendsRoute
   '/operations/work-center': typeof AppSiteOperationsWorkCenterRoute
+  '/settings/rules': typeof AppSiteSettingsRulesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/_app/_site/operations/systems-devices': typeof AppSiteOperationsSystemsDevicesRoute
   '/_app/_site/operations/trends': typeof AppSiteOperationsTrendsRoute
   '/_app/_site/operations/work-center': typeof AppSiteOperationsWorkCenterRoute
+  '/_app/_site/settings/rules': typeof AppSiteSettingsRulesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -255,6 +264,7 @@ export interface FileRouteTypes {
     | '/operations/systems-devices'
     | '/operations/trends'
     | '/operations/work-center'
+    | '/settings/rules'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/operations/systems-devices'
     | '/operations/trends'
     | '/operations/work-center'
+    | '/settings/rules'
   id:
     | '__root__'
     | '/_app'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/_app/_site/operations/systems-devices'
     | '/_app/_site/operations/trends'
     | '/_app/_site/operations/work-center'
+    | '/_app/_site/settings/rules'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -472,6 +484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSiteOperationsWorkCenterRouteImport
       parentRoute: typeof AppSiteRoute
     }
+    '/_app/_site/settings/rules': {
+      id: '/_app/_site/settings/rules'
+      path: '/settings/rules'
+      fullPath: '/settings/rules'
+      preLoaderRoute: typeof AppSiteSettingsRulesRouteImport
+      parentRoute: typeof AppSiteRoute
+    }
   }
 }
 
@@ -493,6 +512,7 @@ interface AppSiteRouteChildren {
   AppSiteOperationsSystemsDevicesRoute: typeof AppSiteOperationsSystemsDevicesRoute
   AppSiteOperationsTrendsRoute: typeof AppSiteOperationsTrendsRoute
   AppSiteOperationsWorkCenterRoute: typeof AppSiteOperationsWorkCenterRoute
+  AppSiteSettingsRulesRoute: typeof AppSiteSettingsRulesRoute
 }
 
 const AppSiteRouteChildren: AppSiteRouteChildren = {
@@ -514,6 +534,7 @@ const AppSiteRouteChildren: AppSiteRouteChildren = {
   AppSiteOperationsSystemsDevicesRoute: AppSiteOperationsSystemsDevicesRoute,
   AppSiteOperationsTrendsRoute: AppSiteOperationsTrendsRoute,
   AppSiteOperationsWorkCenterRoute: AppSiteOperationsWorkCenterRoute,
+  AppSiteSettingsRulesRoute: AppSiteSettingsRulesRoute,
 }
 
 const AppSiteRouteWithChildren =

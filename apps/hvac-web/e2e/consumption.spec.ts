@@ -113,7 +113,8 @@ test('the same page splits the plant\'s electricity by machine from each one\'s 
   for (const read of reads) {
     expect(read.body).toMatchObject({ energyType: 'electricity', granularity: 'hour', from: expect.stringMatching(/T16:00:00\.000Z$/) });
   }
-  expect(gateway.writes.filter((write) => write.path === '/api/v1/telemetry/device-series:aggregate')).toHaveLength(0);
+  // The only raw telemetry read is the 用电负荷 tab's quarter-hour power of the total meter, never a per-machine estimate.
+  expect(gateway.writes.filter((write) => write.path === '/api/v1/telemetry/device-series:aggregate' && write.body?.granularity !== 'QUARTER_HOUR')).toHaveLength(0);
 
   // A year is split by month too.
   await page.getByRole('tab', { name: '本年' }).click();

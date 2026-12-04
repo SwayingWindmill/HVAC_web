@@ -56,7 +56,7 @@ export function ConfigurationBlocked({ failures }: { failures: RuntimeConfigFail
 
 const AUTO_START_KEY = 'hvac.sign-in.auto-start';
 const AUTO_START_WINDOW_MS = 10_000;
-const IDLE_PRELOAD_ROUTES = ['/overview', '/energy-analysis/consumption', '/energy-analysis/load', '/reports'] as const;
+const IDLE_PRELOAD_ROUTES = ['/overview', '/energy-analysis/consumption', '/reports'] as const;
 
 function prefersReducedData(): boolean {
   if (typeof navigator === 'undefined' || !('connection' in navigator)) return false;

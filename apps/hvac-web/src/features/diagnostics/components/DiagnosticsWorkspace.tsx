@@ -3,7 +3,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
-import { Panel } from '@/blocks/panel';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { PageSkeleton } from '@/components/hvac/page-skeleton';
 import { Skeleton } from '@/components/ui/skeleton';
 import { plantReading } from '@/features/operations/realtime/plant-model';
@@ -17,11 +17,9 @@ import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, s
 import { groupByDay, lastDays } from '../diagnostics-overview';
 import { SEVERITY } from '../finding-presentation';
 import { diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, siteFindingsQuery, type EvaluationOutcome } from '../query';
-import { DiagnosticsViewToggle } from './DiagnosticsViewToggle';
 import { FindingDetail } from './FindingDetail';
 import { FindingsList, type FindingsRange } from './FindingsList';
 import { LowDeltaTCard, MeterImbalanceCard, type DeltaTHistory } from './RuleCards';
-import { WaveformCapturePanel } from './WaveformCapturePanel';
 
 const DAY_MS = 86_400_000;
 const DELTA_T_KEY = 'btu_meter.temperature_difference';
@@ -48,8 +46,7 @@ export function DiagnosticsWorkspace() {
   const model = registry.data?.assetModel;
   const target = useMemo(() => (model ? lowDeltaTTarget(model) : null), [model]);
   const assetName = (assetId: string) => model?.assets.find((asset) => asset.id === assetId)?.displayName ?? '未登记设备';
-  const setSearch = (next: { range?: FindingsRange; inspect?: string; view?: 'findings' | 'waveforms' }) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
-  const view = search.view ?? 'findings';
+  const setSearch = (next: { range?: FindingsRange; inspect?: string; }) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
   const now = Date.now();
 
   // The loop's delta-T over the last day, for the rule card's curve.
@@ -69,7 +66,7 @@ export function DiagnosticsWorkspace() {
       csrfToken: principal.session.csrfToken,
       window: dayWindow,
     }),
-    enabled: view === 'findings' && canReadHistory && Boolean(target && pointCode),
+    enabled: canReadHistory && Boolean(target && pointCode),
   });
   const history: DeltaTHistory = !target ? { state: 'none', reason: '未登记冷量表' }
     : !canReadHistory ? { state: 'none', reason: '当前账号无权查看历史记录' }
@@ -110,18 +107,9 @@ export function DiagnosticsWorkspace() {
       header={{
         title: '故障诊断',
         description: `${site.displayName} · 系统定时自动诊断`,
-        actions: <DiagnosticsViewToggle view={view} onChange={(next) => setSearch({ view: next })} />,
+        actions: <PanelLink to="/settings/rules" search={{ site: site.id, section: 'waveforms' }}>波形抓拍规则已移到 规则与策略</PanelLink>,
       }}
-      main={view === 'waveforms' ? (
-        <WaveformCapturePanel
-          devices={model?.devices ?? []}
-          telemetryPoints={model?.telemetryPoints ?? []}
-          canRead={principal.authorization.capabilities.includes('device.read')}
-          canWrite={principal.authorization.capabilities.includes('device.write')}
-          csrfToken={principal.session.csrfToken}
-          timeZone={site.timezone}
-        />
-      ) : (
+      main={(
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-2">
             {registry.isPending ? <Skeleton className="h-44 rounded-xl" /> : (

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
 import type { AutoControlConfirmationMode } from '@/api/generated/platformGateway.gen';
-import { Panel } from '@/blocks/panel';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { PageSkeleton, type BigNumber } from '@/components/hvac/page-skeleton';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -48,7 +48,6 @@ import {
   requestRecommendation,
 } from '../query';
 import { stagingView } from '../staging-model';
-import { AutoControlPanel } from './AutoControlPanel';
 import { OptimizationAnalysisTab } from './OptimizationAnalysisTab';
 import {
   OptimizationProposalPanel,
@@ -80,7 +79,6 @@ export function OptimizationWorkspace() {
   const activeView = search.view ?? 'proposal';
   const capabilities = principal.authorization.capabilities;
   const canReadSite = capabilities.includes('site.read');
-  const canManageLease = capabilities.includes('schedule.manage');
   const canListWorkOrders = capabilities.includes('work-order.list');
   const canCreateWorkOrder = capabilities.includes('work-order.create');
   const now = useNow(30_000);
@@ -446,6 +444,7 @@ export function OptimizationWorkspace() {
                 <TabsTrigger value="proposal">当前建议</TabsTrigger>
                 <TabsTrigger value="analysis">模型与负荷分析</TabsTrigger>
               </TabsList>
+              <PanelLink to="/settings/rules" search={{ site: site.id, section: 'optimization' }}>自动控制授权已移到 规则与策略</PanelLink>
               {recommendation ? generateButton('outline') : null}
             </div>
           ),
@@ -464,23 +463,11 @@ export function OptimizationWorkspace() {
               timeZone={site.timezone}
               recommendation={recommendation}
               active={activeView === 'analysis'}
-              canManageControl={canManageLease}
             />
           </TabsContent>
         )}
         aside={proposalView ? asideCards : undefined}
         breakdown={proposalView ? <ReadinessDisclosure readiness={readiness} recommendation={recommendation} /> : undefined}
-        detail={proposalView ? (
-          <div id="auto-control">
-            <AutoControlPanel
-              siteId={site.id}
-              timeZone={site.timezone}
-              csrfToken={principal.session.csrfToken}
-              canRead={canReadSite}
-              canManage={canManageLease}
-            />
-          </div>
-        ) : undefined}
       />
 
       {workOrderDraft && recommendation ? (

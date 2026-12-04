@@ -141,8 +141,8 @@ export function ControlCockpitStrip({
                   <StatusBadge tone="info" label="自动控制授权生效中" />
                   <span className="font-mono text-[11px] text-secondary-foreground">至 {formatCompactTime(lease.expiresAt, timeZone)}</span>
                   <Link
-                    to="/energy-analysis/optimization"
-                    search={{ site: autoControlLease.siteId }}
+                    to="/settings/rules"
+                    search={{ site: autoControlLease.siteId, section: 'optimization' }}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft"
                   >
                     管理自动授权 ›

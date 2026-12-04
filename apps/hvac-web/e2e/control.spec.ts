@@ -460,7 +460,7 @@ test('control mode bar displays active auto-control lease badge and link when ar
   const manageLink = modeBar.getByRole('link', { name: '管理自动授权 ›' });
   await expect(manageLink).toBeVisible();
   await manageLink.click();
-  await expect(page).toHaveURL(/\/energy-analysis\/optimization/);
+  await expect(page).toHaveURL(/\/settings\/rules\?.*section=optimization/);
 });
 
 test('command log and drawer show Chinese priority tier and translate DEVICE_PRIORITY_LOCKED refusals', async ({ page, gateway }) => {

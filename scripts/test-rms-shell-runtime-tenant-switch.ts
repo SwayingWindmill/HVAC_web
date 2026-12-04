@@ -586,7 +586,7 @@ test('filterNavigationGroups hides entries whose capabilities are missing, strip
   const configIds = Array.from(withoutIntegrations)
     .filter((group) => group.section === 'config')
     .flatMap((group) => Array.from(group.items, (item) => item.id));
-  assert.deepEqual(configIds, ['operations-schedules', 'system']);
+  assert.deepEqual(configIds, ['operations-schedules', 'rules', 'system']);
 
   // Empty capabilities drops all navigation groups cleanly.
   assert.deepEqual(Array.from(navExports.filterNavigationGroups(navExports.APP_NAVIGATION_CONFIG, [])), []);
