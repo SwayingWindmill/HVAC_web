@@ -402,10 +402,12 @@ test('#861 explains NOT_CALIBRATED and PENDING readiness reasons in supply optim
 test('auto-control lease lifecycle validates bounds, handles MFA_NOT_CONFIGURED, renders execution monitors, and revokes', async ({ page, gateway }) => {
   gateway.optimization = fixture('optimization-latest.json');
   await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
+  await expect(page.getByRole('region', { name: '当前建议' })).toContainText('建议不会自动执行');
+  await page.getByRole('link', { name: '自动控制授权已移到 规则与策略' }).click();
+  await expect(page).toHaveURL(/\/settings\/rules\?.*section=optimization/);
 
   const leasePanel = page.getByRole('region', { name: '自动控制授权' });
   await expect(leasePanel).toContainText('人工确认下发');
-  await expect(page.getByRole('region', { name: '当前建议' })).toContainText('建议不会自动执行');
 
   await leasePanel.getByRole('button', { name: '开启自动控制授权…' }).click();
   const dialog = page.getByRole('dialog', { name: '开启限时自动控制' });
@@ -431,7 +433,9 @@ test('auto-control lease lifecycle validates bounds, handles MFA_NOT_CONFIGURED,
   await expect(leasePanel).toContainText('限时自动控制生效中');
   await expect(leasePanel).toContainText('6.0 至 12.0 °C');
   await expect(leasePanel).toContainText('调整冷冻水供水温度设定');
+  await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
   await expect(page.getByRole('region', { name: '当前建议' })).toContainText('自动控制授权生效中');
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
 
   // Seed execution monitors including a TRIPPED window with Chinese translated reason and rollback command link.
   const now = Date.now();
@@ -594,7 +598,7 @@ test('auto-control P0 guardrails enforce 5.0 C floor, show manual backoff notice
     },
   ];
 
-  await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
 
   const leasePanel = page.getByRole('region', { name: '自动控制授权' });
   const backoffStatus = leasePanel.getByRole('status').filter({ hasText: 'AI 自动调节退避保护中' });
@@ -635,7 +639,7 @@ test('auto-control P0 guardrails enforce 5.0 C floor, show manual backoff notice
 });
 
 test('auto-control shadow execution mode arms, persists across update, renders SHADOW_RECORDED and setpoint_tracking_deviation cleanly', async ({ page, gateway }) => {
-  await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
 
   const leasePanel = page.getByRole('region', { name: '自动控制授权' });
   await leasePanel.getByRole('button', { name: '开启自动控制授权…' }).click();
@@ -832,8 +836,8 @@ test('governance summary lazy-loads on analysis tab without recommendation, show
   const govPanel = analysisPanel.getByRole('region', { name: '运行效果对照' });
   await expect(govPanel).toBeVisible();
   await expect(govPanel).toContainText('分回路策略');
-  await expect(govPanel).toContainText('冷机 COP 计算方式');
-  await expect(govPanel).toContainText('冷冻水供水温度回路');
+  await expect(govPanel).not.toContainText('当前生效求解器');
+  await expect(govPanel.getByRole('link', { name: '求解器与拦截记录已移到 规则与策略' })).toBeVisible();
   await expect(govPanel).toContainText('+8.3%');
   await expect(govPanel).toContainText('14.8 kWh');
   await expect(govPanel).not.toContainText('SITE_LOOP_CANARY');
@@ -884,9 +888,14 @@ test('governance summary lazy-loads on analysis tab without recommendation, show
   await page.reload();
   const reloadedGov = page.getByRole('region', { name: '运行效果对照' });
   await expect(reloadedGov).toContainText('站点部署绑定');
-  await expect(reloadedGov).toContainText('外部协同优化服务');
   await expect(reloadedGov).not.toContainText('https://external-optimizer.example/solve');
   await expect(reloadedGov).toContainText('尚无满足同湿球与同冷负荷分组条件的对照周期，积累自动控制与基准周期后将自动展示。');
+
+  // The solver in force is named once, on 规则与策略.
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
+  const solverPanel = page.getByRole('region', { name: '分回路策略与拦截记录' });
+  await expect(solverPanel).toContainText('外部协同优化服务');
+  await expect(solverPanel).not.toContainText('https://external-optimizer.example/solve');
 });
 
 test('engineering governance hosts canary routing, flywheel stats, and negative samples drawer cleanly separated by role', async ({ page, gateway }) => {
@@ -918,8 +927,8 @@ test('engineering governance hosts canary routing, flywheel stats, and negative 
 
   await page.goto(`/energy-analysis/optimization?site=${SITE_ID}&view=analysis`);
   const effectPanel = page.getByRole('region', { name: '运行效果对照' });
-  await effectPanel.getByRole('link', { name: '分批与拦截记录' }).click();
-  await expect(page).toHaveURL(/\/system\?.*tab=governance.*section=optimization/);
+  await effectPanel.getByRole('link', { name: '求解器与拦截记录已移到 规则与策略' }).click();
+  await expect(page).toHaveURL(/\/settings\/rules\?.*section=optimization/);
 
   const govPanel = page.getByRole('region', { name: '分回路策略与拦截记录' });
   await expect(govPanel).toBeVisible();
@@ -984,7 +993,7 @@ test('engineering governance hosts canary routing, flywheel stats, and negative 
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('negative-samples-14d.jsonl');
 
-  // 3. Non-manager principal does not see governance entry link or governance tab.
+  // 3. Non-manager principal does not see solver routing, blocked suggestions or the governance tab.
   gateway.principalOverride = {
     ...principal,
     authorization: {
@@ -992,14 +1001,15 @@ test('engineering governance hosts canary routing, flywheel stats, and negative 
       capabilities: principal.authorization.capabilities.filter((cap: string) => cap !== 'schedule.manage'),
     },
   };
-  await page.goto(`/energy-analysis/optimization?site=${SITE_ID}&view=analysis`);
-  await expect(page.getByRole('region', { name: '运行效果对照' }).getByRole('link', { name: '分批与拦截记录' })).toHaveCount(0);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
+  await expect(page.getByRole('region', { name: '自动控制授权' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '分回路策略与拦截记录' })).toHaveCount(0);
   await page.goto('/system');
   await expect(page.getByRole('tab', { name: '工程治理' })).toHaveCount(0);
 });
 
 test('multi-loop auto-control lease validates VFD and fan bounds conditionally and renders Hz/% execution monitors', async ({ page, gateway }) => {
-  await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
 
   const leasePanel = page.getByRole('region', { name: '自动控制授权' });
   await expect(leasePanel).toBeVisible();
@@ -1289,6 +1299,7 @@ test('prioritizes supply proposal above idle staging at 1280px, routes focus to 
   expect(stagingBox!.height).toBeLessThan(140);
 
   // First invalid field receives keyboard focus on failed lease submission.
+  await page.goto(`/settings/rules?site=${SITE_ID}&section=optimization`);
   const leasePanel = page.getByRole('region', { name: '自动控制授权' });
   await leasePanel.getByRole('button', { name: '开启自动控制授权…' }).click();
   const dialog = page.getByRole('dialog', { name: '开启限时自动控制' });
