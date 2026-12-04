@@ -47,6 +47,13 @@ test('only readings with a registered normal range draw a range bar', async ({ p
   await expect(bars).toHaveAttribute('aria-label', /6.*9/);
 });
 
+test('the power breakdown lives in 能耗分析; the realtime aside only links there', async ({ page }) => {
+  await page.goto(`/operations/realtime?site=${SITE_ID}`);
+  await expect(page.getByRole('region', { name: '电用在哪' })).toHaveCount(0);
+  await page.getByRole('region', { name: '用电去向' }).getByRole('link', { name: '前往能耗分析' }).click();
+  await expect(page).toHaveURL(/\/energy-analysis\/consumption\?/);
+});
+
 test('choosing a trend window keeps it in the URL', async ({ page }) => {
   await page.goto(`/operations/realtime?site=${SITE_ID}`);
   await page.getByRole('radio', { name: '24 小时' }).click();

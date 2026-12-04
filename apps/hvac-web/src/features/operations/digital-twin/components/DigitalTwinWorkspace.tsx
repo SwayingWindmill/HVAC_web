@@ -23,7 +23,7 @@ import {
 } from './TwinCorners';
 import { TwinScene, type CameraView, type TwinCamera } from './TwinScene';
 
-const pageRoute = getRouteApi('/_app/_site/operations/digital-twin');
+const pageRoute = getRouteApi('/_app/_site/operations/realtime');
 
 const fixed = (reading: PlantReading | null, digits: number) => {
   const value = present(reading);
@@ -31,7 +31,7 @@ const fixed = (reading: PlantReading | null, digits: number) => {
 };
 
 /**
- * The site's digital twin: the scene fills the page and the four corners carry every fact
+ * The realtime page's 三维 view: the scene fills the page body and the four corners carry every fact
  * (docs/specs/digital-twin.md 界面). Selecting a machine — in the scene or in the list — sets
  * ?inspect, frames it with brackets and turns the context card to it.
  */
@@ -45,7 +45,7 @@ export function DigitalTwinWorkspace() {
   const twin = useMemo(() => (assets ? buildTwinPlant(assets, plant) : null), [assets, plant]);
   const plan: TwinBuildingPlan | null = site.buildingPlan ?? null;
   const terminals = useMemo(() => (plan ? buildingTerminals(plan) : []), [plan]);
-  const view: CameraView = search.view ?? 'overview';
+  const view: CameraView = search.angle ?? 'overview';
   const cut = plan && search.floor && plan.floors.some((floor) => floor.level === search.floor) ? search.floor : null;
   const all = twin ? [...twin.chillers, ...twin.towers, ...twin.chilledPumps, ...twin.coolingPumps, ...terminals.map((terminal) => terminal.equipment)] : [];
   const inspectId = search.inspect;
@@ -195,39 +195,40 @@ export function DigitalTwinWorkspace() {
   };
 
   return (
-    <div className="@container/twin relative h-[calc(100svh-var(--header-height))] min-h-[640px] w-full overflow-hidden bg-background">
-      <h1 className="sr-only">数字孪生 · {site.displayName}</h1>
-      {twin ? (
-        <ErrorBoundary
-          fallback={(
-            <div className="flex h-full items-center justify-center p-6" data-testid="digital-twin-webgl-fallback">
-              <StateCard
-                role="alert"
-                tone="warning"
-                title={<h2 className="text-base font-semibold">3D 机房视图暂时无法渲染</h2>}
-                description="当前浏览器或设备未能初始化 WebGL 三维视图，页面其余运行数据与控制摘要仍可正常查看。"
-              />
-            </div>
-          )}
-        >
-          <TwinScene
-            plant={twin}
-            plan={plan}
-            palette={palette}
-            view={view}
-            cut={cut}
-            shell={search.shell !== 'off'}
-            emphasis={search.pipes === 'on'}
-            selectedId={selected?.assetId ?? null}
-            onSelect={select}
-            camera={camera}
-          />
-        </ErrorBoundary>
-      ) : registry.isError ? (
-        <StateCard fill title={<h2 className="text-title font-semibold">设备登记读取失败</h2>} description="刷新页面重试；仍然失败时检查网络或稍后再来。" />
-      ) : (
-        <Skeleton className="h-full w-full rounded-none" />
-      )}
+    <div className="@container/twin relative min-h-[600px] w-full flex-1 overflow-hidden rounded-xl border border-border bg-background">
+      <div className="absolute inset-0">
+        {twin ? (
+          <ErrorBoundary
+            fallback={(
+              <div className="flex h-full items-center justify-center p-6" data-testid="digital-twin-webgl-fallback">
+                <StateCard
+                  role="alert"
+                  tone="warning"
+                  title={<h2 className="text-base font-semibold">3D 机房视图暂时无法渲染</h2>}
+                  description="当前浏览器或设备未能初始化 WebGL 三维视图，页面其余运行数据与控制摘要仍可正常查看。"
+                />
+              </div>
+            )}
+          >
+            <TwinScene
+              plant={twin}
+              plan={plan}
+              palette={palette}
+              view={view}
+              cut={cut}
+              shell={search.shell !== 'off'}
+              emphasis={search.pipes === 'on'}
+              selectedId={selected?.assetId ?? null}
+              onSelect={select}
+              camera={camera}
+            />
+          </ErrorBoundary>
+        ) : registry.isError ? (
+          <StateCard fill title={<h2 className="text-title font-semibold">设备登记读取失败</h2>} description="刷新页面重试；仍然失败时检查网络或稍后再来。" />
+        ) : (
+          <Skeleton className="h-full w-full rounded-none" />
+        )}
+      </div>
 
       {twin ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-4">
@@ -240,7 +241,7 @@ export function DigitalTwinWorkspace() {
                 shell={plan ? search.shell !== 'off' : null}
                 emphasis={search.pipes === 'on'}
                 onCamera={onCamera}
-                onView={(next) => setSearch({ view: next, inspect: undefined, floor: next === 'terminal' ? search.floor : undefined })}
+                onView={(next) => setSearch({ angle: next, inspect: undefined, floor: next === 'terminal' ? search.floor : undefined })}
                 onShell={(on) => setSearch({ shell: on ? undefined : 'off' })}
                 onEmphasis={(on) => setSearch({ pipes: on ? 'on' : undefined })}
               />

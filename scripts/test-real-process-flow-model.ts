@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { HydraulicAnomaly, HydraulicNodeView } from '../apps/hvac-web/src/features/operations/realtime/hydraulic-schematic-model.ts';
 import type { PlantReading, PlantUnit } from '../apps/hvac-web/src/features/operations/realtime/plant-model.ts';
-import { flowGroup, plantEquipmentStatus, plantIssues, powerSplit } from '../apps/hvac-web/src/features/operations/realtime/process-flow-model.ts';
+import { flowGroup, plantEquipmentStatus, plantIssues } from '../apps/hvac-web/src/features/operations/realtime/process-flow-model.ts';
 
 function reading(label: string, numeric: number, unit: string | null, current = true): PlantReading {
   return {
@@ -68,25 +68,6 @@ test('a group names its faulted machine before any reading, and joins running re
 
   const stopped = flowGroup('冷却塔', 'cooling-tower', [node(unit('CT-01', 'COOLING_TOWER', { runState: 'STOPPED' }))], new Set());
   assert.deepEqual(stopped.note, { text: '全部停止', tone: 'muted' });
-});
-
-test('the power split sums machine meters and leaves the unexplained plant power as 其他', () => {
-  const split = powerSplit({
-    totalPower: reading('总功率', 412, 'kW'),
-    units: [
-      unit('CH-A', 'CHILLER', { readings: { 'chiller.power': reading('功率', 200, 'kW') } }),
-      unit('CH-B', 'CHILLER', { readings: { 'chiller.power': reading('功率', 130, 'kW') } }),
-      unit('CHWP-01', 'CHILLED_WATER_PUMP', { readings: { 'chwp.power': reading('功率', 38, 'kW') } }),
-      unit('CHWP-02', 'CHILLED_WATER_PUMP', { readings: { 'chwp.power': reading('功率', 20, 'kW', false) } }),
-      unit('CT-01', 'COOLING_TOWER'),
-    ],
-  });
-  assert.ok(split);
-  assert.deepEqual(split.shares.map((share) => [share.label, share.kw]), [['冷水机组', 330], ['冷冻泵', 38], ['其他', 44]]);
-  assert.equal(split.totalKw, 412);
-  assert.deepEqual(split.unmetered, ['冷却塔']);
-
-  assert.equal(powerSplit({ totalPower: reading('总功率', 412, 'kW'), units: [unit('CH-A', 'CHILLER')] }), null);
 });
 
 test('faults lead the issue list, then offline machines and water-loop warnings', () => {

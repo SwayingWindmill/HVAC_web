@@ -79,63 +79,6 @@ export function flowGroup(
   return { title, kind, tiles, running, note };
 }
 
-const POWER_SPLIT: readonly { readonly category: PlantCategory; readonly label: string; readonly key: string }[] = [
-  { category: 'CHILLER', label: '冷水机组', key: 'chiller.power' },
-  { category: 'CHILLED_WATER_PUMP', label: '冷冻泵', key: 'chwp.power' },
-  { category: 'COOLING_WATER_PUMP', label: '冷却泵', key: 'cwp.power' },
-  { category: 'COOLING_TOWER', label: '冷却塔', key: 'cooling_tower.power' },
-];
-
-export interface PowerShare {
-  readonly key: string;
-  readonly label: string;
-  readonly kw: number;
-  readonly share: number;
-}
-
-export interface PowerSplit {
-  readonly shares: readonly PowerShare[];
-  readonly totalKw: number;
-  /** Groups that have machines but no current power reading, so their share is unknown. */
-  readonly unmetered: readonly string[];
-}
-
-/**
- * The plant's power by equipment group, summed from each machine's own current power reading. The part of the
- * plant meter the machine meters do not explain is shown as 其他; without any machine meter there is no split.
- */
-export function powerSplit(plant: Pick<PlantView, 'units' | 'totalPower'>): PowerSplit | null {
-  const shares: { key: string; label: string; kw: number }[] = [];
-  const unmetered: string[] = [];
-  for (const group of POWER_SPLIT) {
-    const units = plant.units.filter((unit) => unit.category === group.category);
-    if (units.length === 0) continue;
-    let kw = 0;
-    let metered = false;
-    for (const unit of units) {
-      const reading = unit.reading(group.key);
-      if (reading?.current && reading.numeric !== null) {
-        kw += reading.numeric;
-        metered = true;
-      }
-    }
-    if (metered) shares.push({ key: group.category, label: group.label, kw });
-    else unmetered.push(group.label);
-  }
-  if (shares.length === 0) return null;
-  const metered = shares.reduce((sum, share) => sum + share.kw, 0);
-  const plantKw = plant.totalPower?.current && plant.totalPower.numeric !== null ? plant.totalPower.numeric : null;
-  if (plantKw !== null && plantKw - metered > Math.max(1, plantKw * 0.02)) {
-    shares.push({ key: 'OTHER', label: '其他', kw: plantKw - metered });
-  }
-  const totalKw = shares.reduce((sum, share) => sum + share.kw, 0);
-  return {
-    shares: shares.map((share) => ({ ...share, share: totalKw > 0 ? share.kw / totalKw : 0 })),
-    totalKw,
-    unmetered,
-  };
-}
-
 export interface PlantIssue {
   readonly key: string;
   readonly severity: 'critical' | 'minor';
