@@ -445,6 +445,23 @@ const FORBIDDEN_COPY_RULES: ReadonlyArray<{ label: string; pattern: RegExp; repl
   { label: '重投', pattern: /重投/u, replacement: '重新发送' },
   { label: '负样本', pattern: /负样本/u, replacement: '拦截记录' },
   { label: '闭环', pattern: /闭环/u, replacement: '自动执行 / 自动控制' },
+  { label: '放量', pattern: /放量/u, replacement: '继续升级' },
+  { label: '拟合', pattern: /拟合/u, replacement: '计算' },
+  { label: '超参', pattern: /超参/u, replacement: '参数' },
+  { label: '监护', pattern: /监护/u, replacement: '跟踪' },
+  { label: '游标', pattern: /游标/u, replacement: '时刻读数' },
+  { label: '小时桶', pattern: /小时桶/u, replacement: '按小时统计' },
+  { label: '挂起', pattern: /挂起/u, replacement: '待确认' },
+  { label: '稳态断面', pattern: /稳态断面/u, replacement: '当前读数' },
+  { label: '预测落点', pattern: /预测落点/u, replacement: '预计全月' },
+  { label: '已复盘', pattern: /已复盘/u, replacement: '已核实' },
+  { label: '矩阵', pattern: /矩阵/u, replacement: '明细 / 对比表' },
+  { label: '拆解', pattern: /拆解/u, replacement: '构成 / 去向 / 核对' },
+  { label: '没确认', pattern: /没确认/u, replacement: '未确认' },
+  { label: '没生效', pattern: /没生效/u, replacement: '未生效' },
+  { label: '还没结束', pattern: /还没结束/u, replacement: '尚未结束' },
+  { label: '太频繁了', pattern: /太频繁了/u, replacement: '过于频繁' },
+  { label: 'Σ', pattern: /Σ/u, replacement: '合计' },
 ];
 
 const FORBIDDEN_TEMPLATE_CONCAT_RULES: ReadonlyArray<{
@@ -850,6 +867,11 @@ async function validateWebAstAndCopyGuardrails(root: string, errors: string[]): 
             `${relativePath}:${lineOfNode(sourceFile, statement)} avoid \`nuqs\`; declare route search params in TanStack Router validateSearch instead`,
           );
         }
+        if (specifier === '@dnd-kit' || specifier.startsWith('@dnd-kit/')) {
+          errors.push(
+            `${relativePath}:${lineOfNode(sourceFile, statement)} avoid \`@dnd-kit\`; keep dashboard layouts fixed to DESIGN.md archetypes instead of drag-and-drop`,
+          );
+        }
         if (!SONNER_ALLOWED_FILES.has(relativePath)
           && (specifier === 'sonner' || specifier.startsWith('sonner/'))) {
           errors.push(
@@ -1109,6 +1131,34 @@ async function validateRouteTreeFreshness(root: string, errors: string[]): Promi
   }
 }
 
+async function validateNoDynamicDetailRoutes(root: string, errors: string[]): Promise<void> {
+  const routesDir = resolve(root, 'apps/hvac-web/src/routes');
+  if (!existsSync(routesDir)) return;
+  const routeEntries = await readdir(routesDir, { withFileTypes: true });
+  for (const entry of routeEntries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isFile() && /\.(?:ts|tsx)$/.test(entry.name) && entry.name.includes('$')) {
+      errors.push(`apps/hvac-web/src/routes/${entry.name} introduces a dynamic detail route; open entity inspection inside the page via ?inspect=<id> instead`);
+    }
+  }
+}
+
+async function validateForbiddenWebDependencies(root: string, errors: string[]): Promise<void> {
+  for (const relManifest of ['package.json', 'apps/hvac-web/package.json']) {
+    const absManifest = resolve(root, relManifest);
+    if (!existsSync(absManifest)) continue;
+    const manifest = JSON.parse(await readFile(absManifest, 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const deps = { ...manifest.dependencies, ...manifest.devDependencies };
+    for (const depName of Object.keys(deps).sort()) {
+      if (depName === 'nuqs' || depName.startsWith('nuqs/') || depName === '@dnd-kit' || depName.startsWith('@dnd-kit/')) {
+        errors.push(`${relManifest}: forbidden dependency \`${depName}\`; nuqs and @dnd-kit/* must not be reintroduced`);
+      }
+    }
+  }
+}
+
 function parseArgs(argv: readonly string[]): { root: string } {
   const rootArg = argv.find((argument) => argument.startsWith('--root='));
   return { root: rootArg ? resolve(rootArg.slice('--root='.length)) : defaultRoot };
@@ -1129,6 +1179,8 @@ export async function validateDesignSystem(rawRoot = defaultRoot): Promise<{ err
   await validateWebModuleGraph(root, errors);
   await validateWebFileLinesRatchet(root, errors);
   await validateRouteTreeFreshness(root, errors);
+  await validateNoDynamicDetailRoutes(root, errors);
+  await validateForbiddenWebDependencies(root, errors);
 
   const componentsJson = await readFile(resolve(root, 'apps/hvac-web/components.json'), 'utf8');
   for (const expected of ['"style": "radix-nova"', '"iconLibrary": "lucide"']) {

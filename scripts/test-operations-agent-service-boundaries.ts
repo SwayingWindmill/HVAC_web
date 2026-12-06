@@ -172,3 +172,61 @@ test('tools may document forbidden owners without creating a bypass path', async
     assert.equal(result.valid, true, JSON.stringify(result.errors, null, 2));
   });
 });
+
+test('persistence cannot bypass withTenantTransaction via pool.query or connect, while SELECT 1 and client.query remain valid', async () => {
+  await withTemporaryService(async (root) => {
+    await writeSource(root, 'persistence/internal/postgres-tenant-transaction.ts', [
+      'export const withTenantTransaction = async (pool: { connect: () => Promise<void> }) => pool.connect();',
+      '',
+    ].join('\n'));
+    await writeSource(root, 'persistence/internal/good.ts', [
+      'export const ping = async (pool: { query: (sql: string) => Promise<void> }) => pool.query("SELECT 1");',
+      'export const startup = async (pool: { query: (sql: string) => Promise<void> }) => pool.query("SELECT agent_operations.interrupt_orphaned_active_runs($1) AS interrupted_count");',
+      'export const scoped = async (client: { query: (sql: string) => Promise<void> }) => client.query("SELECT * FROM agent_operations.sessions");',
+      '',
+    ].join('\n'));
+    await writeSource(root, 'persistence/internal/bad.ts', [
+      'export const bypassQuery = async (operationsPool: { query: (sql: string) => Promise<void> }) => operationsPool.query("SELECT * FROM agent_operations.sessions");',
+      'export const bypassConnect = async (pool: { connect: () => Promise<void> }) => pool.connect();',
+      '',
+    ].join('\n'));
+
+    const result = await inspectOperationsAgentServiceBoundaries(root, {
+      requireCompleteModuleSet: false,
+      requirePackageExports: false,
+    });
+
+    assert.equal(result.valid, false);
+    const badErrors = result.errors.filter((e) => e.file === 'persistence/internal/bad.ts').map((e) => e.code);
+    assert.deepEqual(badErrors, ['PERSISTENCE_BYPASSES_TENANT_RLS', 'PERSISTENCE_DIRECT_CONNECT_FORBIDDEN']);
+    assert.equal(result.errors.some((e) => e.file === 'persistence/internal/good.ts'), false);
+    assert.equal(result.errors.some((e) => e.file === 'persistence/internal/postgres-tenant-transaction.ts'), false);
+  });
+});
+
+test('tools reject mutating HTTP methods PUT/PATCH/DELETE while allowing GET and read-only query POST', async () => {
+  await withTemporaryService(async (root) => {
+    await writeSource(root, 'tools/internal/good.ts', [
+      "export const readReq = { method: 'GET' as const };",
+      "export const queryReq = { method: 'POST' as const };",
+      '',
+    ].join('\n'));
+    await writeSource(root, 'tools/internal/bad.ts', [
+      "export const mutPut = { method: 'PUT' as const };",
+      "export const mutPatch = { method: 'PATCH' };",
+      "export const mutDelete = { method: 'DELETE' };",
+      '',
+    ].join('\n'));
+
+    const result = await inspectOperationsAgentServiceBoundaries(root, {
+      requireCompleteModuleSet: false,
+      requirePackageExports: false,
+    });
+
+    assert.equal(result.valid, false);
+    const badErrors = result.errors.filter((e) => e.file === 'tools/internal/bad.ts');
+    assert.equal(badErrors.length, 3);
+    assert.ok(badErrors.every((e) => e.code === 'FORBIDDEN_MUTATING_HTTP_METHOD'));
+    assert.equal(result.errors.some((e) => e.file === 'tools/internal/good.ts'), false);
+  });
+});

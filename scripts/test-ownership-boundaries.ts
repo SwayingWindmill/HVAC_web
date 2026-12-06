@@ -10,6 +10,7 @@ import {
   checkUntypedMapsInFile,
   inspectOwnershipBoundaries,
 } from './check-ownership-boundaries.ts';
+import { findUnregisteredGatewayRouteTemplates } from './check-ownership-registries.ts';
 
 const withTempWorkspace = (run: (rootDir: string) => void): void => {
   const dir = mkdtempSync(join(tmpdir(), 'hvac-ownership-boundaries-'));
@@ -506,4 +507,29 @@ test('inspectOwnershipBoundaries rejects hand-rolled UUIDv7 0x70 bit-twiddling o
       ],
     );
   });
+});
+
+test('findUnregisteredGatewayRouteTemplates rejects unregistered public routes while ignoring dynamic concatenation and comments', () => {
+  const gatewaySources = new Map<string, string>([
+    [
+      'cmd/energy-api/internal/gateway/sample.go',
+      [
+        'package gateway',
+        '// template: "/api/v1/commented-out"',
+        'var dynamicPrefix = route{template: "/api/v1/sites/{siteId}/" + kind}',
+        'var registered = route{template: "/api/v1/sites/{siteId}/alarms"}',
+        'var unregisteredTemplate = route{template: "/api/v1/sites/{siteId}/missing-route"}',
+        'var unregisteredPublicPath = route{publicPath: "/api/v1/missing-public-path"}',
+      ].join('\n'),
+    ],
+  ]);
+
+  const errors = findUnregisteredGatewayRouteTemplates({
+    gatewaySources,
+    registeredPaths: new Set(['/api/v1/sites/{siteId}/alarms']),
+  });
+
+  assert.equal(errors.length, 2);
+  assert.ok(errors[0].includes('sample.go:5: public gateway route /api/v1/sites/{siteId}/missing-route'));
+  assert.ok(errors[1].includes('sample.go:6: public gateway route /api/v1/missing-public-path'));
 });
