@@ -140,7 +140,7 @@ export const findUnregisteredGatewayRouteTemplates = ({
   registeredPaths: ReadonlySet<string>;
 }): string[] => {
   const errors: string[] = [];
-  const pattern = /\b(?:template|publicPath)\s*:\s*"(\/api\/v1\/[^"]+)"(?!\s*\+)/gu;
+  const pattern = /(?:\b(?:template|publicPath)\s*:\s*|\breturn\s+)"(\/api\/v1\/[^"]+)"(?!\s*\+)/gu;
   for (const [file, source] of [...gatewaySources.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const cleaned = stripGoCommentsPreservingStrings(source);
     for (const match of cleaned.matchAll(pattern)) {

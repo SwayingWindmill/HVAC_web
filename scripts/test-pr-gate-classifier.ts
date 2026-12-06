@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  findBrokenInstructionLinkViolations,
   findComposePortExposureViolations,
   findDebugMarkerViolations,
   findGoWorkspaceModuleListViolations,
@@ -14,9 +15,11 @@ import {
   findJavascriptToolingViolations,
   findPackageScriptViolations,
   findRequiredGuardrailFileViolations,
+  findRootAgentsBudgetViolations,
   findSkillMirrorViolations,
   findTrackedArtifactViolations,
   maximumHandoffBytes,
+  maximumRootAgentsBytes,
   splitArgsByLength,
 } from './check-repository-governance.ts';
 import { goExecutableName } from './lib/go-workspace.ts';
@@ -296,12 +299,40 @@ test('active workflow filenames no longer encode historical implementation stage
   assert.deepEqual(workflowNames.filter((name) => /^(?:s\d+|rms)-/u.test(name)), []);
 });
 
-test('repository governance blocks tracked .audit scratch files and oversized docs/HANDOFF.md', () => {
+test('repository governance blocks tracked .audit scratch files, oversized AGENTS.md/HANDOFF.md, and broken instruction links', () => {
   assert.equal(findTrackedArtifactViolations(['.audit/check.todo.md']).length, 1);
+  assert.equal(findRootAgentsBudgetViolations({ bytes: maximumRootAgentsBytes }).length, 0);
+  const agentsOverflow = findRootAgentsBudgetViolations({ bytes: maximumRootAgentsBytes + 1 });
+  assert.equal(agentsOverflow.length, 1);
+  assert.ok(agentsOverflow[0].includes('exceeds 4096-byte root instruction budget'));
   assert.equal(findHandoffBudgetViolations({ bytes: maximumHandoffBytes }).length, 0);
   const overflow = findHandoffBudgetViolations({ bytes: maximumHandoffBytes + 1 });
   assert.equal(overflow.length, 1);
   assert.ok(overflow[0].includes('exceeds 28672-byte single-read budget'));
+
+  const linkSandbox = mkdtempSync(join(tmpdir(), 'hvac-inst-links-'));
+  try {
+    mkdirSync(join(linkSandbox, 'docs/adr'), { recursive: true });
+    mkdirSync(join(linkSandbox, 'apps/hvac-web'), { recursive: true });
+    writeFileSync(join(linkSandbox, 'docs/adr/0001.md'), '# ADR\n');
+    writeFileSync(
+      join(linkSandbox, 'AGENTS.md'),
+      '- [ADR](docs/adr/)\n- [Ext](https://example.com/x)\n- [Missing](docs/agents/gone.md)\n```\n- [CodeExample](docs/nonexistent.md)\n```\n',
+    );
+    writeFileSync(
+      join(linkSandbox, 'apps/hvac-web/AGENTS.md'),
+      '- [Root](../../AGENTS.md)\n- [Escape](../../../outside.md)\n',
+    );
+    const linkErrors = findBrokenInstructionLinkViolations({
+      root: linkSandbox,
+      trackedFiles: ['AGENTS.md', 'apps/hvac-web/AGENTS.md', 'docs/adr/0001.md'],
+    });
+    assert.equal(linkErrors.length, 2);
+    assert.ok(linkErrors.some((e) => e.includes('AGENTS.md: broken markdown link `docs/agents/gone.md`')));
+    assert.ok(linkErrors.some((e) => e.includes('apps/hvac-web/AGENTS.md: broken markdown link `../../../outside.md`')));
+  } finally {
+    rmSync(linkSandbox, { recursive: true, force: true });
+  }
 });
 
 test('repository governance enforces 1:1 skill parity, required hook files, and clean hook gate classification', () => {

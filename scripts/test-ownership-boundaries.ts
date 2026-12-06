@@ -520,6 +520,8 @@ test('findUnregisteredGatewayRouteTemplates rejects unregistered public routes w
         'var registered = route{template: "/api/v1/sites/{siteId}/alarms"}',
         'var unregisteredTemplate = route{template: "/api/v1/sites/{siteId}/missing-route"}',
         'var unregisteredPublicPath = route{publicPath: "/api/v1/missing-public-path"}',
+        'func dynamicReturn(parts []string) (string, bool) { return "/api/v1/gateways/{gatewayId}/concentrators/{unitId}/" + parts[7], true }',
+        'func unregisteredReturn() (string, bool) { return "/api/v1/commands/summary", true }',
       ].join('\n'),
     ],
   ]);
@@ -529,7 +531,8 @@ test('findUnregisteredGatewayRouteTemplates rejects unregistered public routes w
     registeredPaths: new Set(['/api/v1/sites/{siteId}/alarms']),
   });
 
-  assert.equal(errors.length, 2);
+  assert.equal(errors.length, 3);
   assert.ok(errors[0].includes('sample.go:5: public gateway route /api/v1/sites/{siteId}/missing-route'));
   assert.ok(errors[1].includes('sample.go:6: public gateway route /api/v1/missing-public-path'));
+  assert.ok(errors[2].includes('sample.go:8: public gateway route /api/v1/commands/summary'));
 });

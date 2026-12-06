@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { findChangelogFragmentViolations } from './changelog-fragments.ts';
@@ -10,6 +10,7 @@ import { goExecutableName, readGoWorkspace } from './lib/go-workspace.ts';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const maximumInlineCommands = 4;
+export const maximumRootAgentsBytes = 4096;
 export const maximumHandoffBytes = 28 * 1024;
 const javascriptToolingBaselinePath = 'scripts/javascript-tooling-baseline.json';
 const requiredLinguistExclusions = Object.freeze([
@@ -301,6 +302,77 @@ export const findSkillMirrorViolations = ({
     }
     if (Buffer.compare(readFileSync(agentsAbs), readFileSync(claudeAbs)) !== 0) {
       violations.push(`${agentsPath}: byte content drifted from ${claudePath}; sync both skill files verbatim`);
+    }
+  }
+
+  return violations;
+};
+
+export const findRootAgentsBudgetViolations = ({
+  bytes,
+  maxBytes = maximumRootAgentsBytes,
+}: {
+  bytes: number;
+  maxBytes?: number;
+}) => (bytes <= maxBytes
+  ? []
+  : [
+    `AGENTS.md: ${bytes} bytes exceeds ${maxBytes}-byte root instruction budget; move enforceable rules into CI scripts/tests, put domain detail in docs/specs/ or docs/adr/, and keep AGENTS.md concise`,
+  ]);
+
+const instructionLinkTargetPattern = /^(?:AGENTS\.md|README\.md|docs\/HANDOFF\.md|(?:apps|services)\/[^/]+\/AGENTS\.md)$/u;
+
+export const findBrokenInstructionLinkViolations = ({
+  root,
+  trackedFiles,
+}: {
+  root: string;
+  trackedFiles: readonly string[];
+}): string[] => {
+  const violations: string[] = [];
+  const trackedNormalized = trackedFiles.map(normalizePath);
+  const trackedSet = new Set(trackedNormalized);
+
+  for (const file of trackedNormalized.filter((entry) => instructionLinkTargetPattern.test(entry)).sort()) {
+    const absFile = join(root, file);
+    if (!existsSync(absFile)) continue;
+    const lines = readFileSync(absFile, 'utf8').split(/\r?\n/u);
+    const fileDirPosix = posix.dirname(file) === '.' ? '' : posix.dirname(file);
+    let inFence = false;
+
+    for (const line of lines) {
+      if (/^\s*(?:```|~~~)/u.test(line)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+
+      for (const match of line.matchAll(/(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)) {
+        const rawTarget = (match[1] ?? '').replace(/^<|>$/gu, '');
+        if (!rawTarget) continue;
+        if (/^(?:https?:|mailto:|file:|#)/iu.test(rawTarget)) continue;
+        const pathWithoutQuery = rawTarget.split('#')[0]?.split('?')[0] ?? '';
+        if (!pathWithoutQuery) continue;
+
+        const isDirTarget = pathWithoutQuery.endsWith('/');
+        const combined = fileDirPosix ? `${fileDirPosix}/${pathWithoutQuery}` : pathWithoutQuery;
+        const normalizedRel = posix.normalize(combined.replace(/\/+$/u, ''));
+        if (!normalizedRel || normalizedRel === '..' || normalizedRel.startsWith('../') || posix.isAbsolute(normalizedRel)) {
+          violations.push(`${file}: broken markdown link \`${rawTarget}\` escapes repository root`);
+          continue;
+        }
+
+        const targetAbs = join(root, normalizedRel);
+        if (isDirTarget) {
+          const dirPrefix = `${normalizedRel}/`;
+          const hasTrackedInside = trackedNormalized.some((entry) => entry.startsWith(dirPrefix));
+          if (!existsSync(targetAbs) || !hasTrackedInside) {
+            violations.push(`${file}: broken markdown link \`${rawTarget}\` -> \`${normalizedRel}/\``);
+          }
+        } else if (!existsSync(targetAbs) && !trackedSet.has(normalizedRel)) {
+          violations.push(`${file}: broken markdown link \`${rawTarget}\` -> \`${normalizedRel}\``);
+        }
+      }
     }
   }
 
@@ -719,7 +791,9 @@ export const checkRepositoryGovernance = (root = repositoryRoot) => {
     ...collectJavascriptToolingViolations(root, trackedFiles),
     ...findPackageScriptViolations(packageJson.scripts ?? {}),
     ...findWorkflowViolations(readFileSync(join(root, '.github/workflows/pr-gates.yml'), 'utf8')),
+    ...findRootAgentsBudgetViolations({ bytes: readFileSync(join(root, 'AGENTS.md')).byteLength }),
     ...findHandoffBudgetViolations({ bytes: readFileSync(join(root, 'docs/HANDOFF.md')).byteLength }),
+    ...findBrokenInstructionLinkViolations({ root, trackedFiles }),
     ...findGoWorkspaceViolations(root),
     ...findGoFormatViolations(root, trackedFiles),
     ...findGoFileLineViolations(root, trackedFiles),
