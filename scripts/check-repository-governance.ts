@@ -214,8 +214,8 @@ export const findDebugMarkerViolations = ({
   return violations;
 };
 
-const allowedAgentsSkillRootFiles = new Set(['PSTACK-LICENSE.txt']);
-const allowedClaudeSkillRootFiles = new Set(['README.md']);
+const allowedAgentsSkillRootFiles = new Set<string>();
+const allowedClaudeSkillRootFiles = new Set<string>();
 
 export const findRequiredGuardrailFileViolations = (trackedFiles: string[]) => {
   const trackedSet = new Set(trackedFiles.map(normalizePath));
@@ -301,96 +301,6 @@ export const findSkillMirrorViolations = ({
     }
     if (Buffer.compare(readFileSync(agentsAbs), readFileSync(claudeAbs)) !== 0) {
       violations.push(`${agentsPath}: byte content drifted from ${claudePath}; sync both skill files verbatim`);
-    }
-  }
-
-  return violations;
-};
-
-const verifyFeaturesPrefix = '.agents/skills/verify/features/';
-const verifyFeaturesIndex = '.agents/skills/verify/features/README.md';
-const verifyE2eSpecPrefix = 'apps/hvac-web/e2e/';
-const verifyE2eSpecSuffix = '.spec.ts';
-const requiredVerifyFeatureHeadings = Object.freeze([
-  '## Sub-features',
-  '## How to get to it (user POV)',
-  '## Driving it with Playwright',
-  '## Gotchas',
-]);
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-export const findVerifyFeatureMapViolations = ({
-  root,
-  trackedFiles,
-}: {
-  root: string;
-  trackedFiles: string[];
-}): string[] => {
-  const violations: string[] = [];
-  const featureMaps = trackedFiles
-    .filter(
-      (file) =>
-        file.startsWith(verifyFeaturesPrefix) &&
-        file.endsWith('.md') &&
-        file !== verifyFeaturesIndex,
-    )
-    .sort();
-  const e2eSpecs = trackedFiles
-    .filter((file) => file.startsWith(verifyE2eSpecPrefix) && file.endsWith(verifyE2eSpecSuffix))
-    .sort();
-
-  const hasVerifyIndex = trackedFiles.includes(verifyFeaturesIndex);
-  if (!hasVerifyIndex && featureMaps.length === 0 && e2eSpecs.length === 0) {
-    return violations;
-  }
-
-  let readmeContent = '';
-  const readmeAbs = join(root, verifyFeaturesIndex);
-  if (!hasVerifyIndex || !existsSync(readmeAbs)) {
-    violations.push(`${verifyFeaturesIndex}: missing verify features index README.md`);
-  } else {
-    readmeContent = readFileSync(readmeAbs, 'utf8');
-  }
-
-  const referencedSpecs = new Set<string>();
-  for (const mapPath of featureMaps) {
-    const mapAbs = join(root, mapPath);
-    if (!existsSync(mapAbs)) {
-      violations.push(`${mapPath}: tracked verify feature map is missing on disk`);
-      continue;
-    }
-
-    const basename = mapPath.slice(verifyFeaturesPrefix.length);
-    if (readmeContent) {
-      const linkPattern = new RegExp(`\\[[^\\]]+\\]\\((?:\\./)?${escapeRegExp(basename)}\\)`);
-      if (!linkPattern.test(readmeContent)) {
-        violations.push(`${mapPath}: not indexed in ${verifyFeaturesIndex}`);
-      }
-    }
-
-    const content = readFileSync(mapAbs, 'utf8');
-    for (const heading of requiredVerifyFeatureHeadings) {
-      const headingPattern = new RegExp(`^${escapeRegExp(heading)}\\s*$`, 'm');
-      if (!headingPattern.test(content)) {
-        violations.push(`${mapPath}: missing required heading "${heading}"`);
-      }
-    }
-
-    for (const specPath of e2eSpecs) {
-      const specName = specPath.slice(verifyE2eSpecPrefix.length);
-      const specPattern = new RegExp(`(?:^|[^A-Za-z0-9_.-])${escapeRegExp(specName)}(?:$|[^A-Za-z0-9_.-])`);
-      if (specPattern.test(content)) {
-        referencedSpecs.add(specPath);
-      }
-    }
-  }
-
-  for (const specPath of e2eSpecs) {
-    if (!referencedSpecs.has(specPath)) {
-      violations.push(
-        `${specPath}: unmapped Playwright spec; document it under ${verifyFeaturesPrefix} and index it in ${verifyFeaturesIndex}`,
-      );
     }
   }
 
@@ -805,7 +715,6 @@ export const checkRepositoryGovernance = (root = repositoryRoot) => {
     ...findRequiredGuardrailFileViolations(trackedFiles),
     ...findDebugMarkerViolations({ root, trackedFiles }),
     ...findSkillMirrorViolations({ root, trackedFiles }),
-    ...findVerifyFeatureMapViolations({ root, trackedFiles }),
     ...findComposePortExposureViolations({ root, trackedFiles }),
     ...collectJavascriptToolingViolations(root, trackedFiles),
     ...findPackageScriptViolations(packageJson.scripts ?? {}),

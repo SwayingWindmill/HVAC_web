@@ -13,8 +13,7 @@ import {
 } from './lib/design-system-style-contracts.ts';
 
 // Checks the Web code against the design system's composition rules (DESIGN.md) and pinned
-// web-platform guardrails (docs/architecture/modern-web-guidance-source-review-2026-11-11.md).
-// Documents are not checked here.
+// web-platform guardrails. Documents are not checked here.
 interface ComponentRange {
   start: number;
   end: number;

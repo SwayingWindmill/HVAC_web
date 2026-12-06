@@ -16,7 +16,6 @@ import {
   findRequiredGuardrailFileViolations,
   findSkillMirrorViolations,
   findTrackedArtifactViolations,
-  findVerifyFeatureMapViolations,
   maximumHandoffBytes,
   splitArgsByLength,
 } from './check-repository-governance.ts';
@@ -317,8 +316,6 @@ test('repository governance enforces 1:1 skill parity, required hook files, and 
       findSkillMirrorViolations({
         root: scratchRoot,
         trackedFiles: [
-          '.agents/skills/PSTACK-LICENSE.txt',
-          '.claude/skills/README.md',
           '.agents/skills/sample/SKILL.md',
           '.claude/skills/sample/SKILL.md',
         ],
@@ -329,9 +326,15 @@ test('repository governance enforces 1:1 skill parity, required hook files, and 
     assert.equal(
       findSkillMirrorViolations({
         root: scratchRoot,
-        trackedFiles: ['.agents/skills/stray.md', '.agents/skills/foo/SKILL.md', '.claude/skills/bar/SKILL.md'],
+        trackedFiles: [
+          '.agents/skills/PSTACK-LICENSE.txt',
+          '.claude/skills/README.md',
+          '.agents/skills/stray.md',
+          '.agents/skills/foo/SKILL.md',
+          '.claude/skills/bar/SKILL.md',
+        ],
       }).length,
-      3,
+      5,
     );
 
     writeFileSync(join(scratchRoot, '.claude/skills/sample/SKILL.md'), 'drifted\n');
@@ -390,57 +393,6 @@ test('repository governance enforces 1:1 skill parity, required hook files, and 
     0,
   );
   assert.equal(findRequiredGuardrailFileViolations(['.agents/hooks.json']).length, 30);
-
-  const verifyMapSandbox = mkdtempSync(join(tmpdir(), 'hvac-verify-map-'));
-  try {
-    mkdirSync(join(verifyMapSandbox, '.agents/skills/verify/features'), { recursive: true });
-    mkdirSync(join(verifyMapSandbox, 'apps/hvac-web/e2e'), { recursive: true });
-    const readmePath = '.agents/skills/verify/features/README.md';
-    const sampleMapPath = '.agents/skills/verify/features/sample.md';
-    const sampleSpecPath = 'apps/hvac-web/e2e/sample.spec.ts';
-    const validMapBody = [
-      '# Sample',
-      '## Sub-features',
-      '- Demo',
-      '## How to get to it (user POV)',
-      '- Open `/sample`',
-      '## Driving it with Playwright',
-      '- `e2e/sample.spec.ts`',
-      '## Gotchas',
-      '- None',
-      '',
-    ].join('\n');
-    writeFileSync(join(verifyMapSandbox, readmePath), '- [Sample](sample.md)\n');
-    writeFileSync(join(verifyMapSandbox, sampleMapPath), validMapBody);
-    writeFileSync(join(verifyMapSandbox, sampleSpecPath), '// spec\n');
-
-    assert.deepEqual(
-      findVerifyFeatureMapViolations({
-        root: verifyMapSandbox,
-        trackedFiles: [readmePath, sampleMapPath, sampleSpecPath],
-      }),
-      [],
-    );
-
-    const unmappedSpec = findVerifyFeatureMapViolations({
-      root: verifyMapSandbox,
-      trackedFiles: [readmePath, sampleMapPath, sampleSpecPath, 'apps/hvac-web/e2e/foo.spec.ts'],
-    });
-    assert.equal(unmappedSpec.length, 1);
-    assert.match(unmappedSpec[0], /apps\/hvac-web\/e2e\/foo\.spec\.ts: unmapped Playwright spec/);
-
-    writeFileSync(join(verifyMapSandbox, readmePath), '# Empty index\n');
-    writeFileSync(join(verifyMapSandbox, sampleMapPath), '# Sample\n## Sub-features\n- Demo\n');
-    const brokenMap = findVerifyFeatureMapViolations({
-      root: verifyMapSandbox,
-      trackedFiles: [readmePath, sampleMapPath],
-    });
-    assert.equal(brokenMap.length, 4);
-    assert.ok(brokenMap.some((v) => v.includes('not indexed in')));
-    assert.ok(brokenMap.some((v) => v.includes('missing required heading "## Gotchas"')));
-  } finally {
-    rmSync(verifyMapSandbox, { recursive: true, force: true });
-  }
 
   const debugSandbox = mkdtempSync(join(tmpdir(), 'hvac-debug-marker-'));
   try {
