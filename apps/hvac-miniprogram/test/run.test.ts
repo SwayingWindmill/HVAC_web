@@ -118,7 +118,7 @@ test('设备 lists the main equipment, then meters and the air, each with its st
   assert.deepEqual(view.filters.map((filter) => [filter.label, filter.count]), [['全部', 8], ['运行', 4], ['停机', 0], ['需关注', 0]]);
   assert.deepEqual(view.groups.map((group) => [group.title, group.caption]), [['冷站主设备', '4 台 · 4 台运行'], ['计量和环境', '4 台 · 全部在线']]);
   assert.deepEqual(view.groups[0].devices[0], {
-    deviceId: '018f3e00-4000-7000-8000-000000000001', name: 'CHILLER-01', status: { label: '运行', tone: 'running' },
+    deviceId: '018f3e00-4000-7000-8000-000000000001', unitId: view.groups[0].devices[0].unitId, name: 'CHILLER-01', status: { label: '运行', tone: 'running' },
     value: '155.7', unit: 'kW', detail: '冷冻水出水温度 7.0 °C · 压缩机负载 72%',
   });
   // A meter or sensor never runs; it carries a state only when something is wrong with it.

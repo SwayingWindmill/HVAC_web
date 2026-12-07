@@ -308,7 +308,7 @@ export function presentChillers(plant: Plant) {
         : state === 'fault' ? '故障'
           : !running ? '备用'
             : percent === null ? '运行' : `${percent}%`;
-      return { deviceId: unit.deviceId, name: unit.name, state, value, fill: state === 'running' ? (percent ?? 100) : 0 };
+      return { deviceId: unit.deviceId, unitId: unit.unitId, name: unit.name, state, value, fill: state === 'running' ? (percent ?? 100) : 0 };
     });
 }
 
@@ -481,7 +481,7 @@ function leadReading(device: PlantDevice): PlantReading | null {
   return null;
 }
 
-function deviceRow(device: PlantDevice) {
+function deviceRow(device: PlantUnit) {
   const lead = leadReading(device);
   const hasRole = lead !== null || LEAD_KEYS[device.category].filter((key) => !key.startsWith('valve.') && !key.startsWith('vfd.')).length > 0;
   // A device without a role has no one reading to lead with, so its row counts its readings instead.
@@ -501,6 +501,7 @@ function deviceRow(device: PlantDevice) {
   const showValue = hasRole && !silent;
   return {
     deviceId: device.deviceId,
+    unitId: device.unitId,
     name: device.name,
     status: (silent || !EQUIPMENT_CATEGORIES.has(device.category)) && status.label === '在线' ? null : status,
     value: showValue ? (lead === null ? '—' : figure(lead)) : '',

@@ -353,10 +353,9 @@ Page({
       const start = dayStart.status === 'fulfilled' ? dayStart.value : null;
       const devices = presentDevices(plant, this.data.filter);
       const controlView = showControlSegment ? buildControlViewData('type', site, now) : null;
-      const unitView = showControlSegment ? buildControlViewData('unit', site, now) : null;
       const chillers = presentChillers(plant);
       controlCells = controlCellsByDevice(controlView);
-      const listedIds = new Set(presentDevices(plant, 'all').groups.flatMap((group) => group.devices.map((device) => device.deviceId)));
+      const listedIds = new Set(presentDevices(plant, 'all').groups.flatMap((group) => group.devices.flatMap((device) => [device.deviceId, `asset:${device.unitId}`])));
 
       const activeCommand = openCommands[0] ? presentCommandStatus(openCommands[0]) : null;
       this.setData({
@@ -370,9 +369,9 @@ Page({
         chips: presentPlantChips(plant),
         chillers,
         devices,
-        unitTiles: presentUnitTiles(unitView, chillers),
+        unitTiles: presentUnitTiles(controlView, chillers),
         deviceGroups: withControls(devices.groups, controlCells),
-        extraControls: unlistedControlRows(controlCells, controlView, listedIds),
+        extraControls: unlistedControlRows(controlView, listedIds),
         deviceCount: devices.filters[0].count,
         showControlSegment,
         controlTargetCount: controlTargets.length,

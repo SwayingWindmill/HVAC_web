@@ -91,6 +91,8 @@ export interface SiteControlRowView {
   readonly hint: string;
   readonly inlineSetting: SiteControlSettingSummary | null;
   readonly primaryAction: SiteControlPrimaryAction;
+  /** 一键启停 for an asset that starts and stops as a sequence (a 机组): start when idle, stop when running. */
+  readonly sequenceAction: SiteControlGroupAction | null;
 }
 
 export interface SiteControlSoloCardView extends SiteControlRowView {
@@ -706,6 +708,38 @@ function buildSettingSummary(options: {
   };
 }
 
+function buildSequenceAction(options: {
+  readonly target: SiteControlTarget;
+  readonly guardInfo: { readonly blocked: boolean; readonly locked: boolean; readonly text: string };
+  readonly running: boolean;
+  readonly controlState: SiteControlState | null;
+  readonly openCommands: readonly CommandRecord[];
+  readonly canExecuteHighRisk: boolean;
+  readonly runStateByDeviceId: ReadonlyMap<string, string>;
+  readonly nameByDeviceId: ReadonlyMap<string, string>;
+}): SiteControlGroupAction | null {
+  const { target, guardInfo, running, controlState, openCommands, canExecuteHighRisk } = options;
+  const wantCap = running ? 'STOP_UNIT_SEQUENCE' : 'START_UNIT_SEQUENCE';
+  const action = target.actions.find((item) => item.capability === wantCap);
+  if (!action) return null;
+  const open = openCommands.some((cmd) => target.actions.some((item) => item.pointId === cmd.pointId));
+  let reason = '';
+  if (guardInfo.blocked) reason = guardInfo.text;
+  else if (controlState?.activeMaintenanceWindow && wantCap === 'START_UNIT_SEQUENCE') reason = '检修窗口内禁止启动';
+  else if (open) reason = '顺控指令正在执行';
+  else if (!canExecuteHighRisk) reason = '当前账号无远程启停权限';
+  else reason = evaluateInterlockReason(action, options.runStateByDeviceId, options.nameByDeviceId);
+  return {
+    label: guardInfo.locked ? '已锁定' : wantCap === 'STOP_UNIT_SEQUENCE' ? '停整组' : '起整组',
+    kind: reason ? 'disabled' : wantCap === 'STOP_UNIT_SEQUENCE' ? 'stop' : 'start',
+    assetId: target.assetId,
+    pointId: action.pointId,
+    capability: wantCap,
+    disabled: reason.length > 0,
+    disabledReason: reason,
+  };
+}
+
 function groupUnitKey(target: SiteControlTarget): { readonly key: string; readonly title: string } {
   if (target.branchCode) {
     return { key: `unit:${target.branchCode}`, title: `${target.branchCode} 机组` };
@@ -876,6 +910,17 @@ export function presentSiteControl(input: {
       ? primaryAction.disabledReason.replace(/^联锁限制：/, '')
       : '';
 
+    const sequenceAction = buildSequenceAction({
+      target,
+      guardInfo,
+      running: isRunningNow,
+      controlState,
+      openCommands,
+      canExecuteHighRisk,
+      runStateByDeviceId,
+      nameByDeviceId,
+    });
+
     const row: SiteControlRowView = {
       assetId: target.assetId,
       primaryDeviceId: target.deviceId,
@@ -887,6 +932,7 @@ export function presentSiteControl(input: {
       hint: interlockHint,
       inlineSetting: settings[0] ?? null,
       primaryAction,
+      sequenceAction,
     };
 
     return {

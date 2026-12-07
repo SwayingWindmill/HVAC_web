@@ -12,6 +12,7 @@ function row(overrides: Partial<SiteControlRowView> & Pick<SiteControlRowView, '
     subtitle: '',
     hint: '',
     inlineSetting: null,
+    sequenceAction: null,
     primaryAction: { label: '停机', kind: 'stop', pointId: `${overrides.assetId}:stop`, capability: 'STOP', disabled: false, disabledReason: '' },
     ...overrides,
   };
@@ -63,23 +64,31 @@ test('every device row gets its own switch and set-point chip', () => {
   assert.equal(groups[0].devices[0].control?.pointId, 'a-ch1:stop');
   assert.equal(groups[0].devices[1].control, null);
 
-  const extra = unlistedControlRows(cells, view('type', [
+  const extra = unlistedControlRows(view('type', [
     { groupId: 'g1', title: '冷机', dotTone: 'running', summary: '', totalCount: 1, expanded: true, unitAction: null, rows: [chiller1, pump3], remainingCount: 0 },
   ]), new Set(['d-ch1']));
   assert.deepEqual(extra.map((each) => each.deviceId), ['d-p3']);
 });
 
-test('机组 tiles show the chiller load and the one-tap start or stop', () => {
-  const start = { label: '起整组', kind: 'start' as const, assetId: 'a-u3', pointId: 'p-u3', capability: 'START_UNIT_SEQUENCE' as const, disabled: false, disabledReason: '' };
-  const stop = { label: '停整组', kind: 'stop' as const, assetId: 'a-u1', pointId: 'p-u1', capability: 'STOP_UNIT_SEQUENCE' as const, disabled: false, disabledReason: '' };
-  const tiles = presentUnitTiles(view('unit', [
-    { groupId: 'unit:1', title: '1 机组', dotTone: 'running', summary: '', totalCount: 2, expanded: true, unitAction: stop, rows: [chiller1, pump3], remainingCount: 0 },
-    { groupId: 'unit:3', title: '3 机组', dotTone: 'stopped', summary: '', totalCount: 1, expanded: true, unitAction: start, rows: [row({ assetId: 'a-ch3', primaryDeviceId: 'd-ch3', dotTone: 'stopped' })], remainingCount: 0 },
-    { groupId: 'unit:x', title: '无顺控', dotTone: 'stopped', summary: '', totalCount: 1, expanded: true, unitAction: null, rows: [], remainingCount: 0 },
-  ]), [{ deviceId: 'd-ch1', fill: 62, value: '62%' }]);
-  assert.deepEqual(tiles.map((tile) => [tile.name, tile.state, tile.fill, tile.value]), [
-    ['1 机组', 'running', 62, '62%'],
-    ['3 机组', 'standby', 0, '备用'],
+test('机组 tiles and rows: a unit listed by its asset gets the one-tap start or stop', () => {
+  const start = { label: '起整组', kind: 'start' as const, assetId: 'u-c', pointId: 'p-c', capability: 'START_UNIT_SEQUENCE' as const, disabled: false, disabledReason: '' };
+  const stop = { label: '停整组', kind: 'stop' as const, assetId: 'u-a', pointId: 'p-a', capability: 'STOP_UNIT_SEQUENCE' as const, disabled: false, disabledReason: '' };
+  const none = { label: '仅调参数', kind: 'disabled' as const, pointId: '', capability: null, disabled: true, disabledReason: '该设备未配置启停控制点' };
+  const unitA = row({ assetId: 'u-a', primaryDeviceId: 'ctl-a', name: 'A 机组', primaryAction: none, sequenceAction: stop });
+  const unitC = row({ assetId: 'u-c', primaryDeviceId: 'ctl-c', name: 'C 机组', dotTone: 'stopped', primaryAction: none, sequenceAction: start });
+  const v = view('type', [{ groupId: 'g', title: '机组', dotTone: 'running', summary: '', totalCount: 3, expanded: true, unitAction: null, rows: [unitC, unitA, pump3], remainingCount: 0 }]);
+
+  const tiles = presentUnitTiles(v, [{ deviceId: 'dev-a', unitId: 'u-a', fill: 62, value: '62%' }]);
+  assert.deepEqual(tiles.map((tile) => [tile.name, tile.state, tile.fill, tile.value, tile.action?.capability]), [
+    ['A 机组', 'running', 62, '62%', 'STOP_UNIT_SEQUENCE'],
+    ['C 机组', 'standby', 0, '备用', 'START_UNIT_SEQUENCE'],
   ]);
-  assert.equal(presentUnitTiles(view('type', []), []).length, 0);
+
+  const cells = controlCellsByDevice(v);
+  const groups = withControls([{ title: '冷站主设备', caption: '', devices: [{ deviceId: 'dev-a', unitId: 'u-a', name: 'A 机组' }] }], cells);
+  const control = groups[0].devices[0].control;
+  assert.equal(control?.kind, 'switch');
+  assert.equal(control?.on, true);
+  assert.equal(control?.pointId, 'p-a');
+  assert.deepEqual(unlistedControlRows(v, new Set(['dev-a', 'asset:u-a', 'd-p3'])), []);
 });
