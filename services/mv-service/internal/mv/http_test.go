@@ -175,6 +175,18 @@ func TestTheMeasureLifecycleOverHTTP(t *testing.T) {
 	}
 }
 
+func TestASecondMeasureOnTheSameCommandIsRefusedOverHTTP(t *testing.T) {
+	handler := newTestHandler(t, newTestService(t, newMemoryStore(), plantHistory{}))
+	base := "/v1/sites/" + testSite + "/savings/measures"
+	body := `{"name":"冷冻水供水温度 7 → 8 °C","kind":"SETPOINT_RESET","plannedAt":"2026-10-15T09:00:00+08:00","evidence":"优化建议","evidenceCommandId":"01990000-7000-7000-8000-000000000001"}`
+	if status, created := call(t, handler, http.MethodPost, base, body); status != http.StatusCreated {
+		t.Fatalf("register = %d %v", status, created)
+	}
+	if status, refused := call(t, handler, http.MethodPost, base, body); status != http.StatusConflict || refused["code"] != "savings_command_cited" {
+		t.Fatalf("second register = %d %v", status, refused)
+	}
+}
+
 func TestBadRequestsAreRefusedWithAReason(t *testing.T) {
 	handler := newTestHandler(t, newTestService(t, newMemoryStore(), plantHistory{}))
 	base := "/v1/sites/" + testSite + "/savings/measures"

@@ -130,4 +130,5 @@ var savingsRefusalDetail = map[string]string{
 	"savings_reporting_overlap":      "Another measure on the same measurement boundary reports over the same period.",
 	"savings_baseline_locked":        "The baseline is frozen because daily results have been published.",
 	"savings_boundary_unmetered":     "The device has no hourly energy Metric to verify on.",
+	"savings_command_cited":          "Another measure already cites this command.",
 }

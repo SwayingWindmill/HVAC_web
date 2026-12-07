@@ -163,6 +163,21 @@ func overlapError(err error) error {
 
 func (store *PostgresStore) InsertMeasure(ctx context.Context, measure Measure) error {
 	return store.scoped(ctx, measure.TenantID, measure.SiteID, false, func(tx pgx.Tx) error {
+		if measure.EvidenceCommandID != nil {
+			// Two pages adopting the same executed command at once queue here, and the second finds the first.
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('savings-measure-command:' || $1, 0))`, *measure.EvidenceCommandID); err != nil {
+				return fmt.Errorf("lock the cited command: %w", err)
+			}
+			var cited bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core_registry.savings_measures
+WHERE tenant_id = $1::uuid AND site_id = $2::uuid AND evidence_command_id = $3::uuid)`,
+				measure.TenantID, measure.SiteID, *measure.EvidenceCommandID).Scan(&cited); err != nil {
+				return fmt.Errorf("check the cited command: %w", err)
+			}
+			if cited {
+				return ErrCommandCited
+			}
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO core_registry.savings_measures(id, tenant_id, site_id, name, kind, description, evidence, evidence_command_id,
 boundary_device_id, planned_at, investment_cny, expected_annual_kwh, status, created_by, updated_by, created_at, updated_at)
 VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::uuid,$9::uuid,$10,$11,$12,$13,$14::uuid,$15::uuid,$16,$17)`,

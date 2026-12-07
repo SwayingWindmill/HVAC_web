@@ -173,6 +173,27 @@ func TestARegisteredMeasureIsPlannedWithoutABaseline(t *testing.T) {
 	}
 }
 
+func TestACommandIsCitedByOneMeasureOnly(t *testing.T) {
+	store := newMemoryStore()
+	service := newTestService(t, store, plantHistory{})
+	command := "01990000-7000-7000-8000-000000000001"
+	input := MeasureInput{
+		TenantID: testTenant, SiteID: testSite, Name: "冷冻水供水温度 7 → 8 °C", Kind: KindSetpointReset,
+		PlannedAt: time.Date(2026, 10, 15, 9, 0, 0, 0, shanghai), EvidenceCommandID: &command, Actor: testActor,
+	}
+	if _, err := service.Register(t.Context(), input); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Register(t.Context(), input); !errors.Is(err, ErrCommandCited) {
+		t.Fatalf("a second measure on the same command: %v", err)
+	}
+	other := "01990000-7000-7000-8000-000000000002"
+	input.EvidenceCommandID = &other
+	if _, err := service.Register(t.Context(), input); err != nil {
+		t.Fatalf("a measure on another command was refused: %v", err)
+	}
+}
+
 func TestImplementingFreezesABaselineFromTheFourteenDaysBefore(t *testing.T) {
 	implemented := time.Date(2026, 10, 15, 9, 0, 0, 0, shanghai)
 	store := newMemoryStore()

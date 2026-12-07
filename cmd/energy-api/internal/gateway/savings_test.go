@@ -55,6 +55,12 @@ func TestSavingsRefusalsReachTheOperator(t *testing.T) {
 	}
 
 	recorder = httptest.NewRecorder()
+	h.writeSavingsResult(recorder, httptest.NewRequest(http.MethodPost, "/", nil), []byte(`{"code":"savings_command_cited","status":409}`), http.StatusConflict, nil)
+	if err := json.Unmarshal(recorder.Body.Bytes(), &problem); err != nil || recorder.Code != http.StatusConflict || problem.Code != "SAVINGS_COMMAND_CITED" {
+		t.Fatalf("cited refusal = %d %s", recorder.Code, recorder.Body.String())
+	}
+
+	recorder = httptest.NewRecorder()
 	h.writeSavingsResult(recorder, httptest.NewRequest(http.MethodGet, "/", nil), nil, 0, errors.New("dial tcp: refused"))
 	if recorder.Code != http.StatusBadGateway {
 		t.Fatalf("an unreachable owner = %d", recorder.Code)

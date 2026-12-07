@@ -49,14 +49,14 @@ import {
   requestRecommendation,
 } from '@/features/optimization/query';
 import { KIND_LABEL as STAGING_KIND_LABEL, stagingView } from '@/features/optimization/staging-model';
-import type { MeasurePrefill } from '@/features/savings/components/RegisterMeasureDialog';
 import type { Measure } from '@/features/savings/savings-model';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
 import { formatCompactTime, formatDecimal, formatTime } from '@/lib/operator-format';
 import { candidateStatus } from '../conservation-model';
-import { CandidateRail, CandidateTable, executedId, type CandidateRow } from './CandidateList';
+import { useAdoptExecutedCandidates, type ExecutedCandidate } from '../use-adopt-candidates';
+import { CandidateRail, CandidateTable, type CandidateRow } from './CandidateList';
 
 const siteRoute = getRouteApi('/_app/_site');
 
@@ -73,18 +73,20 @@ function supplySetpoint(targets: readonly ControlTarget[]): { target: ControlTar
 
 /**
  * 候选建议: what the optimization service proposes now — the supply temperature change and the stops — with the plant
- * they would change, each one's own confirmation, and the way to register it as a measure. Estimates stay estimates.
+ * they would change and each one's own confirmation. A candidate whose command succeeded becomes a measure on its own
+ * and starts verification; estimates stay estimates.
  */
-export function CandidatesView({ tabs, registerButton, measures, analysis, selectedId, canManage, onSelect, onAnalysis, onRegister, onOpenMeasure }: {
+export function CandidatesView({ tabs, registerButton, measures, measuresReady, analysis, selectedId, canManage, onSelect, onAnalysis, onOpenMeasure }: {
   readonly tabs: ReactNode;
   readonly registerButton: ReactNode;
   readonly measures: readonly Measure[];
+  /** The Site's measures were read, so which candidates already have a measure is known. */
+  readonly measuresReady: boolean;
   readonly analysis: boolean;
   readonly selectedId: string | undefined;
   readonly canManage: boolean;
   readonly onSelect: (id: string) => void;
   readonly onAnalysis: (open: boolean) => void;
-  readonly onRegister: (prefill: MeasurePrefill) => void;
   readonly onOpenMeasure: (measureId: string) => void;
 }) {
   const { site, principal } = siteRoute.useRouteContext();
@@ -277,12 +279,11 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
         origin: '优化计算',
         proposer: `优化计算 · ${proposed}`,
         command: sent,
-        ...candidateStatus(sent?.commandId ?? null, measures),
-        prefill: {
+        state: candidateStatus(sent, measures),
+        draft: {
           name: title, kind: 'SETPOINT_RESET',
-          description: `按 ${proposed} 的优化建议调整冷冻水供水温度`,
+          description: `按 ${proposed} 的优化建议调整冷冻水供水温度，指令执行成功后自动生成`,
           evidence: `${proposed} 优化建议`,
-          evidenceCommandId: executedId(sent),
         },
       });
     }
@@ -300,18 +301,28 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
         origin: '减台评估',
         proposer: `减台评估 · ${proposed}`,
         command,
-        ...candidateStatus(command?.commandId ?? null, measures),
-        prefill: {
+        state: candidateStatus(command, measures),
+        draft: {
           name: `停 ${card.assetName}`, kind: 'CONTROL_SEQUENCE',
-          description: `按 ${proposed} 的减台评估停 ${card.assetName}`,
+          description: `按 ${proposed} 的减台评估停 ${card.assetName}，指令执行成功后自动生成`,
           evidence: `${proposed} 减台评估`,
-          evidenceCommandId: executedId(command),
         },
       });
     }
     return list;
   }, [recommendation, supplyChange, sent, measures, stagingResult, staging.data?.evaluatedAt, commands.data, site.timezone]);
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0];
+  const executed = useMemo((): readonly ExecutedCandidate[] => rows.flatMap((row) => (
+    row.state.status === 'executed' && row.command && row.state.executedAt
+      ? [{ commandId: row.command.commandId, executedAt: row.state.executedAt, draft: row.draft }]
+      : []
+  )), [rows]);
+  const adoptionProblems = useAdoptExecutedCandidates({
+    siteId: site.id,
+    csrfToken: principal.session.csrfToken,
+    enabled: canManage && measuresReady,
+    candidates: executed,
+  });
 
   const stagingPanel = (
     <StagingPanel
@@ -483,7 +494,7 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
           siteId={site.id}
           timeZone={site.timezone}
           canManage={canManage}
-          onRegister={() => onRegister(selected.prefill)}
+          problem={selected.command ? adoptionProblems.get(selected.command.commandId) : undefined}
           onOpenMeasure={onOpenMeasure}
           onAnalysis={() => onAnalysis(true)}
         />
@@ -518,7 +529,7 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
               </section>
             ) : (
               <MainWithAside
-                main={<>{notices}<CandidateTable rows={rows} selectedId={selected?.id} caption={caption} onSelect={onSelect} onAnalysis={() => onAnalysis(true)} /><PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} /></>}
+                main={<>{notices}<CandidateTable rows={rows} selectedId={selected?.id} caption={caption} canManage={canManage} onSelect={onSelect} onAnalysis={() => onAnalysis(true)} /><PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} /></>}
                 aside={aside}
               />
             )}
