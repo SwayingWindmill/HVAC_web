@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { explainAlarmQuestion, presentAlarm, presentFeed, type Alarm } from '../miniprogram/lib/alarms.ts';
+import { alarmPermissions, explainAlarmQuestion, presentAlarm, presentFeed, type Alarm } from '../miniprogram/lib/alarms.ts';
 
 // Recorded for the web's browser tests: a major alarm still active and unacknowledged (raised
 // 9/29 16:26 at the Site), and the same kind raised and cleared on 10/1 after someone acknowledged it.
@@ -78,9 +78,13 @@ test('an alarm opens on its severity and state, what happened, the facts an oper
       { label: '开始', icon: 'clock', value: '9/29 16:26' },
       { label: '已经持续', icon: 'timer', value: '2 天 7 小时' },
       { label: '报过', icon: 'repeat', value: '1 次' },
+      { label: '负责人', icon: 'user-check', value: '未分配' },
     ],
     acknowledgement: null,
     canAcknowledge: true,
+    canClaim: false,
+    canCreateWorkOrder: false,
+    primaryAction: 'acknowledge',
     acknowledgeNote: '确认表示有人在处理，告警不会因此消失；读数恢复后它自己恢复。',
   });
   const done = presentAlarm(cleared, { deviceName: null, now, todayStart, me: ME });
@@ -90,11 +94,12 @@ test('an alarm opens on its severity and state, what happened, the facts an oper
     { label: '恢复', icon: 'circle-check', value: '今天 17:23' },
     { label: '持续了', icon: 'timer', value: '12 分钟' },
     { label: '报过', icon: 'repeat', value: '1 次' },
+    { label: '负责人', icon: 'user-check', value: '未分配' },
   ]);
   assert.deepEqual(done.acknowledgement, { who: '我', when: '今天 17:11', comment: '值班人员已到冷站核查' });
   assert.equal(done.canAcknowledge, false);
   // Without the Site's midnight, times are left out rather than read in the phone's time zone.
-  assert.deepEqual(presentAlarm(active, { deviceName: null, now, todayStart: null, me: ME }).facts.map((fact) => fact.label), ['已经持续', '报过']);
+  assert.deepEqual(presentAlarm(active, { deviceName: null, now, todayStart: null, me: ME }).facts.map((fact) => fact.label), ['已经持续', '报过', '负责人']);
 });
 
 test('问助手 asks about the alarm as the web\'s 解释 does: when it began at the Site, whether it cleared, and its device', () => {
@@ -109,4 +114,36 @@ test('acknowledging says what it means: someone is on it while the alarm is happ
   assert.equal(presentAlarm(active, { deviceName: null, now, todayStart, me: ME }).acknowledgeNote, '确认表示有人在处理，告警不会因此消失；读数恢复后它自己恢复。');
   const unacknowledgedClear = { ...cleared, acknowledgement: null };
   assert.equal(presentAlarm(unacknowledgedClear, { deviceName: null, now, todayStart, me: ME }).acknowledgeNote, '这条告警已经恢复了，确认只是记下有人看过。');
+});
+
+const ALL = { claim: true, createWorkOrder: true };
+
+test('由我处理 and 建工单 follow the capabilities the web checks, and fail closed without them', () => {
+  assert.deepEqual(alarmPermissions({ authorization: { capabilities: ['alarm.read', 'alarm.assign', 'work-order.create'] } }), ALL);
+  assert.deepEqual(alarmPermissions({ authorization: { capabilities: ['alarm.read'] } }), { claim: false, createWorkOrder: false });
+  assert.deepEqual(alarmPermissions({}), { claim: false, createWorkOrder: false });
+  assert.deepEqual(alarmPermissions(null), { claim: false, createWorkOrder: false });
+});
+
+test('由我处理 is offered on an alarm still happening that is not already mine; the assignee is named relative to me', () => {
+  const mine = presentAlarm({ ...active, assigneeId: ME }, { deviceName: null, now, todayStart, me: ME, can: ALL });
+  assert.equal(mine.canClaim, false);
+  assert.equal(mine.facts.at(-1)?.value, '我');
+  const theirs = presentAlarm({ ...active, assigneeId: 'someone-else' }, { deviceName: null, now, todayStart, me: ME, can: ALL });
+  assert.equal(theirs.canClaim, true);
+  assert.equal(theirs.facts.at(-1)?.value, '其他人员');
+  assert.equal(presentAlarm(active, { deviceName: null, now, todayStart, me: ME, can: ALL }).canClaim, true);
+  // A cleared alarm needs no one to take it on, as on the web.
+  assert.equal(presentAlarm({ ...cleared, acknowledgement: null }, { deviceName: null, now, todayStart, me: ME, can: ALL }).canClaim, false);
+  assert.equal(presentAlarm(active, { deviceName: null, now, todayStart, me: ME, can: { claim: false, createWorkOrder: true } }).canClaim, false);
+});
+
+test('one filled button at the foot: acknowledge first, then a work order, then taking it on', () => {
+  const primary = (alarm: Alarm, can: { claim: boolean; createWorkOrder: boolean }) => presentAlarm(alarm, { deviceName: null, now, todayStart, me: ME, can }).primaryAction;
+  const acknowledged = { ...active, acknowledgement: cleared.acknowledgement };
+  assert.equal(primary(active, ALL), 'acknowledge');
+  assert.equal(primary(acknowledged, ALL), 'workOrder');
+  assert.equal(primary(acknowledged, { claim: true, createWorkOrder: false }), 'claim');
+  assert.equal(primary({ ...acknowledged, assigneeId: ME }, { claim: true, createWorkOrder: false }), null);
+  assert.equal(primary(cleared, { claim: false, createWorkOrder: false }), null);
 });

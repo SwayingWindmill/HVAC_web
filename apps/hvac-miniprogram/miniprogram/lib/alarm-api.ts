@@ -43,3 +43,14 @@ export const acknowledgeAlarm = (gateway: Gateway, alarmId: string, comment: str
     comment.trim() === '' ? {} : { comment: comment.trim() },
     { 'Idempotency-Key': idempotencyKey },
   ).then((response) => response.data);
+
+/**
+ * Makes the reader the alarm's assignee (the web's 由我处理). It names the version it was read at, so
+ * a change meanwhile is refused rather than overwritten; the key makes a repeated tap one assignment.
+ */
+export const claimAlarm = (gateway: Gateway, alarm: Alarm, me: string, idempotencyKey: string) =>
+  gateway.post<{ data: Alarm }>(
+    `/api/v1/alarms/${encodeURIComponent(alarm.alarmId)}/assign`,
+    { expectedVersion: alarm.version, assigneeId: me, reason: '由我负责' },
+    { 'Idempotency-Key': idempotencyKey },
+  ).then((response) => response.data);

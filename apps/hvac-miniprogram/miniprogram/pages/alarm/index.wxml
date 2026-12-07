@@ -1,4 +1,4 @@
-<view class="screen {{view && view.canAcknowledge ? 'with-footer' : ''}}">
+<view class="screen {{view && view.primaryAction ? 'with-footer' : ''}}">
   <view wx:if="{{loading}}" class="state">正在读取…</view>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:elif="{{view}}">
@@ -25,9 +25,22 @@
       <text wx:if="{{view.acknowledgement.comment}}" class="acknowledged-comment">{{view.acknowledgement.comment}}</text>
     </view>
 
+    <view wx:if="{{workOrders && (workOrders.length || view.canCreateWorkOrder)}}" class="card" aria-label="工单">
+      <view class="card-pad split">
+        <view class="card-title titled"><image class="title-icon" src="/assets/icon/clipboard-list.svg" aria-hidden="true" /><text>工单</text></view>
+        <text wx:if="{{workOrders.length}}" class="caption">{{workOrders.length}} 张</text>
+      </view>
+      <view wx:for="{{workOrders}}" wx:key="workOrderId" class="row work-order {{item.done ? 'work-order-done' : ''}}">
+        <text class="work-order-title">{{item.title}}</text>
+        <text class="badge {{item.done ? 'badge-neutral' : 'badge-warning'}}">{{item.status}}</text>
+      </view>
+      <view wx:if="{{!workOrders.length}}" class="row empty-row"><text class="caption">还没有从这条告警建的工单。</text></view>
+    </view>
+
     <view wx:if="{{view.canAcknowledge}}" class="card card-pad acknowledge">
       <text class="caption">确认说明（可以不填）</text>
       <textarea
+        wx:if="{{!draft}}"
         class="comment"
         value="{{comment}}"
         placeholder="比如：已通知厂家明天来查"
@@ -37,12 +50,90 @@
         bindinput="onComment"
       />
       <text class="caption">{{view.acknowledgeNote}}</text>
-      <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
     </view>
+
+    <text wx:if="{{error}}" class="error error-card" aria-role="alert">{{error}}</text>
 
   </block>
 </view>
 
-<view wx:if="{{view && view.canAcknowledge}}" class="footer">
-  <button class="button-primary action" disabled="{{acknowledging}}" bindtap="acknowledge">{{acknowledging ? '正在确认…' : '确认告警'}}</button>
+<!-- One row at the thumb: the step most likely next filled, the others outlined beside it. -->
+<view wx:if="{{view && view.primaryAction}}" class="footer">
+  <button
+    wx:if="{{view.canClaim}}"
+    class="{{view.primaryAction === 'claim' ? 'button-primary' : 'button-outline'}} action"
+    disabled="{{claiming}}"
+    bindtap="claim"
+  >{{claiming ? '正在接手…' : '由我处理'}}</button>
+  <button
+    wx:if="{{view.canCreateWorkOrder}}"
+    class="{{view.primaryAction === 'workOrder' ? 'button-primary' : 'button-outline'}} action"
+    bindtap="openWorkOrder"
+  >建工单</button>
+  <button
+    wx:if="{{view.canAcknowledge}}"
+    class="button-primary action action-main"
+    disabled="{{acknowledging}}"
+    bindtap="acknowledge"
+  >{{acknowledging ? '正在确认…' : '确认告警'}}</button>
+</view>
+
+<view wx:if="{{draft}}" class="sheet-mask" bindtap="closeWorkOrder">
+  <view class="sheet" catchtap="noop" aria-modal="true" aria-label="由告警建工单">
+    <view class="sheet-head">
+      <text class="sheet-title">由告警建工单</text>
+      <text class="caption">工单会关联这条告警；派人和进度在网页「工单」里跟进。</text>
+    </view>
+
+    <view class="field">
+      <text class="field-label">标题</text>
+      <input
+        class="field-input"
+        value="{{draft.title}}"
+        maxlength="-1"
+        disabled="{{creating}}"
+        bindinput="onDraftTitle"
+        aria-label="标题"
+      />
+    </view>
+
+    <view class="field">
+      <text class="field-label">优先级</text>
+      <view class="segments" aria-role="radiogroup" aria-label="优先级">
+        <view
+          wx:for="{{priorities}}"
+          wx:key="value"
+          class="segment {{draft.priority === item.value ? 'segment-on' : ''}}"
+          data-priority="{{item.value}}"
+          bindtap="choosePriority"
+          aria-role="radio"
+          aria-checked="{{draft.priority === item.value}}"
+        >{{item.label}}</view>
+      </view>
+    </view>
+
+    <view class="field">
+      <text class="field-label">说明</text>
+      <textarea
+        class="comment"
+        value="{{draft.description}}"
+        placeholder="需要做什么、在哪里，比如：检查布水器喷嘴是否堵塞并清理"
+        maxlength="-1"
+        auto-height
+        fixed
+        show-confirm-bar="{{false}}"
+        disable-default-padding
+        disabled="{{creating}}"
+        bindinput="onDraftDescription"
+        aria-label="说明"
+      />
+    </view>
+
+    <text wx:if="{{draftError}}" class="error" aria-role="alert">{{draftError}}</text>
+
+    <view class="sheet-actions">
+      <button class="button-outline sheet-btn" disabled="{{creating}}" bindtap="closeWorkOrder">取消</button>
+      <button class="button-primary sheet-btn" disabled="{{creating}}" bindtap="createWorkOrder">{{creating ? '正在创建…' : '创建工单'}}</button>
+    </view>
+  </view>
 </view>
