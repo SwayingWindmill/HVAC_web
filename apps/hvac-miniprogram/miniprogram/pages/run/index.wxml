@@ -5,8 +5,7 @@
     <text wx:if="{{siteName}}" class="caption title-site">{{siteName}}</text>
   </view>
   <view class="segments" aria-role="tablist" aria-label="运行">
-    <view class="segment {{segment === 'realtime' ? 'segment-on' : ''}}" data-segment="realtime" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'realtime'}}">{{showControlSegment ? '实时' : '实时运行'}}</view>
-    <view wx:if="{{showControlSegment}}" class="segment {{segment === 'control' ? 'segment-on' : ''}}" data-segment="control" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'control'}}">控制<text wx:if="{{controlTargetCount}}" class="segment-count">{{controlTargetCount}}</text></view>
+    <view class="segment {{segment === 'realtime' ? 'segment-on' : ''}}" data-segment="realtime" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'realtime'}}">实时</view>
     <view class="segment {{segment === 'devices' ? 'segment-on' : ''}}" data-segment="devices" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'devices'}}">设备<text wx:if="{{deviceCount}}" class="segment-count">{{deviceCount}}</text></view>
   </view>
 
@@ -117,14 +116,14 @@
       </view>
     </block>
 
-    <block wx:elif="{{segment === 'control' && controlView}}">
-      <view class="card ctrl-auth-bar" aria-label="站点控制权限状态">
-        <view class="ctrl-auth-left">
-          <view class="dot dot-{{controlView.authorityBar.dotTone === 'warning' ? 'offline' : controlView.authorityBar.dotTone}}" aria-hidden="true" />
-          <text class="ctrl-auth-label">{{controlView.authorityBar.label}}</text>
-          <text wx:if="{{controlView.authorityBar.leaseHint}}" class="caption ctrl-auth-hint">{{controlView.authorityBar.leaseHint}}</text>
+    <block wx:else>
+      <!-- 控制就在这一页（第十九轮）：控制方式一个胶囊，机组方块一键启停整组，每台设备一行带开关和设定值。 -->
+      <view wx:if="{{controlView}}" class="chips">
+        <view class="chip {{controlView.authorityBar.mode === 'REMOTE_AUTO' ? 'chip-blue' : 'chip-amber'}}">
+          <text class="chip-label">{{controlView.authorityBar.label}}</text>
+          <text wx:if="{{controlView.authorityBar.leaseHint}}" class="chip-value">{{controlView.authorityBar.leaseHint}}</text>
         </view>
-        <button wx:if="{{controlView.authorityBar.canSwitchMode}}" class="ctrl-mode-link" bindtap="openModeSheet">切模式 ›</button>
+        <view wx:if="{{controlView.authorityBar.canSwitchMode}}" class="chip pressable" bindtap="openModeSheet" aria-role="button"><text class="chip-label">切换</text></view>
       </view>
 
       <view wx:if="{{controlView.authorityBar.maintenanceNote}}" class="ctrl-maint-strip" role="status">
@@ -140,162 +139,36 @@
         <text wx:if="{{pollingNote}}" class="caption">{{pollingNote}}</text>
       </view>
 
-      <block wx:if="{{controlView.layoutMode === 'solo'}}">
-        <view wx:for="{{controlView.soloCards}}" wx:key="assetId" class="card ctrl-solo-card">
-          <view class="ctrl-solo-head" data-id="{{item.primaryDeviceId}}" bindtap="openDevice">
-            <view class="ctrl-row-title-line">
-              <view class="dot dot-{{item.dotTone === 'locked' ? 'fault' : item.dotTone}}" aria-hidden="true" />
-              <text class="ctrl-row-name">{{item.name}}</text>
-            </view>
-            <text class="caption ctrl-detail-link">详情 ›</text>
-          </view>
-
-          <text class="ctrl-solo-subtitle">{{item.spaceLabel ? item.spaceLabel + ' · ' + item.subtitle : item.subtitle}}</text>
-          <text wx:if="{{item.hint}}" class="ctrl-interlock-hint">{{item.hint}}</text>
-
-          <view wx:if="{{item.settings.length}}" class="ctrl-solo-settings">
-            <view wx:for="{{item.settings}}" wx:for-item="setting" wx:key="pointId" class="ctrl-solo-setting-row" data-asset-id="{{setting.assetId}}" data-point-id="{{setting.pointId}}" bindtap="openSettingSheet">
-              <text class="caption">{{setting.label}}</text>
-              <text class="ctrl-setting-link">{{setting.currentText}} ›</text>
-            </view>
-          </view>
-
-          <view class="ctrl-solo-actions">
-            <button
-              class="ctrl-solo-btn ctrl-solo-btn-{{item.primaryAction.kind}}"
-              disabled="{{item.primaryAction.disabled || submitting}}"
-              data-asset-id="{{item.assetId}}"
-              data-point-id="{{item.primaryAction.pointId}}"
-              data-disabled="{{item.primaryAction.disabled}}"
-              data-reason="{{item.primaryAction.disabledReason}}"
-              bindtap="tapRowAction"
-            >{{item.primaryAction.label}}</button>
-            <button
-              wx:if="{{item.secondaryAction}}"
-              class="ctrl-solo-btn ctrl-solo-btn-{{item.secondaryAction.kind}}"
-              disabled="{{item.secondaryAction.disabled || submitting}}"
-              data-asset-id="{{item.assetId}}"
-              data-point-id="{{item.secondaryAction.pointId}}"
-              data-disabled="{{item.secondaryAction.disabled}}"
-              data-reason="{{item.secondaryAction.disabledReason}}"
-              bindtap="tapRowAction"
-            >{{item.secondaryAction.label}}</button>
-          </view>
+      <block wx:if="{{unitTiles.length}}">
+        <view class="group-head">
+          <text class="group-title">机组</text>
+          <text class="caption">一键启停整组</text>
         </view>
-      </block>
-
-      <block wx:else>
-        <view class="ctrl-search-box">
-          <input
-            class="ctrl-search-input"
-            placeholder="搜索设备名、编号、楼层或空间"
-            value="{{controlQuery}}"
-            bindinput="onControlSearch"
-            confirm-type="search"
-            aria-label="搜索可控设备"
-          />
-          <button wx:if="{{controlQuery}}" class="ctrl-search-clear" bindtap="clearControlSearch" aria-label="清除搜索">清空</button>
-        </view>
-
-        <scroll-view class="filters" scroll-x enhanced show-scrollbar="{{false}}">
-          <view class="filter-row">
-            <view
-              wx:for="{{controlView.statusFilters}}"
-              wx:key="key"
-              class="filter {{controlView.activeFilter === item.key ? 'filter-on' : ''}}"
-              data-filter="{{item.key}}"
-              bindtap="chooseControlFilter"
-              aria-role="radio"
-              aria-checked="{{controlView.activeFilter === item.key}}"
-            >{{item.label}}<text class="filter-count">{{item.count}}</text></view>
-          </view>
-        </scroll-view>
-
-        <view wx:if="{{controlView.availableGroupBys.length > 1}}" class="ctrl-groupby-row" aria-label="分组方式">
+        <view class="sliders" aria-label="机组">
           <view
-            wx:for="{{controlView.availableGroupBys}}"
-            wx:key="key"
-            class="ctrl-groupby-pill {{controlView.groupBy === item.key ? 'ctrl-groupby-pill-on' : ''}}"
-            data-groupby="{{item.key}}"
-            bindtap="chooseControlGroupBy"
-          >{{item.label}}</view>
-        </view>
-
-        <view wx:if="{{controlView.emptyMessage}}" class="state">{{controlView.emptyMessage}}</view>
-
-        <view wx:for="{{controlView.groups}}" wx:for-item="group" wx:key="groupId" class="card ctrl-group-card">
-          <view class="ctrl-group-head" data-group-id="{{group.groupId}}" bindtap="toggleGroup">
-            <view class="ctrl-group-meta">
-              <view class="ctrl-group-title-line">
-                <view class="dot dot-{{group.dotTone === 'locked' ? 'fault' : group.dotTone}}" aria-hidden="true" />
-                <text class="ctrl-group-title">{{group.title}}</text>
-              </view>
-              <text class="caption">{{group.summary}}</text>
-            </view>
-
-            <view class="ctrl-group-right">
-              <button
-                wx:if="{{group.unitAction}}"
-                class="ctrl-row-btn ctrl-row-btn-{{group.unitAction.kind}}"
-                disabled="{{group.unitAction.disabled || submitting}}"
-                data-asset-id="{{group.unitAction.assetId}}"
-                data-point-id="{{group.unitAction.pointId}}"
-                data-disabled="{{group.unitAction.disabled}}"
-                data-reason="{{group.unitAction.disabledReason}}"
-                catchtap="tapUnitAction"
-              >{{group.unitAction.label}}</button>
-              <text class="ctrl-group-chevron" aria-hidden="true">{{group.expanded ? '▾' : '▸'}}</text>
+            wx:for="{{unitTiles}}"
+            wx:key="groupId"
+            class="slider slider-{{item.state === 'running' ? 'running' : 'standby'}} unit-{{item.state}} pressable"
+            data-asset-id="{{item.action.assetId}}"
+            data-point-id="{{item.action.pointId}}"
+            data-disabled="{{item.action.disabled || submitting}}"
+            data-reason="{{item.action.disabledReason}}"
+            bindtap="tapUnitAction"
+            aria-role="button"
+            aria-label="{{item.name}}，{{item.value}}，{{item.action.label}}"
+          >
+            <view class="slider-fill" style="height: {{item.fill}}%" />
+            <image class="slider-fan" src="{{item.state === 'running' ? '/assets/icon/fan-white.svg' : '/assets/icon/fan.svg'}}" aria-hidden="true" />
+            <view class="slider-text {{item.fill >= 40 ? 'slider-text-on' : ''}}">
+              <view wx:if="{{item.state === 'busy'}}" class="spinner unit-spinner" aria-hidden="true" />
+              <text class="slider-value num">{{item.value}}</text>
+              <text class="slider-name">{{item.name}}</text>
+              <text wx:if="{{item.state === 'standby' && !item.action.disabled}}" class="unit-go">一键启动</text>
             </view>
           </view>
-
-          <block wx:if="{{group.expanded}}">
-            <view
-              wx:for="{{group.rows}}"
-              wx:for-item="row"
-              wx:key="assetId"
-              class="ctrl-row"
-              data-id="{{row.primaryDeviceId}}"
-              bindtap="openDevice"
-            >
-              <view class="ctrl-row-main">
-                <view class="ctrl-row-title-line">
-                  <view class="dot dot-{{row.dotTone === 'locked' ? 'fault' : row.dotTone}}" aria-hidden="true" />
-                  <text class="ctrl-row-name">{{row.name}}</text>
-                  <text wx:if="{{row.spaceLabel && controlView.groupBy !== 'space'}}" class="ctrl-row-space">{{row.spaceLabel}}</text>
-                </view>
-                <view class="ctrl-row-subline">
-                  <text class="caption ctrl-row-subtext">{{row.subtitle}}</text>
-                  <text
-                    wx:if="{{row.inlineSetting && !row.inlineSetting.disabled}}"
-                    class="ctrl-inline-set"
-                    data-asset-id="{{row.assetId}}"
-                    data-point-id="{{row.inlineSetting.pointId}}"
-                    catchtap="openSettingSheet"
-                  >{{row.inlineSetting.text}} ›</text>
-                </view>
-                <text wx:if="{{row.hint}}" class="ctrl-interlock-hint">{{row.hint}}</text>
-              </view>
-
-              <button
-                class="ctrl-row-btn ctrl-row-btn-{{row.primaryAction.kind}}"
-                disabled="{{row.primaryAction.disabled || submitting}}"
-                data-asset-id="{{row.assetId}}"
-                data-point-id="{{row.primaryAction.pointId}}"
-                data-disabled="{{row.primaryAction.disabled}}"
-                data-reason="{{row.primaryAction.disabledReason}}"
-                catchtap="tapRowAction"
-              >{{row.primaryAction.label}}</button>
-            </view>
-
-            <view wx:if="{{group.remainingCount > 0}}" class="ctrl-more-row" data-group-id="{{group.groupId}}" bindtap="expandMoreInGroup">
-              <text class="ctrl-setting-link">展开其余 {{group.remainingCount}} 台 ›</text>
-            </view>
-          </block>
         </view>
       </block>
-    </block>
 
-    <block wx:else>
       <scroll-view class="filters" scroll-x enhanced show-scrollbar="{{false}}">
         <view class="filter-row">
           <view
@@ -311,22 +184,94 @@
       </scroll-view>
 
       <view wx:if="{{devices.empty}}" class="state">{{devices.empty}}</view>
-      <view wx:for="{{devices.groups}}" wx:for-item="group" wx:key="title" class="group">
+      <view wx:for="{{deviceGroups}}" wx:for-item="group" wx:key="title" class="group">
         <view class="group-head">
           <text class="group-title">{{group.title}}</text>
           <text class="caption">{{group.caption}}</text>
         </view>
         <view class="card">
-          <view wx:for="{{group.devices}}" wx:key="deviceId" class="device" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
-            <view class="device-main">
+          <view wx:for="{{group.devices}}" wx:key="deviceId" class="device {{item.control && item.control.disabled && item.control.kind === 'switch' ? 'device-locked' : ''}}">
+            <view class="device-main" data-id="{{item.deviceId}}" bindtap="openDevice" aria-role="link">
               <view class="device-line">
                 <text class="device-name">{{item.name}}</text>
                 <text wx:if="{{item.status}}" class="badge badge-{{item.status.tone}}">{{item.status.label}}</text>
               </view>
-              <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
+              <text wx:if="{{item.control && item.control.hint}}" class="caption device-hint">{{item.control.hint}}</text>
+              <text wx:elif="{{item.detail}}" class="caption">{{item.detail}}</text>
             </view>
-            <view class="device-value">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
-            <text class="chevron-right" aria-hidden="true">›</text>
+            <block wx:if="{{item.control}}">
+              <view
+                wx:if="{{item.control.setting}}"
+                class="set-chip {{item.control.setting.disabled ? 'set-chip-off' : ''}} num"
+                data-asset-id="{{item.control.setting.assetId}}"
+                data-point-id="{{item.control.setting.pointId}}"
+                data-disabled="{{item.control.setting.disabled}}"
+                data-reason="{{item.control.setting.reason}}"
+                catchtap="openSettingSheet"
+                aria-role="button"
+              >{{item.control.setting.text}}</view>
+              <view wx:if="{{item.control.kind === 'busy'}}" class="spinner" aria-label="指令执行中" />
+              <view
+                wx:elif="{{item.control.kind === 'switch'}}"
+                class="ios-switch {{item.control.on ? 'ios-switch-on' : ''}} {{item.control.disabled || submitting ? 'ios-switch-off' : ''}}"
+                data-asset-id="{{item.control.assetId}}"
+                data-point-id="{{item.control.pointId}}"
+                data-disabled="{{item.control.disabled || submitting}}"
+                data-reason="{{item.control.reason}}"
+                catchtap="tapRowAction"
+                aria-role="switch"
+                aria-checked="{{item.control.on}}"
+                aria-label="{{item.name}}"
+              />
+              <view
+                wx:elif="{{item.control.kind === 'reset'}}"
+                class="set-chip set-chip-reset"
+                data-asset-id="{{item.control.assetId}}"
+                data-point-id="{{item.control.pointId}}"
+                data-disabled="{{item.control.disabled || submitting}}"
+                data-reason="{{item.control.reason}}"
+                catchtap="tapRowAction"
+                aria-role="button"
+              >复位</view>
+              <view wx:else class="device-value" data-id="{{item.deviceId}}" bindtap="openDevice">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
+            </block>
+            <block wx:else>
+              <view class="device-value" data-id="{{item.deviceId}}" bindtap="openDevice">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
+              <text class="chevron-right" aria-hidden="true">›</text>
+            </block>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{extraControls.length}}" class="group">
+        <view class="group-head"><text class="group-title">其他可控设备</text></view>
+        <view class="card">
+          <view wx:for="{{extraControls}}" wx:key="deviceId" class="device">
+            <view class="device-main">
+              <text class="device-name">{{item.name}}</text>
+              <text wx:if="{{item.control.hint || item.detail}}" class="caption">{{item.control.hint || item.detail}}</text>
+            </view>
+            <view
+              wx:if="{{item.control.setting}}"
+              class="set-chip {{item.control.setting.disabled ? 'set-chip-off' : ''}} num"
+              data-asset-id="{{item.control.setting.assetId}}"
+              data-point-id="{{item.control.setting.pointId}}"
+              data-disabled="{{item.control.setting.disabled}}"
+              data-reason="{{item.control.setting.reason}}"
+              catchtap="openSettingSheet"
+            >{{item.control.setting.text}}</view>
+            <view wx:if="{{item.control.kind === 'busy'}}" class="spinner" />
+            <view
+              wx:elif="{{item.control.kind === 'switch'}}"
+              class="ios-switch {{item.control.on ? 'ios-switch-on' : ''}} {{item.control.disabled || submitting ? 'ios-switch-off' : ''}}"
+              data-asset-id="{{item.control.assetId}}"
+              data-point-id="{{item.control.pointId}}"
+              data-disabled="{{item.control.disabled || submitting}}"
+              data-reason="{{item.control.reason}}"
+              catchtap="tapRowAction"
+              aria-role="switch"
+              aria-checked="{{item.control.on}}"
+            />
           </view>
         </view>
       </view>

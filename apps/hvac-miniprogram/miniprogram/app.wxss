@@ -303,7 +303,7 @@ button.button-outline::after {
 
 .button-primary {
   height: 50px;
-  border-radius: 14px;
+  border-radius: 25px;
   background: var(--primary);
   color: #ffffff;
   font-size: 17px;
@@ -320,7 +320,7 @@ button.button-outline::after {
 .button-outline {
   height: 50px;
   box-sizing: border-box;
-  border-radius: 14px;
+  border-radius: 25px;
   background: rgba(120, 120, 128, 0.12);
   color: var(--foreground);
   font-size: 17px;

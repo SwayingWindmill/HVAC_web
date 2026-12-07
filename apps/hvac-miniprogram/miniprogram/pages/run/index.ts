@@ -38,10 +38,10 @@ import {
   parseSiteControlTargets,
   presentSiteControl,
   type SiteControlGroupBy,
-  type SiteControlStatusFilter,
   type SiteControlTarget,
   type SiteControlViewModel,
 } from '../../lib/site-control';
+import { controlCellsByDevice, presentUnitTiles, unlistedControlRows, withControls, type DeviceControlCell } from '../../lib/device-controls';
 import { currentSite, siteSelectionVersion, type Site } from '../../lib/site';
 import { selectTab } from '../../lib/tab';
 import { siteClock } from '../../lib/today';
@@ -69,8 +69,7 @@ const stopHold = () => {
   if (holdTimer !== null) clearTimeout(holdTimer);
   holdTimer = null;
 };
-let expandedGroupIds: string[] | undefined;
-let groupVisibleCounts: Record<string, number> = {};
+let controlCells: Readonly<Record<string, DeviceControlCell>> = {};
 
 function stopCommandPolling(): void {
   if (activePolling !== null) {
@@ -90,13 +89,12 @@ registerSignOutHandler(() => {
   leaseState = null;
   principalCache = null;
   currentSiteRef = null;
-  expandedGroupIds = undefined;
-  groupVisibleCounts = {};
+  controlCells = {};
   stopCommandPolling();
 });
 
 type Chart = ReturnType<typeof hourlyCop>;
-type Segment = 'realtime' | 'control' | 'devices';
+type Segment = 'realtime' | 'devices';
 
 interface SettingSheetState {
   readonly assetId: string;
@@ -132,29 +130,43 @@ async function loadChart(site: Site, dayStart: PromiseSettledResult<string | nul
   }
 }
 
-function buildControlViewData(options: {
-  readonly query: string;
-  readonly filter: SiteControlStatusFilter;
-  readonly groupBy: SiteControlGroupBy | undefined;
-  readonly site: Site;
-  readonly now: Date;
-}): SiteControlViewModel | null {
+/**
+ * Every control row, all groups open: the device list carries each device's switch, and the 机组
+ * tiles need every row of a group to tell whether it runs.
+ */
+function buildControlViewData(groupBy: SiteControlGroupBy, site: Site, now: Date): SiteControlViewModel | null {
   if (plant === null) return null;
-  return presentSiteControl({
+  const present = (expandedGroupIds: readonly string[] | undefined) => presentSiteControl({
     targets: controlTargets,
-    plant,
+    plant: plant!,
     controlState,
     commands: openCommands,
     activeLease: leaseState?.activeLease ?? null,
     canExecuteHighRisk: canSubmitHighRiskCommands(principalCache),
     canSwitchMode: canManageControlMode(principalCache),
-    query: options.query,
-    filter: options.filter,
-    groupBy: options.groupBy,
+    groupBy,
     expandedGroupIds,
-    groupVisibleCounts,
-    nowMs: options.now.getTime(),
-    timezone: options.site.timezone,
+    groupVisibleCounts: {},
+    nowMs: now.getTime(),
+    timezone: site.timezone,
+  });
+  const first = present(undefined);
+  const ids = first.groups.map((group) => group.groupId);
+  // A group shows 8 rows at first; open every page so no row is left out.
+  const counts = Object.fromEntries(first.groups.map((group) => [group.groupId, group.totalCount]));
+  return presentSiteControl({
+    targets: controlTargets,
+    plant: plant!,
+    controlState,
+    commands: openCommands,
+    activeLease: leaseState?.activeLease ?? null,
+    canExecuteHighRisk: canSubmitHighRiskCommands(principalCache),
+    canSwitchMode: canManageControlMode(principalCache),
+    groupBy,
+    expandedGroupIds: ids,
+    groupVisibleCounts: counts,
+    nowMs: now.getTime(),
+    timezone: site.timezone,
   });
 }
 
@@ -204,9 +216,9 @@ Page({
     showControlSegment: false,
     controlTargetCount: 0,
     controlView: null as SiteControlViewModel | null,
-    controlQuery: '',
-    controlFilter: 'all' as SiteControlStatusFilter,
-    controlGroupBy: undefined as SiteControlGroupBy | undefined,
+    unitTiles: [] as ReturnType<typeof presentUnitTiles>,
+    deviceGroups: [] as ReturnType<typeof withControls>,
+    extraControls: [] as ReturnType<typeof unlistedControlRows>,
     commandStatus: null as PresentedCommandStatus | null,
     pollingNote: '',
     pendingIntent: null as PendingControlIntent | null,
@@ -265,12 +277,11 @@ Page({
       plant = null;
       rawModel = null;
       controlTargets = [];
-      expandedGroupIds = undefined;
-      groupVisibleCounts = {};
+      controlCells = {};
       this.setData({
         loading: true, noSite: false, failed: false, refreshError: '', siteName: '', updatedAt: '',
         realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
-        controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+        controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
       });
     }
     try {
@@ -286,7 +297,7 @@ Page({
         this.setData({
           loading: false, noSite: true, failed: false, refreshError: '', siteName: '', updatedAt: '',
           realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
-          controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+          controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
         });
         return;
       }
@@ -295,12 +306,11 @@ Page({
         plant = null;
         rawModel = null;
         controlTargets = [];
-        expandedGroupIds = undefined;
-        groupVisibleCounts = {};
+        controlCells = {};
         this.setData({
           loading: true, noSite: false, failed: false, refreshError: '', siteName: site.displayName, updatedAt: '',
           realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
-          controlView: null, chart: null, chartNote: '', autoLeaseBanner: null,
+          controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
         });
       }
       currentSiteRef = site;
@@ -337,41 +347,32 @@ Page({
       controlTargets = rawModel !== null ? parseSiteControlTargets(rawModel, now) : [];
       const canControl = canSubmitCommands(principalCache);
       const showControlSegment = canControl && controlTargets.length > 0;
-      const nextSegment: Segment = this.data.segment === 'control' && !showControlSegment
-        ? 'realtime'
-        : this.data.segment;
 
       const { chart, note } = await loadChart(site, dayStart, now);
       if (generation !== pageGeneration) return;
       const start = dayStart.status === 'fulfilled' ? dayStart.value : null;
       const devices = presentDevices(plant, this.data.filter);
-      const controlView = showControlSegment
-        ? buildControlViewData({
-          query: this.data.controlQuery,
-          filter: this.data.controlFilter,
-          groupBy: this.data.controlGroupBy,
-          site,
-          now,
-        })
-        : null;
-
-      if (controlView && expandedGroupIds === undefined && controlView.groups.length > 0) {
-        expandedGroupIds = controlView.groups.filter((group) => group.expanded).map((group) => group.groupId);
-      }
+      const controlView = showControlSegment ? buildControlViewData('type', site, now) : null;
+      const unitView = showControlSegment ? buildControlViewData('unit', site, now) : null;
+      const chillers = presentChillers(plant);
+      controlCells = controlCellsByDevice(controlView);
+      const listedIds = new Set(presentDevices(plant, 'all').groups.flatMap((group) => group.devices.map((device) => device.deviceId)));
 
       const activeCommand = openCommands[0] ? presentCommandStatus(openCommands[0]) : null;
       this.setData({
         siteName: site.displayName,
         updatedAt: plant.latestSampleAt !== null && start !== null ? siteClock(plant.latestSampleAt, start) : '',
-        segment: nextSegment,
         loading: false,
         noSite: false,
         failed: false,
         refreshError: '',
         realtime: presentRealtime(plant),
         chips: presentPlantChips(plant),
-        chillers: presentChillers(plant),
+        chillers,
         devices,
+        unitTiles: presentUnitTiles(unitView, chillers),
+        deviceGroups: withControls(devices.groups, controlCells),
+        extraControls: unlistedControlRows(controlCells, controlView, listedIds),
         deviceCount: devices.filters[0].count,
         showControlSegment,
         controlTargetCount: controlTargets.length,
@@ -393,62 +394,16 @@ Page({
     }
   },
 
-  refreshControlProjection() {
-    if (!currentSiteRef || !plant) return;
-    const controlView = buildControlViewData({
-      query: this.data.controlQuery,
-      filter: this.data.controlFilter,
-      groupBy: this.data.controlGroupBy,
-      site: currentSiteRef,
-      now: new Date(),
-    });
-    this.setData({ controlView });
-  },
-
   chooseSegment(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { segment: Segment }>) {
     const next = event.currentTarget.dataset.segment;
-    if (next === 'control' && !this.data.showControlSegment) return;
     this.setData({ segment: next });
   },
 
   chooseFilter(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { filter: DeviceFilter }>) {
     const filter = event.currentTarget.dataset.filter;
-    this.setData({ filter, devices: plant === null ? null : presentDevices(plant, filter) });
-  },
-
-  onControlSearch(event: WechatMiniprogram.Input) {
-    this.setData({ controlQuery: event.detail.value ?? '' }, () => this.refreshControlProjection());
-  },
-
-  clearControlSearch() {
-    this.setData({ controlQuery: '' }, () => this.refreshControlProjection());
-  },
-
-  chooseControlFilter(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { filter: SiteControlStatusFilter }>) {
-    this.setData({ controlFilter: event.currentTarget.dataset.filter }, () => this.refreshControlProjection());
-  },
-
-  chooseControlGroupBy(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { groupby: SiteControlGroupBy }>) {
-    expandedGroupIds = undefined;
-    groupVisibleCounts = {};
-    this.setData({ controlGroupBy: event.currentTarget.dataset.groupby }, () => this.refreshControlProjection());
-  },
-
-  toggleGroup(event: WechatMiniprogram.TouchEvent) {
-    const groupId = String(event.currentTarget.dataset.groupId ?? '');
-    if (!groupId) return;
-    const current = new Set(expandedGroupIds ?? []);
-    if (current.has(groupId)) current.delete(groupId);
-    else current.add(groupId);
-    expandedGroupIds = [...current];
-    this.refreshControlProjection();
-  },
-
-  expandMoreInGroup(event: WechatMiniprogram.TouchEvent) {
-    const groupId = String(event.currentTarget.dataset.groupId ?? '');
-    if (!groupId) return;
-    groupVisibleCounts[groupId] = (groupVisibleCounts[groupId] ?? 8) + 20;
-    this.refreshControlProjection();
+    if (plant === null) return;
+    const devices = presentDevices(plant, filter);
+    this.setData({ filter, devices, deviceGroups: withControls(devices.groups, controlCells) });
   },
 
   openDevice(event: WechatMiniprogram.TouchEvent<Record<string, never>, Record<string, never>, { id: string }>) {
@@ -551,6 +506,12 @@ Page({
   openSettingSheet(event: WechatMiniprogram.TouchEvent) {
     const assetId = String(event.currentTarget.dataset.assetId ?? '');
     const pointId = String(event.currentTarget.dataset.pointId ?? '');
+    const disabled = event.currentTarget.dataset.disabled === true || event.currentTarget.dataset.disabled === 'true';
+    if (disabled) {
+      const reason = String(event.currentTarget.dataset.reason ?? '');
+      if (reason) wx.showToast({ title: reason, icon: 'none' });
+      return;
+    }
     const target = controlTargets.find((item) => item.assetId === assetId);
     const setting = target?.settings.find((item) => item.pointId === pointId);
     if (!target || !setting) return;

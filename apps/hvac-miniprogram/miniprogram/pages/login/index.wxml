@@ -1,40 +1,41 @@
 <view class="login">
-  <view class="brand">
-    <view class="mark" aria-hidden="true"><image class="mark-icon" src="/assets/windmill/on-primary.svg" mode="aspectFit" /></view>
-    <view class="name">泉来禾智慧能源</view>
-    <view class="muted">冷站值班 · 用平台账号登录</view>
+  <view class="hero">
+    <view class="hero-mark" aria-hidden="true"><image class="hero-icon" src="/assets/icon/fan-blue.svg" mode="aspectFit" /></view>
+    <view class="hero-title">{{step === 'password' ? '泉来禾智慧能源' : '输入动态口令'}}</view>
+    <view class="hero-sub" wx:if="{{step === 'password'}}">登录后看冷站、收告警</view>
+    <view class="hero-sub" wx:else>打开身份验证器，输入「泉来禾」下面的 6 位数字</view>
   </view>
 
-  <view wx:if="{{step === 'password'}}" class="form">
-    <view class="field">
-      <text class="label">账号</text>
-      <input class="input" value="{{username}}" bindinput="onUsername" placeholder="平台账号" maxlength="256" confirm-type="next" />
+  <block wx:if="{{step === 'password'}}">
+    <view class="form-card">
+      <view class="form-row">
+        <text class="form-label">账号</text>
+        <input class="form-input" value="{{username}}" bindinput="onUsername" placeholder="平台账号" placeholder-class="form-placeholder" maxlength="256" confirm-type="next" />
+      </view>
+      <view class="form-row">
+        <text class="form-label">密码</text>
+        <input class="form-input {{error ? 'form-input-bad' : ''}}" value="{{password}}" bindinput="onPassword" password="{{!showPassword}}" placeholder="密码" placeholder-class="form-placeholder" maxlength="512" confirm-type="done" bindconfirm="signIn" />
+        <text class="form-toggle" bindtap="togglePassword">{{showPassword ? '隐藏' : '显示'}}</text>
+      </view>
     </view>
-    <view class="field">
-      <text class="label">密码</text>
-      <input class="input {{error ? 'input-error' : ''}}" value="{{password}}" bindinput="onPassword" password placeholder="密码" maxlength="512" confirm-type="done" bindconfirm="signIn" />
-      <text wx:if="{{error}}" class="error">{{error}}</text>
+    <view wx:if="{{error}}" class="form-error">{{error}}</view>
+    <view class="actions">
+      <button class="button-primary" disabled="{{busy}}" loading="{{busy && busyButton === 'password'}}" bindtap="signIn">{{busy && busyButton === 'password' ? '登录中…' : '登录'}}</button>
+      <button class="button-outline" disabled="{{busy}}" loading="{{busy && busyButton === 'wechat'}}" bindtap="signInWithWeChat"><image wx:if="{{!(busy && busyButton === 'wechat')}}" class="wechat-icon" src="/assets/wechat.svg" mode="aspectFit" aria-hidden="true" />{{busy && busyButton === 'wechat' ? '登录中…' : '微信登录'}}</button>
+      <view wx:if="{{weChatError}}" class="form-error center">{{weChatError}}</view>
+      <view wx:else class="caption center">要先在「我的」里绑定过微信</view>
     </view>
-    <button class="button-primary" disabled="{{busy}}" loading="{{busy && busyButton === 'password'}}" bindtap="signIn">{{busy && busyButton === 'password' ? '登录中…' : '登录'}}</button>
-    <view class="or" aria-hidden="true"><view class="or-line" /><text>绑定过微信的</text><view class="or-line" /></view>
-    <button class="button-outline" disabled="{{busy}}" loading="{{busy && busyButton === 'wechat'}}" bindtap="signInWithWeChat"><image wx:if="{{!(busy && busyButton === 'wechat')}}" class="wechat-icon" src="/assets/wechat.svg" mode="aspectFit" aria-hidden="true" />{{busy && busyButton === 'wechat' ? '登录中…' : '微信一键登录'}}</button>
-    <text wx:if="{{weChatError}}" class="error">{{weChatError}}</text>
-    <text wx:else class="caption">微信一键登录要先在「我的」里绑定微信</text>
-  </view>
+  </block>
 
-  <view wx:else class="form">
-    <view class="field">
-      <text class="label">验证码</text>
-      <text class="caption">这个账号开了验证码，请输入验证器里的 6 位数字。</text>
-      <input class="input {{error ? 'input-error' : ''}}" value="{{code}}" bindinput="onCode" type="number" maxlength="6" placeholder="6 位数字" confirm-type="done" bindconfirm="completeTotp" />
-      <text wx:if="{{error}}" class="error">{{error}}</text>
+  <block wx:else>
+    <input class="code-input num {{error ? 'form-input-bad' : ''}}" value="{{code}}" bindinput="onCode" type="number" maxlength="6" placeholder="6 位数字" placeholder-class="form-placeholder" focus confirm-type="done" bindconfirm="completeTotp" />
+    <view wx:if="{{error}}" class="form-error center">{{error}}</view>
+    <view wx:else class="caption center">输满 6 位自动登录</view>
+    <view class="actions">
+      <button class="button-primary" disabled="{{busy}}" loading="{{busy}}" bindtap="completeTotp">{{busy ? '验证中…' : '登录'}}</button>
+      <button class="button-outline" bindtap="startOver">换个账号</button>
     </view>
-    <button class="button-primary" disabled="{{busy}}" loading="{{busy}}" bindtap="completeTotp">{{busy ? '验证中…' : '登录'}}</button>
-    <button class="button-outline" bindtap="startOver">换个账号</button>
-  </view>
+  </block>
 
-  <view class="footer caption">
-    <view>没有账号？请管理员添加：</view>
-    <view>网页「系统管理 → 用户与角色」</view>
-  </view>
+  <view class="footer caption">没有账号？请管理员在网页「系统管理 → 用户与角色」添加</view>
 </view>

@@ -199,19 +199,22 @@
         <text wx:if="{{showMfaHint}}" class="caption">请先在网页端个人安全设置完成身份验证器绑定后再试。</text>
       </view>
 
-      <movable-area wx:if="{{pendingIntent.highRisk && !pendingIntent.requiresTotp}}" class="slide-track {{confirmChecked ? '' : 'slide-track-disabled'}}">
-        <text class="slide-track-label">{{submitting ? '正在下发指令…' : (confirmChecked ? '向右滑动确认下发' : '请先勾选上方安全确认')}}</text>
-        <movable-view
-          class="slide-thumb {{confirmChecked ? 'slide-thumb-ready' : 'slide-thumb-locked'}} {{pendingIntent.capability === 'STOP' || pendingIntent.capability === 'STOP_UNIT_SEQUENCE' ? 'slide-thumb-danger' : ''}}"
-          direction="horizontal"
-          x="{{slideX}}"
-          disabled="{{!confirmChecked || submitting}}"
-          damping="40"
-          friction="2"
-          bindchange="onSlideChange"
-          bindtouchend="onSlideEnd"
-        >››</movable-view>
-      </movable-area>
+      <!-- 按住确认：手指按住 1 秒，圆环转满才下发；提前松开不发。 -->
+      <view wx:if="{{pendingIntent.highRisk && !pendingIntent.requiresTotp}}" class="hold {{confirmChecked ? '' : 'hold-locked'}}">
+        <view
+          class="hold-button {{holding ? 'hold-on' : ''}} {{pendingIntent.capability === 'STOP' || pendingIntent.capability === 'STOP_UNIT_SEQUENCE' ? 'hold-danger' : ''}}"
+          bindtouchstart="holdStart"
+          bindtouchend="holdEnd"
+          bindtouchcancel="holdEnd"
+          aria-role="button"
+          aria-label="按住 1 秒确认下发"
+          aria-disabled="{{!confirmChecked || submitting}}"
+        >
+          <view class="hold-ring" aria-hidden="true"><view class="hold-half hold-half-right"><view class="hold-arc" /></view><view class="hold-half hold-half-left"><view class="hold-arc" /></view></view>
+          <text class="hold-text">{{submitting ? '下发中' : '按住'}}</text>
+        </view>
+        <text class="caption">{{submitting ? '正在下发指令…' : (confirmChecked ? '按住 1 秒确认下发' : '请先勾选上方安全确认')}}</text>
+      </view>
 
       <view class="sheet-actions">
         <button class="button-outline sheet-btn {{pendingIntent.highRisk && !pendingIntent.requiresTotp ? 'sheet-btn-full' : ''}}" disabled="{{submitting}}" bindtap="cancelConfirmation">取消</button>
