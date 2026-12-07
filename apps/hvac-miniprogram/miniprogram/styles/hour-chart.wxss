@@ -1,8 +1,8 @@
 /* Today's 24 hours as bars (lib/run.ts hourBars), shared by 总览, 运行 and the device page. */
 .chart-body {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 6px 8px;
 }
 
 .chart-scale {
@@ -13,7 +13,7 @@
   font-size: 10px;
   line-height: 12px;
   color: var(--muted-foreground);
-  text-align: right;
+  text-align: left;
 }
 
 .chart-bars {
@@ -21,7 +21,7 @@
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0.5px solid var(--border);
 }
 
 .bar {
@@ -40,15 +40,19 @@
   width: 100%;
 }
 
-/* Yesterday's same hour, over or under today's bar. */
-.bar-mark {
+/* Yesterday's same hour, behind today's bar. */
+.bar-ghost {
   position: absolute;
-  left: -1px;
-  right: -1px;
-  height: 2px;
-  margin-bottom: -1px;
-  background: var(--foreground);
-  opacity: 0.55;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(120, 120, 128, 0.2);
+  border-radius: 3px 3px 0 0;
+}
+
+.bar-slot .bar {
+  position: relative;
+  z-index: 1;
 }
 
 .bar-value {
@@ -95,5 +99,4 @@
 
 .swatch-value { background: var(--primary); }
 .swatch-idle { height: 2px; background: #c4c4c8; }
-.swatch-mark { height: 2px; background: var(--foreground); opacity: 0.55; }
 .swatch-missing { background: repeating-linear-gradient(135deg, #a1a1aa 0 1.5px, transparent 1.5px 4px); }

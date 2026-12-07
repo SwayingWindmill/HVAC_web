@@ -148,64 +148,6 @@
   color: var(--primary);
 }
 
-.measure {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-  border-top: 0.5px solid var(--divider);
-}
-
-.measure:first-child {
-  border-top: 0;
-}
-
-.measure-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.measure-name {
-  font-size: 17px;
-}
-
-.measure-amount {
-  font-size: 17px;
-  color: var(--success-text);
-}
-
-.energy {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.energy-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 12px;
-}
-
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.metric-value {
-  font-family: var(--rounded);
-  font-size: 24px;
-  line-height: 30px;
-  font-weight: 700;
-}
-
 /* 还能再省：一张能点的卡，左边彩色图标块，右边「查看」胶囊。 */
 .suggest {
   display: flex;
@@ -263,79 +205,6 @@
   line-height: 30px;
 }
 
-.alarm-row {
-  gap: 12px;
-}
-
-.alarm-icon {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-}
-
-.row-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 0;
-  font-weight: 500;
-}
-
-.row-value {
-  font-weight: 600;
-}
-
-/* Savings or a recommendation not there yet: one line each, below the figures. */
-.now {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.now-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.now-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.now-label {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.now-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.now-value {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.daily {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.daily-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 /* A setting, so an outline button: the figures stay what stands out on the page (#677). */
 button.daily-add {
   flex-shrink: 0;
@@ -356,8 +225,204 @@ button.daily-add[disabled] {
   color: var(--primary);
 }
 
-.chart {
+/* 没有节省时圆环缩小，第一屏留给今天的数。 */
+.ring-compact {
+  transform: scale(0.75);
+  margin: -30px 0;
+}
+
+/* 今天：照「健康」的图表卡。 */
+.today {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.today-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.today-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.today-pair {
+  display: flex;
+  gap: 28px;
+}
+
+.today-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.today-k {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.today-n {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+}
+
+.today-u {
+  margin-left: 3px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.today-sum {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.today-sum-good { color: var(--success-text); }
+.today-sum-bad { color: var(--destructive-text); }
+.today-sum-neutral { color: var(--secondary-foreground); }
+
+.today-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* 设置式分组列表：彩色圆角图标、名字和一行说明、右边的值、箭头。 */
+.list {
+  padding: 0;
+  overflow: hidden;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  position: relative;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.list-row + .list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 0;
+  height: 0.5px;
+  background: var(--divider);
+}
+
+.list-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.list-icon image {
+  width: 18px;
+  height: 18px;
+}
+
+.list-icon-green { background: var(--success); }
+.list-icon-gray { background: #8e8e93; }
+.list-icon-blue { background: var(--primary); }
+.list-icon-teal { background: #30b0c7; }
+.list-icon-red { background: var(--destructive); }
+
+.list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-main .caption {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.list-value {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.list-value-strong {
+  color: var(--success-text);
+}
+
+.list-badge {
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--destructive);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.list-chevron {
+  flex-shrink: 0;
+  width: 8px;
+  height: 14px;
+}
+
+.list-foot {
+  display: block;
+  margin: 6px 16px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
+/* 多收一天：蓝字，不抢数字的眼。 */
+button.daily-add {
+  flex-shrink: 0;
+  width: auto !important;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+button.daily-add::after {
+  border: none;
+}
+
+button.daily-add[disabled] {
+  opacity: 0.5;
+  background: transparent;
+  color: var(--primary);
 }
