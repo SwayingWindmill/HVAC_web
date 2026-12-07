@@ -73,11 +73,12 @@ test("the overview leads with the month's verified saving, the electricity avoid
   gateway.measures.push({ ...verified, status: 'IMPLEMENTED', endedAt: null });
   await page.goto(`/overview?site=${SITE_ID}`);
 
+  // October counts 10/1–10/5 only; the measure's 9/30 belongs to September.
   const numbers = page.locator('[data-slot="page-metrics"]');
   await expect(numbers).toContainText('本月节省电费309元');
   await expect(numbers).toContainText('已核实 5 天');
-  await expect(numbers).toContainText('本月节电373kWh');
-  await expect(numbers).toContainText(/节电率\d+\.\d%/);
+  await expect(numbers).toContainText('本月节电329kWh');
+  await expect(numbers).toContainText('节电率1.5%');
   await expect(page.getByRole('region', { name: '节能措施与建议' })).toContainText(verified.name);
 
   // On a phone the strip goes two across and nothing runs off the side.
