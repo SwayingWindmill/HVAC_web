@@ -82,6 +82,48 @@
   color: var(--destructive-text);
 }
 
+/* An action's refusal under the cards, beside the buttons that made it. */
+.error-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--destructive-soft);
+}
+
+.split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.work-order {
+  gap: 12px;
+}
+
+.work-order .badge {
+  align-self: center;
+}
+
+.work-order-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Finished or cancelled: still listed, greyed like a cleared alarm. */
+.work-order-done .work-order-title {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.empty-row {
+  justify-content: flex-start;
+}
+
 /* The last card stays clear of the buttons pinned under it. */
 .with-footer {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
@@ -99,7 +141,95 @@
   background: var(--card);
 }
 
+/* Equal thirds for up to three; the acknowledgement, when there is one, a little wider. */
 button.action {
   flex: 1;
+  min-width: 0;
   width: auto !important;
+  white-space: nowrap;
+}
+
+button.action-main {
+  flex: 1.4;
+}
+
+.button-outline[disabled] {
+  opacity: 0.55;
+}
+
+/* 建工单: a sheet rising from the foot, as the device page's command confirmation. */
+.sheet-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(24, 24, 27, 0.48);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.sheet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field-input {
+  height: 48px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 15px;
+}
+
+.sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+button.sheet-btn {
+  width: 100% !important;
+  height: 48px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
 }

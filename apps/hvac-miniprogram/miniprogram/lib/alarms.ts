@@ -1,5 +1,5 @@
 // What the 通知 tab shows: the Site's alarms themselves, what is happening and what cleared lately, and
-// one alarm with what an operator needs to acknowledge it. Severity names,
+// one alarm with what an operator needs to acknowledge it, take it on or raise a work order from it. Severity names,
 // order and durations are the web's (apps/hvac-web/src/features/alarms/alarm-presentation.tsx).
 
 import { siteDateTime, siteDay, siteWhen } from './today';
@@ -21,6 +21,23 @@ export interface Alarm {
   readonly firstOccurredAt: string;
   readonly lastOccurredAt: string;
   readonly clearedAt?: string | null;
+  /** Who is handling it; absent until someone takes it on. */
+  readonly assigneeId?: string | null;
+  /** Each change bumps it; 由我处理 names the version it was read at. */
+  readonly version: number;
+}
+
+/** What the reader may do to an alarm beyond acknowledging it, from /api/v1/principal's capabilities. */
+export interface AlarmPermissions {
+  readonly claim: boolean;
+  readonly createWorkOrder: boolean;
+}
+
+/** Reads the capabilities the web's alarm actions check (alarm.assign, work-order.create); missing ones fail closed. */
+export function alarmPermissions(principal: { readonly authorization?: { readonly capabilities?: readonly string[] } } | null | undefined): AlarmPermissions {
+  const capabilities = principal?.authorization?.capabilities;
+  const has = (capability: string) => Array.isArray(capabilities) && capabilities.includes(capability);
+  return { claim: has('alarm.assign'), createWorkOrder: has('work-order.create') };
 }
 
 const SEVERITY_ORDER: readonly AlarmSeverity[] = ['CRITICAL', 'MAJOR', 'MINOR', 'WARNING', 'INFO'];
@@ -55,8 +72,14 @@ const bySeverity = (left: Alarm, right: Alarm) =>
   SEVERITY_ORDER.indexOf(left.currentSeverity) - SEVERITY_ORDER.indexOf(right.currentSeverity)
   || Date.parse(right.lastOccurredAt) - Date.parse(left.lastOccurredAt);
 
-export function presentAlarm(alarm: Alarm, context: { readonly deviceName: string | null; readonly now: Date; readonly todayStart: string | null; readonly me: string }) {
-  const { deviceName, now, todayStart, me } = context;
+// People are named relative to the reader until there is a user directory, as on the web.
+const person = (principalId: string, me: string) => (principalId === me ? '我' : '其他人员');
+
+const NO_PERMISSIONS: AlarmPermissions = { claim: false, createWorkOrder: false };
+
+export function presentAlarm(alarm: Alarm, context: { readonly deviceName: string | null; readonly now: Date; readonly todayStart: string | null; readonly me: string; readonly can?: AlarmPermissions }) {
+  const { deviceName, now, todayStart, me, can = NO_PERMISSIONS } = context;
+  const assignee = alarm.assigneeId ?? null;
   const activeNow = alarm.condition === 'ACTIVE';
   const end = activeNow ? now.getTime() : Date.parse(alarm.clearedAt ?? alarm.lastOccurredAt);
   // Each fact with its lucide icon (assets/icon, #677).
@@ -66,8 +89,11 @@ export function presentAlarm(alarm: Alarm, context: { readonly deviceName: strin
     ...(todayStart === null || activeNow ? [] : [{ label: '恢复', icon: 'circle-check', value: when(alarm.clearedAt ?? alarm.lastOccurredAt, todayStart) }]),
     { label: activeNow ? '已经持续' : '持续了', icon: 'timer', value: formatSpan(end - Date.parse(alarm.firstOccurredAt)) },
     { label: '报过', icon: 'repeat', value: `${alarm.occurrenceCount} 次` },
+    { label: '负责人', icon: 'user-check', value: assignee === null ? '未分配' : person(assignee, me) },
   ];
   const acknowledgement = alarm.acknowledgement ?? null;
+  // As on the web: only an alarm still happening is taken on, and not again by whoever has it.
+  const canClaim = can.claim && activeNow && assignee !== me;
   return {
     level: level(alarm.currentSeverity),
     severity: SEVERITY_LABELS[alarm.currentSeverity],
@@ -75,13 +101,17 @@ export function presentAlarm(alarm: Alarm, context: { readonly deviceName: strin
     title: alarm.title,
     summary: alarm.summary,
     facts,
-    // People are named relative to the reader until there is a user directory, as on the web.
     acknowledgement: acknowledgement === null ? null : {
-      who: acknowledgement.acknowledgedBy === me ? '我' : '其他人员',
+      who: person(acknowledgement.acknowledgedBy, me),
       when: when(acknowledgement.acknowledgedAt, todayStart),
       comment: acknowledgement.comment ?? '',
     },
     canAcknowledge: acknowledgement === null,
+    canClaim,
+    canCreateWorkOrder: can.createWorkOrder,
+    // One filled button at the foot, for the step most likely next: acknowledge first, then a work
+    // order, then taking it on; the others sit beside it outlined.
+    primaryAction: (acknowledgement === null ? 'acknowledge' : can.createWorkOrder ? 'workOrder' : canClaim ? 'claim' : null) as 'acknowledge' | 'workOrder' | 'claim' | null,
     acknowledgeNote: activeNow ? '确认表示有人在处理，告警不会因此消失；读数恢复后它自己恢复。' : '这条告警已经恢复了，确认只是记下有人看过。',
   };
 }
