@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 interface RouteEntry {
   method: string;
@@ -66,16 +67,119 @@ interface OpenApiSpec {
   paths?: Record<string, Record<string, unknown>>;
 }
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const readJSON = async <T>(p: string): Promise<T> => JSON.parse(await readFile(path.join(root, p), 'utf8')) as T;
-
-const routeRegistry = await readJSON<RouteRegistry>('contracts/ownership/route-ownership.v1.json');
-const dataRegistry = await readJSON<DataRegistry>('contracts/ownership/data-ownership.v1.json');
-const targetDomainModel = await readJSON<TargetDomainModel>('contracts/architecture/target-domain-model.v1.json');
-const errors: string[] = [];
-const fail = (m: string): void => {
-  errors.push(m);
+const stripGoCommentsPreservingStrings = (source: string): string => {
+  const out: string[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === '/' && source[i + 1] === '/') {
+      out.push(' ', ' ');
+      i += 2;
+      while (i < source.length && source[i] !== '\n') {
+        out.push(' ');
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      out.push(' ', ' ');
+      i += 2;
+      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
+        out.push(source[i] === '\n' ? '\n' : ' ');
+        i += 1;
+      }
+      if (i < source.length) {
+        out.push(' ', ' ');
+        i += 2;
+      }
+      continue;
+    }
+    if (ch === '`') {
+      out.push(ch);
+      i += 1;
+      while (i < source.length && source[i] !== '`') {
+        out.push(source[i]);
+        i += 1;
+      }
+      if (i < source.length) {
+        out.push(source[i]);
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      out.push(ch);
+      i += 1;
+      while (i < source.length && source[i] !== quote) {
+        if (source[i] === '\\' && i + 1 < source.length) {
+          out.push(source[i], source[i + 1]);
+          i += 2;
+          continue;
+        }
+        out.push(source[i]);
+        i += 1;
+      }
+      if (i < source.length) {
+        out.push(source[i]);
+        i += 1;
+      }
+      continue;
+    }
+    out.push(ch);
+    i += 1;
+  }
+  return out.join('');
 };
+
+export const findUnregisteredGatewayRouteTemplates = ({
+  gatewaySources,
+  registeredPaths,
+}: {
+  gatewaySources: ReadonlyMap<string, string>;
+  registeredPaths: ReadonlySet<string>;
+}): string[] => {
+  const errors: string[] = [];
+  const pattern = /(?:\b(?:template|publicPath)\s*:\s*|\breturn\s+)"(\/api\/v1\/[^"]+)"(?!\s*\+)/gu;
+  for (const [file, source] of [...gatewaySources.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const cleaned = stripGoCommentsPreservingStrings(source);
+    for (const match of cleaned.matchAll(pattern)) {
+      const routePath = match[1];
+      if (!registeredPaths.has(routePath)) {
+        const line = cleaned.slice(0, match.index ?? 0).split('\n').length;
+        errors.push(`${file}:${line}: public gateway route ${routePath} is not registered in contracts/ownership/route-ownership.v1.json`);
+      }
+    }
+  }
+  return errors;
+};
+
+export const collectUnregisteredGatewayRouteTemplates = (
+  rootDir: string,
+  registeredPaths: ReadonlySet<string>,
+): string[] => {
+  const gatewayDir = path.join(rootDir, 'cmd/energy-api/internal/gateway');
+  const gatewaySources = new Map<string, string>();
+  for (const entry of readdirSync(gatewayDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isFile() || !entry.name.endsWith('.go') || entry.name.endsWith('_test.go')) continue;
+    const rel = `cmd/energy-api/internal/gateway/${entry.name}`;
+    gatewaySources.set(rel, readFileSync(path.join(gatewayDir, entry.name), 'utf8'));
+  }
+  return findUnregisteredGatewayRouteTemplates({ gatewaySources, registeredPaths });
+};
+
+const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export const runOwnershipRegistryCheck = async (root = defaultRoot): Promise<void> => {
+  const readJSON = async <T>(p: string): Promise<T> => JSON.parse(await readFile(path.join(root, p), 'utf8')) as T;
+
+  const routeRegistry = await readJSON<RouteRegistry>('contracts/ownership/route-ownership.v1.json');
+  const dataRegistry = await readJSON<DataRegistry>('contracts/ownership/data-ownership.v1.json');
+  const targetDomainModel = await readJSON<TargetDomainModel>('contracts/architecture/target-domain-model.v1.json');
+  const errors: string[] = [];
+  const fail = (m: string): void => {
+    errors.push(m);
+  };
 
 const allowedOwners = new Set([
   'connectivity',
@@ -105,6 +209,7 @@ const canonicalOwners = new Map<string, string>([
 if (routeRegistry.registryVersion !== 1) fail('route registry version must be 1');
 if (!Number.isInteger(routeRegistry.registryRevision) || routeRegistry.registryRevision < 1) fail('route registry revision must be positive');
 
+const routePaths = new Set<string>();
 const routeKeys = new Set<string>();
 for (const route of routeRegistry.routes ?? []) {
   const key = `${route.method} ${route.path}`;
@@ -115,6 +220,7 @@ for (const route of routeRegistry.routes ?? []) {
   if (typeof route.path !== 'string' || !route.path.startsWith('/api/v1/')) fail(`${key}: public path must start with /api/v1/`);
   if (routeKeys.has(key)) fail(`${key}: duplicate route owner`);
   routeKeys.add(key);
+  routePaths.add(route.path);
   if (!allowedOwners.has(route.owner)) fail(`${key}: unknown current owner ${route.owner}`);
   if (route.owner === 'platform-gateway') {
     if (route.publicIngress !== undefined) fail(`${key}: Gateway-owned route must not declare a second ingress owner`);
@@ -192,10 +298,13 @@ for (const key of routeKeys) {
     fail(`${key}: registered in route-ownership.v1.json without an OpenAPI contract`);
   }
 }
-for (const baselineKey of uncontractedPublicRoutesBaseline) {
-  if (!routeKeys.has(baselineKey)) fail(`${baselineKey}: stale entry in uncontractedPublicRoutesBaseline; remove it`);
-  else if (openApiRoutes.has(baselineKey)) fail(`${baselineKey}: now has an OpenAPI contract; shrink uncontractedPublicRoutesBaseline`);
-}
+  for (const baselineKey of uncontractedPublicRoutesBaseline) {
+    if (!routeKeys.has(baselineKey)) fail(`${baselineKey}: stale entry in uncontractedPublicRoutesBaseline; remove it`);
+    else if (openApiRoutes.has(baselineKey)) fail(`${baselineKey}: now has an OpenAPI contract; shrink uncontractedPublicRoutesBaseline`);
+  }
+  for (const missingGatewayRoute of collectUnregisteredGatewayRouteTemplates(root, routePaths)) {
+    fail(missingGatewayRoute);
+  }
 
 if (dataRegistry.registryVersion !== 1) fail('data registry version must be 1');
 if (!Number.isInteger(dataRegistry.registryRevision) || dataRegistry.registryRevision < 1) fail('data registry revision must be positive');
@@ -263,9 +372,15 @@ if ((targetDomainModel.canonicalLanguage?.forbiddenCanonicalTerms ?? []).join('|
   fail('target Domain model canonical vocabulary lock is missing');
 }
 
-if (errors.length > 0) console.error(errors.map((e) => `- ${e}`).join('\n'));
-const boundary = spawnSync(process.execPath, ['--experimental-strip-types', path.join(root, 'scripts/check-ownership-boundaries.ts')], { stdio: 'inherit' });
-if (boundary.error) throw boundary.error;
-if (errors.length > 0 || boundary.status !== 0) process.exit(boundary.status || 1);
+  if (errors.length > 0) console.error(errors.map((e) => `- ${e}`).join('\n'));
+  const boundary = spawnSync(process.execPath, ['--experimental-strip-types', path.join(root, 'scripts/check-ownership-boundaries.ts')], { stdio: 'inherit' });
+  if (boundary.error) throw boundary.error;
+  if (errors.length > 0 || boundary.status !== 0) process.exit(boundary.status || 1);
 
-console.log(`Current ownership registries are ADR-0013-consistent: routes=${routeKeys.size}; resources=${resources.size}; singleOwner=true; crossOwnerDirectWrites=forbidden; cohortFallback=disabled`);
+  console.log(`Current ownership registries are ADR-0013-consistent: routes=${routeKeys.size}; resources=${resources.size}; singleOwner=true; crossOwnerDirectWrites=forbidden; cohortFallback=disabled`);
+};
+
+const invokedPath = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : '';
+if (invokedPath === import.meta.url) {
+  await runOwnershipRegistryCheck();
+}

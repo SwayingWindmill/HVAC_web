@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { findChangelogFragmentViolations } from './changelog-fragments.ts';
@@ -10,6 +10,7 @@ import { goExecutableName, readGoWorkspace } from './lib/go-workspace.ts';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const maximumInlineCommands = 4;
+export const maximumRootAgentsBytes = 4096;
 export const maximumHandoffBytes = 28 * 1024;
 const javascriptToolingBaselinePath = 'scripts/javascript-tooling-baseline.json';
 const requiredLinguistExclusions = Object.freeze([
@@ -214,8 +215,8 @@ export const findDebugMarkerViolations = ({
   return violations;
 };
 
-const allowedAgentsSkillRootFiles = new Set(['PSTACK-LICENSE.txt']);
-const allowedClaudeSkillRootFiles = new Set(['README.md']);
+const allowedAgentsSkillRootFiles = new Set<string>();
+const allowedClaudeSkillRootFiles = new Set<string>();
 
 export const findRequiredGuardrailFileViolations = (trackedFiles: string[]) => {
   const trackedSet = new Set(trackedFiles.map(normalizePath));
@@ -307,90 +308,71 @@ export const findSkillMirrorViolations = ({
   return violations;
 };
 
-const verifyFeaturesPrefix = '.agents/skills/verify/features/';
-const verifyFeaturesIndex = '.agents/skills/verify/features/README.md';
-const verifyE2eSpecPrefix = 'apps/hvac-web/e2e/';
-const verifyE2eSpecSuffix = '.spec.ts';
-const requiredVerifyFeatureHeadings = Object.freeze([
-  '## Sub-features',
-  '## How to get to it (user POV)',
-  '## Driving it with Playwright',
-  '## Gotchas',
-]);
+export const findRootAgentsBudgetViolations = ({
+  bytes,
+  maxBytes = maximumRootAgentsBytes,
+}: {
+  bytes: number;
+  maxBytes?: number;
+}) => (bytes <= maxBytes
+  ? []
+  : [
+    `AGENTS.md: ${bytes} bytes exceeds ${maxBytes}-byte root instruction budget; move enforceable rules into CI scripts/tests, put domain detail in docs/specs/ or docs/adr/, and keep AGENTS.md concise`,
+  ]);
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const instructionLinkTargetPattern = /^(?:AGENTS\.md|README\.md|docs\/HANDOFF\.md|(?:apps|services)\/[^/]+\/AGENTS\.md)$/u;
 
-export const findVerifyFeatureMapViolations = ({
+export const findBrokenInstructionLinkViolations = ({
   root,
   trackedFiles,
 }: {
   root: string;
-  trackedFiles: string[];
+  trackedFiles: readonly string[];
 }): string[] => {
   const violations: string[] = [];
-  const featureMaps = trackedFiles
-    .filter(
-      (file) =>
-        file.startsWith(verifyFeaturesPrefix) &&
-        file.endsWith('.md') &&
-        file !== verifyFeaturesIndex,
-    )
-    .sort();
-  const e2eSpecs = trackedFiles
-    .filter((file) => file.startsWith(verifyE2eSpecPrefix) && file.endsWith(verifyE2eSpecSuffix))
-    .sort();
+  const trackedNormalized = trackedFiles.map(normalizePath);
+  const trackedSet = new Set(trackedNormalized);
 
-  const hasVerifyIndex = trackedFiles.includes(verifyFeaturesIndex);
-  if (!hasVerifyIndex && featureMaps.length === 0 && e2eSpecs.length === 0) {
-    return violations;
-  }
+  for (const file of trackedNormalized.filter((entry) => instructionLinkTargetPattern.test(entry)).sort()) {
+    const absFile = join(root, file);
+    if (!existsSync(absFile)) continue;
+    const lines = readFileSync(absFile, 'utf8').split(/\r?\n/u);
+    const fileDirPosix = posix.dirname(file) === '.' ? '' : posix.dirname(file);
+    let inFence = false;
 
-  let readmeContent = '';
-  const readmeAbs = join(root, verifyFeaturesIndex);
-  if (!hasVerifyIndex || !existsSync(readmeAbs)) {
-    violations.push(`${verifyFeaturesIndex}: missing verify features index README.md`);
-  } else {
-    readmeContent = readFileSync(readmeAbs, 'utf8');
-  }
-
-  const referencedSpecs = new Set<string>();
-  for (const mapPath of featureMaps) {
-    const mapAbs = join(root, mapPath);
-    if (!existsSync(mapAbs)) {
-      violations.push(`${mapPath}: tracked verify feature map is missing on disk`);
-      continue;
-    }
-
-    const basename = mapPath.slice(verifyFeaturesPrefix.length);
-    if (readmeContent) {
-      const linkPattern = new RegExp(`\\[[^\\]]+\\]\\((?:\\./)?${escapeRegExp(basename)}\\)`);
-      if (!linkPattern.test(readmeContent)) {
-        violations.push(`${mapPath}: not indexed in ${verifyFeaturesIndex}`);
+    for (const line of lines) {
+      if (/^\s*(?:```|~~~)/u.test(line)) {
+        inFence = !inFence;
+        continue;
       }
-    }
+      if (inFence) continue;
 
-    const content = readFileSync(mapAbs, 'utf8');
-    for (const heading of requiredVerifyFeatureHeadings) {
-      const headingPattern = new RegExp(`^${escapeRegExp(heading)}\\s*$`, 'm');
-      if (!headingPattern.test(content)) {
-        violations.push(`${mapPath}: missing required heading "${heading}"`);
+      for (const match of line.matchAll(/(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)) {
+        const rawTarget = (match[1] ?? '').replace(/^<|>$/gu, '');
+        if (!rawTarget) continue;
+        if (/^(?:https?:|mailto:|file:|#)/iu.test(rawTarget)) continue;
+        const pathWithoutQuery = rawTarget.split('#')[0]?.split('?')[0] ?? '';
+        if (!pathWithoutQuery) continue;
+
+        const isDirTarget = pathWithoutQuery.endsWith('/');
+        const combined = fileDirPosix ? `${fileDirPosix}/${pathWithoutQuery}` : pathWithoutQuery;
+        const normalizedRel = posix.normalize(combined.replace(/\/+$/u, ''));
+        if (!normalizedRel || normalizedRel === '..' || normalizedRel.startsWith('../') || posix.isAbsolute(normalizedRel)) {
+          violations.push(`${file}: broken markdown link \`${rawTarget}\` escapes repository root`);
+          continue;
+        }
+
+        const targetAbs = join(root, normalizedRel);
+        if (isDirTarget) {
+          const dirPrefix = `${normalizedRel}/`;
+          const hasTrackedInside = trackedNormalized.some((entry) => entry.startsWith(dirPrefix));
+          if (!existsSync(targetAbs) || !hasTrackedInside) {
+            violations.push(`${file}: broken markdown link \`${rawTarget}\` -> \`${normalizedRel}/\``);
+          }
+        } else if (!existsSync(targetAbs) && !trackedSet.has(normalizedRel)) {
+          violations.push(`${file}: broken markdown link \`${rawTarget}\` -> \`${normalizedRel}\``);
+        }
       }
-    }
-
-    for (const specPath of e2eSpecs) {
-      const specName = specPath.slice(verifyE2eSpecPrefix.length);
-      const specPattern = new RegExp(`(?:^|[^A-Za-z0-9_.-])${escapeRegExp(specName)}(?:$|[^A-Za-z0-9_.-])`);
-      if (specPattern.test(content)) {
-        referencedSpecs.add(specPath);
-      }
-    }
-  }
-
-  for (const specPath of e2eSpecs) {
-    if (!referencedSpecs.has(specPath)) {
-      violations.push(
-        `${specPath}: unmapped Playwright spec; document it under ${verifyFeaturesPrefix} and index it in ${verifyFeaturesIndex}`,
-      );
     }
   }
 
@@ -805,12 +787,13 @@ export const checkRepositoryGovernance = (root = repositoryRoot) => {
     ...findRequiredGuardrailFileViolations(trackedFiles),
     ...findDebugMarkerViolations({ root, trackedFiles }),
     ...findSkillMirrorViolations({ root, trackedFiles }),
-    ...findVerifyFeatureMapViolations({ root, trackedFiles }),
     ...findComposePortExposureViolations({ root, trackedFiles }),
     ...collectJavascriptToolingViolations(root, trackedFiles),
     ...findPackageScriptViolations(packageJson.scripts ?? {}),
     ...findWorkflowViolations(readFileSync(join(root, '.github/workflows/pr-gates.yml'), 'utf8')),
+    ...findRootAgentsBudgetViolations({ bytes: readFileSync(join(root, 'AGENTS.md')).byteLength }),
     ...findHandoffBudgetViolations({ bytes: readFileSync(join(root, 'docs/HANDOFF.md')).byteLength }),
+    ...findBrokenInstructionLinkViolations({ root, trackedFiles }),
     ...findGoWorkspaceViolations(root),
     ...findGoFormatViolations(root, trackedFiles),
     ...findGoFileLineViolations(root, trackedFiles),

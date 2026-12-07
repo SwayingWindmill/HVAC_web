@@ -128,6 +128,94 @@ const sourceStringLiterals = (sourceText: string, fileName: string): string[] =>
   return values;
 };
 
+const FORBIDDEN_MUTATING_METHODS = new Set(['PUT', 'PATCH', 'DELETE']);
+const PERSISTENCE_TRANSACTION_FILE = 'persistence/internal/postgres-tenant-transaction.ts';
+
+const unwrapTypeAssertions = (expression: ts.Expression): ts.Expression => {
+  let current = expression;
+  while (
+    ts.isParenthesizedExpression(current)
+    || ts.isAsExpression(current)
+    || ts.isSatisfiesExpression(current)
+  ) {
+    current = current.expression;
+  }
+  return current;
+};
+
+const inspectPersistenceCalls = (
+  sourceText: string,
+  relFile: string,
+): BoundaryViolation[] => {
+  if (relFile === PERSISTENCE_TRANSACTION_FILE) return [];
+  const sourceFile = parseSourceFile(sourceText, relFile);
+  const errors: BoundaryViolation[] = [];
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const propName = node.expression.name.text;
+      const targetText = node.expression.expression.getText(sourceFile);
+      if (propName === 'connect') {
+        errors.push({
+          code: 'PERSISTENCE_DIRECT_CONNECT_FORBIDDEN',
+          file: relFile,
+          import: null,
+          message: 'Persistence modules must acquire connections through withTenantTransaction() in postgres-tenant-transaction.ts.',
+        });
+      } else if (propName === 'query' && /pool$/i.test(targetText)) {
+        const firstArg = node.arguments[0] ? unwrapTypeAssertions(node.arguments[0]) : null;
+        const sqlText = firstArg && (ts.isStringLiteralLike(firstArg) || ts.isNoSubstitutionTemplateLiteral(firstArg))
+          ? firstArg.text.trim()
+          : '';
+        const isAllowedPoolQuery = /^SELECT\s+1$/iu.test(sqlText)
+          || sqlText === 'SELECT agent_operations.interrupt_orphaned_active_runs($1) AS interrupted_count';
+        if (!isAllowedPoolQuery) {
+          errors.push({
+            code: 'PERSISTENCE_BYPASSES_TENANT_RLS',
+            file: relFile,
+            import: null,
+            message: 'Persistence pool.query() outside SELECT 1 or interrupt_orphaned_active_runs bypasses withTenantTransaction() tenant RLS scoping.',
+          });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+  return errors;
+};
+
+const inspectToolHttpMethods = (
+  sourceText: string,
+  relFile: string,
+): BoundaryViolation[] => {
+  const sourceFile = parseSourceFile(sourceText, relFile);
+  const errors: BoundaryViolation[] = [];
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node)) {
+      const propName = ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name) ? node.name.text : '';
+      if (propName === 'method') {
+        const val = unwrapTypeAssertions(node.initializer);
+        if ((ts.isStringLiteralLike(val) || ts.isNoSubstitutionTemplateLiteral(val))
+          && FORBIDDEN_MUTATING_METHODS.has(val.text.trim().toUpperCase())) {
+          errors.push({
+            code: 'FORBIDDEN_MUTATING_HTTP_METHOD',
+            file: relFile,
+            import: null,
+            message: `Operations Agent tools are strictly read-only and cannot declare HTTP method ${val.text}.`,
+          });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+  return errors;
+};
+
 const expectedModuleEntry = (srcRoot: string, moduleName: string): string => removeSourceExtension(
   resolve(srcRoot, moduleName, 'index.ts'),
 );
@@ -272,8 +360,12 @@ export const inspectOperationsAgentServiceBoundaries = async (
     if (sourceModule !== 'root') discoveredModules.add(sourceModule);
 
     const sourceText = await readFile(sourceFile, 'utf8');
+    const relFile = toPortablePath(relative(srcRoot, sourceFile));
     for (const specifier of importSpecifiers(sourceText, sourceFile)) {
       errors.push(...inspectImport({ srcRoot, sourceFile, sourceModule, specifier }));
+    }
+    if (sourceModule === 'persistence') {
+      errors.push(...inspectPersistenceCalls(sourceText, relFile));
     }
     if (sourceModule === 'tools') {
       const literalValues = sourceStringLiterals(sourceText, sourceFile);
@@ -281,12 +373,13 @@ export const inspectOperationsAgentServiceBoundaries = async (
         if (literalValues.some((value) => forbidden.pattern.test(value))) {
           errors.push({
             code: 'FORBIDDEN_OWNER_BYPASS_PATH',
-            file: toPortablePath(relative(srcRoot, sourceFile)),
+            file: relFile,
             import: null,
             message: `Operations Agent tools cannot contain a ${forbidden.name} access path.`,
           });
         }
       }
+      errors.push(...inspectToolHttpMethods(sourceText, relFile));
     }
   }
 

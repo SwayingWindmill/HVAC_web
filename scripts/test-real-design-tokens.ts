@@ -224,6 +224,18 @@ test('design system check passes on the repository and rejects violations across
       join(sandbox, 'apps/hvac-web/src/features/demo/BadNuqs.tsx'),
       `import { parseAsString } from 'nuqs';\nexport const badQuery = parseAsString;\n`,
     );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/BadDnd.tsx'),
+      `import { DndContext } from '@dnd-kit/core';\nexport const badDnd = DndContext;\n`,
+    );
+    writeFileSync(
+      join(sandbox, 'apps/hvac-web/src/features/demo/BadCopyTokens.tsx'),
+      `export const badCopy = () => <span>小时桶 没确认 Σ 拆解</span>;\n`,
+    );
+    writeFileSync(
+      join(sandbox, 'package.json'),
+      JSON.stringify({ dependencies: { '@dnd-kit/core': '^6.0.0', nuqs: '^2.0.0' } }),
+    );
     mkdirSync(join(sandbox, 'apps/hvac-web/src/lib'), { recursive: true });
     writeFileSync(
       join(sandbox, 'apps/hvac-web/src/lib/parsers.ts'),
@@ -232,6 +244,7 @@ test('design system check passes on the repository and rejects violations across
     mkdirSync(join(sandbox, 'apps/hvac-web/src/routes'), { recursive: true });
     writeFileSync(join(sandbox, 'apps/hvac-web/src/routes/__root.tsx'), 'import { createRootRoute } from "@tanstack/react-router";\nexport const Route = createRootRoute({});\n');
     writeFileSync(join(sandbox, 'apps/hvac-web/src/routes/index.tsx'), 'import { createFileRoute } from "@tanstack/react-router";\nexport const Route = createFileRoute("/")({});\n');
+    writeFileSync(join(sandbox, 'apps/hvac-web/src/routes/_app._site.devices.$deviceId.tsx'), 'export const Route = {};\n');
     writeFileSync(join(sandbox, 'apps/hvac-web/src/routeTree.gen.ts'), '// stale route tree\n');
     writeFileSync(
       join(sandbox, 'apps/hvac-web/src/features/demo/BadSonner.tsx'),
@@ -341,6 +354,14 @@ test('design system check passes on the repository and rejects violations across
     assert.equal(errors.some((entry: string) => entry.includes('GoodWave2Patterns.tsx')), false);
     assert.ok(errors.some((entry: string) => entry.includes('apps/hvac-web/src/lib/parsers.ts:1 avoid `nuqs`')));
     assert.ok(errors.some((entry: string) => entry.includes('BadNuqs.tsx:1 avoid `nuqs`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadDnd.tsx:1 avoid `@dnd-kit`')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadCopyTokens.tsx:1 UI copy uses deprecated term "小时桶"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadCopyTokens.tsx:1 UI copy uses deprecated term "没确认"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadCopyTokens.tsx:1 UI copy uses deprecated term "Σ"')));
+    assert.ok(errors.some((entry: string) => entry.includes('BadCopyTokens.tsx:1 UI copy uses deprecated term "拆解"')));
+    assert.ok(errors.some((entry: string) => entry.includes('apps/hvac-web/src/routes/_app._site.devices.$deviceId.tsx introduces a dynamic detail route')));
+    assert.ok(errors.some((entry: string) => entry.includes('package.json: forbidden dependency `@dnd-kit/core`')));
+    assert.ok(errors.some((entry: string) => entry.includes('package.json: forbidden dependency `nuqs`')));
     assert.ok(errors.some((entry: string) => entry.includes('BadSonner.tsx:1 avoid importing `sonner` directly')));
     assert.ok(errors.some((entry: string) => entry.includes('Web circular dependency detected:')));
     assert.ok(errors.some((entry: string) => entry.includes('features/demo/BadLayerFeature.ts:1 (feature layer) must not import from routes/index.tsx')));
