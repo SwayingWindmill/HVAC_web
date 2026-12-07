@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures } from '../apps/hvac-web/src/features/savings/savings-model.ts';
-import { candidateStatus, candidateStatusLabel, candidateSteps, executedAt, measureStage, measureSteps, measuresIn, type CandidateState } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
+import { candidateStatus, candidateStatusLabel, candidateSteps, executedAt, measureStage, measureSteps, measuresIn, type CandidateCommand, type CandidateState } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
 
 type Measure = Parameters<typeof measureActions>[0];
 type DayList = Parameters<typeof dayRows>[0];
@@ -140,10 +140,10 @@ test('a measure sits in 已批准 while planned, 执行中 until a day is verifi
 });
 
 test('a candidate becomes a measure only once its command succeeded, and joins a plant measure already being verified', () => {
-  const command = (status: string, at = '2026-12-04T02:00:00Z') => ({
+  const command = (status: CandidateCommand['status']): CandidateCommand => ({
     commandId: 'c1', status, updatedAt: '2026-12-04T03:00:00Z',
-    transitions: status === 'SUCCEEDED' ? [{ toStatus: 'DISPATCHING', occurredAt: '2026-12-04T01:59:00Z' }, { toStatus: 'SUCCEEDED', occurredAt: at }] : [],
-  }) as const;
+    transitions: status === 'SUCCEEDED' ? [{ toStatus: 'DISPATCHING', occurredAt: '2026-12-04T01:59:00Z' }, { toStatus: 'SUCCEEDED', occurredAt: '2026-12-04T02:00:00Z' }] : [],
+  });
   const measure = (over: Record<string, unknown>) => ({
     id: 'm1', name: '冷冻水供水温度 7 → 8 °C', evidenceCommandId: 'c0', boundaryDeviceId: null, status: 'IMPLEMENTED',
     implementedAt: '2026-12-01T00:00:00Z', endedAt: null, totals: totals(0), ...over,
