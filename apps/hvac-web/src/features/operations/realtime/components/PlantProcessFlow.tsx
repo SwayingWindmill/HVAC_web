@@ -65,7 +65,10 @@ function GroupNode({ group, layout, selectedDeviceId, onInspect, overlay }: {
   const shown = overlay?.isVisible ? group.tiles.filter((tile) => overlay.isVisible!(tile.deviceId)) : group.tiles;
   const note = total === 0
     ? { text: '未登记设备', tone: 'muted' as const }
-    : shown.length === 0 ? { text: '没有异常或锁定', tone: 'muted' as const } : group.note;
+    : shown.length === 0
+      ? { text: '没有异常或锁定', tone: 'muted' as const }
+      // Each overlay card already carries its own lead reading; keep only the fault or offline line.
+      : overlay && group.note?.tone === 'neutral' ? null : group.note;
   return (
     <PlantFlowNode
       label={`${group.title}，${total} 台中 ${group.running} 台运行`}

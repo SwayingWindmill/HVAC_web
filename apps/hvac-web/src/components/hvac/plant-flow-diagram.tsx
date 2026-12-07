@@ -152,10 +152,10 @@ const LAYOUT = {
     chilledOnly: 'grid-cols-[184px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px]',
   },
   detailed: {
-    tower: 208,
-    chiller: 208,
-    withCondenser: 'grid-cols-[208px_minmax(120px,1fr)_208px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
-    chilledOnly: 'grid-cols-[208px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    tower: 192,
+    chiller: 192,
+    withCondenser: 'grid-cols-[192px_minmax(96px,1fr)_192px_minmax(96px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    chilledOnly: 'grid-cols-[192px_minmax(96px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
   },
 } as const;
 const COLUMNS = {
@@ -166,7 +166,7 @@ const COLUMNS = {
 /** A pump card on the bottom pipe: centred over it when compact, hanging from just above it when detailed. */
 function PumpSlot({ column, detailed, children }: { readonly column: string; readonly detailed: boolean; readonly children: ReactNode }) {
   if (detailed) {
-    return <div className={cn('z-10 row-start-4 row-end-6 -mt-6 self-start justify-self-center pb-2', column)}>{children}</div>;
+    return <div className={cn('z-20 row-start-4 row-end-6 -mt-6 self-start justify-self-center pb-2', column)}>{children}</div>;
   }
   return (
     <div className={cn('relative row-start-4', column)}>
