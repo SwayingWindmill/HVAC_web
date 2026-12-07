@@ -1,7 +1,7 @@
 import type { AssetRelationship, Device, SiteAssetModel, TelemetryPoint } from '../../api/generated/platformGateway.gen';
 import { formatTelemetryUnit } from '../../domain/centralPlantTelemetry.ts';
 import { isOneOf, isPlainRecord } from '../../lib/typed.ts';
-import { resolveEquipmentStatus, type EquipmentKind, type EquipmentStatus } from '../../components/hvac/equipment-symbol-model.ts';
+import type { EquipmentKind } from '../../components/hvac/equipment-symbol-model.ts';
 import type { PlantDevice, PlantReading } from '../operations/realtime/plant-model';
 
 // What an operator can command on the plant, read from the Registry: each COMMAND point that
@@ -340,14 +340,4 @@ const EQUIPMENT_KIND_BY_ASSET_TYPE: Readonly<Record<string, EquipmentKind>> = {
 /** Which shared equipment symbol draws a controlled asset; anything unlisted is drawn as plain pipework. */
 export function controlEquipmentKind(assetType: string): EquipmentKind {
   return EQUIPMENT_KIND_BY_ASSET_TYPE[assetType] ?? 'pipe';
-}
-
-/** The symbol state for a controlled asset: an offline controller's last run state is not trusted, so it reads 无数据. */
-export function controlEquipmentStatus(
-  device: Pick<PlantDevice, 'connection' | 'runState'> | undefined,
-  locked: boolean,
-  commandPending: boolean,
-): EquipmentStatus {
-  const runState = !device || device.connection === 'OFFLINE' ? null : device.runState;
-  return resolveEquipmentStatus({ runState, locked, commandPending });
 }

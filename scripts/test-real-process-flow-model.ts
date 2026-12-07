@@ -47,6 +47,9 @@ test('an offline machine shows an unknown state, never its last run state', () =
   assert.equal(plantEquipmentStatus({ connection: 'ONLINE', runState: 'RUNNING' }, true).state, 'locked');
   assert.equal(plantEquipmentStatus({ connection: 'ONLINE', runState: 'STOPPED' }, false).state, 'stopped');
   assert.equal(plantEquipmentStatus({ connection: 'ONLINE', runState: 'UNKNOWN' }, false).state, 'unknown');
+  assert.deepEqual(plantEquipmentStatus(undefined, false), { state: 'unknown', commanding: false });
+  assert.deepEqual(plantEquipmentStatus({ connection: 'ONLINE', runState: 'RUNNING' }, true, true), { state: 'locked', commanding: true });
+  assert.deepEqual(plantEquipmentStatus({ connection: 'OFFLINE', runState: 'RUNNING' }, false, true), { state: 'unknown', commanding: true });
 });
 
 test('a group names its faulted machine before any reading, and joins running readings that share a unit', () => {

@@ -566,7 +566,7 @@ test('views switch between P&ID topology and Swiss track table, sidebar shows li
   await page.getByRole('radio', { name: '列表' }).click();
   await expect(page.getByText('水路设备（点击在右侧细控）')).toBeVisible();
   await page.getByRole('radio', { name: '示意图' }).click();
-  await expect(page.getByLabel('冷却水总管')).toBeVisible();
+  await expect(page.getByRole('region', { name: '冷站水路' }).getByRole('group', { name: /^冷却塔，/ })).toBeVisible();
 
   const shutdownBtnBox = await page.getByRole('button', { name: '停机…' }).boundingBox();
   expect(shutdownBtnBox).not.toBeNull();

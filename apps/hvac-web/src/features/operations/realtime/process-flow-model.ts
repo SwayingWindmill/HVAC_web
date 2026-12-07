@@ -13,10 +13,18 @@ export const FLOW_EQUIPMENT_KIND: Readonly<Partial<Record<PlantCategory, Equipme
   COOLING_TOWER: 'cooling-tower',
 };
 
-/** Offline means the state is unknown, never the last state seen. */
-export function plantEquipmentStatus(unit: Pick<PlantUnit, 'connection' | 'runState'>, locked: boolean): EquipmentStatus {
-  if (unit.connection === 'OFFLINE') return resolveEquipmentStatus({ runState: null });
-  return resolveEquipmentStatus({ runState: unit.runState === 'UNKNOWN' ? null : unit.runState, locked });
+/**
+ * The one symbol state every plant view draws (实时运行, 运行控制, 设备台账). Offline or unregistered means the state
+ * is unknown, never the last state seen; a command on its way is a layer over the base state, so the control page
+ * shows the same base state as the realtime page.
+ */
+export function plantEquipmentStatus(
+  unit: Pick<PlantUnit, 'connection' | 'runState'> | undefined,
+  locked: boolean,
+  commandPending = false,
+): EquipmentStatus {
+  if (!unit || unit.connection === 'OFFLINE') return resolveEquipmentStatus({ runState: null, commandPending });
+  return resolveEquipmentStatus({ runState: unit.runState === 'UNKNOWN' ? null : unit.runState, locked, commandPending });
 }
 
 export interface FlowTile {
@@ -47,9 +55,14 @@ export function flowGroup(
   kind: EquipmentKind,
   nodes: readonly HydraulicNodeView[],
   lockedAssetIds: ReadonlySet<string>,
+  commandingDeviceIds?: ReadonlySet<string>,
 ): FlowGroup {
   const tiles = nodes.map(({ device }) => {
-    const status = plantEquipmentStatus(device, device.assetId !== null && lockedAssetIds.has(device.assetId));
+    const status = plantEquipmentStatus(
+      device,
+      device.assetId !== null && lockedAssetIds.has(device.assetId),
+      commandingDeviceIds?.has(device.deviceId) ?? false,
+    );
     return { deviceId: device.deviceId, name: device.name, status, label: `${device.name}，${EQUIPMENT_STATE_LABELS[status.state]}` };
   });
   const running = nodes.filter((node) => isRunning(node.device)).length;

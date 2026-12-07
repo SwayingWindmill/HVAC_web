@@ -23,12 +23,15 @@ export function PipeRun({ orientation, active }: { readonly orientation: 'horizo
   );
 }
 
-/** A loop outline drawn from grid column centres; `outer` and `inner` place the band and its centre line. */
-function LoopPipe({ placement, outer, inner, active }: { readonly placement: string; readonly outer: string; readonly inner: string; readonly active: boolean }) {
+/** A loop outline drawn from grid column centres; `left` and `right` inset the 8px band, its centre line sits 3px inside. */
+function LoopPipe({ placement, left, right, active }: { readonly placement: string; readonly left: number; readonly right: number; readonly active: boolean }) {
   return (
     <div className={cn('pointer-events-none relative row-start-2 row-end-5', placement)} aria-hidden="true">
-      <div className={cn('absolute rounded-3xl border-8 border-secondary', outer)} />
-      <div className={cn('absolute rounded-3xl border-2', active ? 'border-chart-inactive' : 'border-dashed border-chart-inactive', inner)} />
+      <div className="absolute rounded-3xl border-8 border-secondary" style={{ top: 8, bottom: 8, left, right }} />
+      <div
+        className={cn('absolute rounded-3xl border-2', active ? 'border-chart-inactive' : 'border-dashed border-chart-inactive')}
+        style={{ top: 11, bottom: 11, left: left + 3, right: right + 3 }}
+      />
     </div>
   );
 }
@@ -66,11 +69,18 @@ export function PipeReading({ label, children, notes, align = 'start', size = 'm
 
 export type PlantFlowNodeNoteTone = 'neutral' | 'fault' | 'muted';
 
-const NODE_WIDTH = { pair: 'w-30', row: 'w-46', list: 'w-40' } as const;
+const NODE_WIDTH = { pair: 'w-30', row: 'w-46', list: 'w-40', stack: 'w-48' } as const;
 const NOTE_TONE: Readonly<Record<PlantFlowNodeNoteTone, string>> = {
   neutral: 'text-secondary-foreground',
   fault: 'text-destructive-text',
   muted: 'text-muted-foreground',
+};
+
+const TILE_GRID: Readonly<Record<keyof typeof NODE_WIDTH, string>> = {
+  pair: 'grid-cols-2 gap-1.5',
+  row: 'grid-cols-4 gap-1',
+  list: 'grid-cols-2 gap-1.5',
+  stack: 'grid-cols-1 gap-1',
 };
 
 export interface PlantFlowNodeProps {
@@ -79,7 +89,7 @@ export interface PlantFlowNodeProps {
   readonly title: string;
   /** "2/4": running over total. */
   readonly count?: string;
-  /** pair: tiles two across (towers, pumps); row: four across (chillers); list: text rows (terminals). */
+  /** pair: tiles two across (towers, pumps); row: four across (chillers); list: text rows (terminals); stack: one device card per row (运行控制). */
   readonly layout: keyof typeof NODE_WIDTH;
   /** Equipment tiles, laid out by `layout`; leave empty for a list node. */
   readonly tiles?: ReactNode;
@@ -96,7 +106,7 @@ export function PlantFlowNode({ label, title, count, layout, tiles, children, no
         <span className="text-xs font-semibold">{title}</span>
         {count ? <span className="font-mono text-micro text-subtle-foreground">{count}</span> : null}
       </span>
-      {tiles ? <span className={cn('grid', layout === 'row' ? 'grid-cols-4 gap-1' : 'grid-cols-2 gap-1.5')}>{tiles}</span> : null}
+      {tiles ? <span className={cn('grid', TILE_GRID[layout])}>{tiles}</span> : null}
       {children}
       {note ? <span className={cn('truncate text-micro font-medium', NOTE_TONE[note.tone])}>{note.text}</span> : null}
     </div>
@@ -122,73 +132,84 @@ export interface PlantLoopDiagramProps {
   readonly chilled: PlantLoopSlots;
   readonly chillers: ReactNode;
   readonly terminals: ReactNode;
+  /**
+   * compact: small tiles (实时运行). detailed: wider tower and chiller columns for stacked device cards, and the pump
+   * cards sit in the flow straddling the bottom pipe so a tall card grows the diagram instead of spilling out (运行控制).
+   */
+  readonly density?: 'compact' | 'detailed';
 }
 
 // Grid columns: tower | condenser loop | chillers | chilled loop | terminals. The loop outlines are drawn from the
-// column centres, so the column widths here and the insets on the loops go together.
+// column centres, so the column widths here and the loop insets go together: the condenser loop's left side runs
+// through the tower column's centre, both loops pass 56px inside the chiller column, and the chilled loop's right
+// side runs through the terminal column's centre.
+const TERMINAL_COLUMN = 168;
 const LAYOUT = {
-  withCondenser: {
-    grid: 'grid-cols-[120px_minmax(120px,1fr)_184px_minmax(120px,1fr)_168px]',
-    chiller: 'col-start-3',
-    chilledMid: 'col-start-4',
-    load: 'col-start-5',
-    chilledLoop: 'col-start-3 col-end-6',
+  compact: {
+    tower: 120,
+    chiller: 184,
+    withCondenser: 'grid-cols-[120px_minmax(120px,1fr)_184px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px]',
+    chilledOnly: 'grid-cols-[184px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px]',
   },
-  chilledOnly: {
-    grid: 'grid-cols-[184px_minmax(120px,1fr)_168px]',
-    chiller: 'col-start-1',
-    chilledMid: 'col-start-2',
-    load: 'col-start-3',
-    chilledLoop: 'col-start-1 col-end-4',
+  detailed: {
+    tower: 208,
+    chiller: 208,
+    withCondenser: 'grid-cols-[208px_minmax(120px,1fr)_208px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    chilledOnly: 'grid-cols-[208px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
   },
 } as const;
+const COLUMNS = {
+  withCondenser: { chiller: 'col-start-3', chilledMid: 'col-start-4', load: 'col-start-5', chilledLoop: 'col-start-3 col-end-6' },
+  chilledOnly: { chiller: 'col-start-1', chilledMid: 'col-start-2', load: 'col-start-3', chilledLoop: 'col-start-1 col-end-4' },
+} as const;
+
+/** A pump card on the bottom pipe: centred over it when compact, hanging from just above it when detailed. */
+function PumpSlot({ column, detailed, children }: { readonly column: string; readonly detailed: boolean; readonly children: ReactNode }) {
+  if (detailed) {
+    return <div className={cn('z-10 row-start-4 row-end-6 -mt-6 self-start justify-self-center pb-2', column)}>{children}</div>;
+  }
+  return (
+    <div className={cn('relative row-start-4', column)}>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">{children}</div>
+    </div>
+  );
+}
 
 /** The two water loops around the chillers, with readings on the pipes and equipment cards placed on them. */
-export function PlantLoopDiagram({ condenser, chilled, chillers, terminals }: PlantLoopDiagramProps) {
-  const layout = condenser ? LAYOUT.withCondenser : LAYOUT.chilledOnly;
+export function PlantLoopDiagram({ condenser, chilled, chillers, terminals, density = 'compact' }: PlantLoopDiagramProps) {
+  const sizes = LAYOUT[density];
+  const detailed = density === 'detailed';
+  const layout = condenser ? COLUMNS.withCondenser : COLUMNS.chilledOnly;
+  const insideChiller = sizes.chiller - 56;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
       {/* The loop row takes the panel's spare height, so a panel stretched beside a taller aside draws longer loops instead of an empty strip. */}
       <div
-        className={cn('relative grid min-w-[744px] flex-1 grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px] px-4 pt-3 pb-4', layout.grid)}
+        className={cn('relative grid min-w-[744px] flex-1 px-4 pt-3 pb-4', condenser ? sizes.withCondenser : sizes.chilledOnly)}
         style={{ backgroundImage: 'radial-gradient(var(--border) 1px, transparent 1.2px)', backgroundSize: '16px 16px', backgroundPosition: '8px 8px' }}
       >
         {condenser ? (
           <>
-            <LoopPipe
-              placement="col-start-1 col-end-4"
-              outer="top-2 right-[128px] bottom-2 left-[56px]"
-              inner="top-[11px] right-[131px] bottom-[11px] left-[59px]"
-              active={condenser.active}
-            />
+            <LoopPipe placement="col-start-1 col-end-4" left={sizes.tower / 2 - 4} right={insideChiller} active={condenser.active} />
             <span className="col-start-1 row-start-1 self-start text-micro font-medium text-subtle-foreground">冷却水</span>
             <div className="col-start-2 row-start-1 self-end justify-self-center pb-1">{condenser.top}</div>
             <FlowArrow direction="left" placement="col-start-2 row-start-2 justify-self-center" />
             <div className="col-start-1 row-start-3 self-center justify-self-center">{condenser.towers}</div>
             <div className="col-start-2 row-start-3 self-start justify-self-center pt-5">{condenser.center}</div>
             <FlowArrow direction="right" placement="col-start-1 row-start-4 justify-self-end" />
-            <div className="relative col-start-2 row-start-4">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">{condenser.pumps}</div>
-            </div>
+            <PumpSlot column="col-start-2" detailed={detailed}>{condenser.pumps}</PumpSlot>
             <div className="col-start-1 row-start-5 self-start pt-2">{condenser.bottom}</div>
           </>
         ) : null}
 
-        <LoopPipe
-          placement={layout.chilledLoop}
-          outer="top-2 right-[80px] bottom-2 left-[128px]"
-          inner="top-[11px] right-[83px] bottom-[11px] left-[131px]"
-          active={chilled.active}
-        />
+        <LoopPipe placement={layout.chilledLoop} left={insideChiller} right={TERMINAL_COLUMN / 2 - 4} active={chilled.active} />
         <span className={cn('row-start-1 self-start justify-self-end text-micro font-medium text-subtle-foreground', layout.load)}>冷冻水</span>
         <div className={cn('row-start-1 self-end justify-self-center pb-1', layout.chilledMid)}>{chilled.top}</div>
         <FlowArrow direction="right" placement={cn('row-start-2 justify-self-center', layout.chilledMid)} />
         <div className={cn('row-start-3 self-center justify-self-center', layout.chiller)}>{chillers}</div>
         <div className={cn('row-start-3 self-start justify-self-center pt-5', layout.chilledMid)}>{chilled.center}</div>
         <div className={cn('row-start-3 self-center justify-self-center', layout.load)}>{terminals}</div>
-        <div className={cn('relative row-start-4', layout.chilledMid)}>
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">{chilled.pumps}</div>
-        </div>
+        <PumpSlot column={layout.chilledMid} detailed={detailed}>{chilled.pumps}</PumpSlot>
         <FlowArrow direction="left" placement={cn('row-start-4 justify-self-start', layout.load)} />
         <div className={cn('row-start-5 self-start justify-self-end pt-2', layout.load)}>{chilled.bottom}</div>
       </div>

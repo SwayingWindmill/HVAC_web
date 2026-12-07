@@ -6,12 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { deviceStatus, ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { PlantDevice } from '@/features/operations/realtime/plant-model';
+import { plantEquipmentStatus } from '@/features/operations/realtime/process-flow-model';
 import { formatCompactTime, formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import type { Command } from '../command-api';
 import { ACTION_VERB, commandSummary, STATUS_PRESENTATION } from '../command-presentation';
 import { buildActionConfirmation, evaluateDeviceGates, formatRange, type ControlGateCheck } from '../control-gates';
-import { controlEquipmentKind, controlEquipmentStatus, deviceInlineReadings, type ControlAction, type ControlSetting, type ControlTarget } from '../control-model';
+import { controlEquipmentKind, deviceInlineReadings, type ControlAction, type ControlSetting, type ControlTarget } from '../control-model';
 import {
   controlActorLabel,
   DEVICE_PRIORITY_TIER_LABEL,
@@ -315,7 +316,7 @@ export function DeviceFaceplate({
   return (
     <aside aria-label="设备精密操控台" className="flex min-w-0 flex-col rounded-[10px] border border-border bg-card shadow-xs">
       <div className="flex items-center gap-2.5 border-b border-divider px-4 pt-3.5 pb-2.5">
-        <EquipmentTile kind={controlEquipmentKind(target.assetType)} status={controlEquipmentStatus(device, Boolean(activeLock), Boolean(openCommand))} />
+        <EquipmentTile kind={controlEquipmentKind(target.assetType)} status={plantEquipmentStatus(device, Boolean(activeLock), Boolean(openCommand))} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-sm leading-5 font-semibold">{target.assetName}</h2>
           <p className="truncate text-xs leading-[18px] text-muted-foreground">
