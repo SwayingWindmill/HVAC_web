@@ -98,7 +98,7 @@ test('a recommendation the hourly schedule made says so', async ({ page, gateway
   await page.goto(`/energy-analysis/optimization?site=${SITE_ID}`);
   await expect(page.getByRole('region', { name: '当前建议' })).toContainText('定时生成于');
   await page.goto(`/overview?site=${SITE_ID}`);
-  await expect(page.getByRole('region', { name: '节能成效' })).toContainText('定时生成');
+  await expect(page.getByRole('region', { name: '节能措施与建议' })).toContainText('定时生成');
 });
 
 // A firing that could not prepare a run names the input it found missing, rather than a bare

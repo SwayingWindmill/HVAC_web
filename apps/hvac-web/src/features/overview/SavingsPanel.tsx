@@ -1,14 +1,11 @@
-import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
-import { InfoTip } from '@/components/info-tip';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { changesSupply, TRIGGER_LABEL, type RecommendationRisk } from '@/features/optimization/optimization-model';
 import { latestRecommendationQuery } from '@/features/optimization/query';
-import { measuresQuery, summaryQuery } from '@/features/savings/query';
-import { monthToDate, siteSavingsRate } from '@/features/savings/savings-model';
+import { measuresQuery } from '@/features/savings/query';
 import { formatCompactTime, formatDecimal } from '@/lib/operator-format';
 
 const RISK: Readonly<Record<RecommendationRisk, { readonly label: string; readonly variant: 'success' | 'warning' | 'destructive' }>> = {
@@ -29,48 +26,18 @@ function SectionTitle({ title, count, action }: { readonly title: string; readon
 }
 
 /**
- * What the Site has saved and what it could still save: verified savings come from the measures
- * the M&V owner reports on, the opportunity from the latest optimization recommendation's estimate.
+ * Where the month's savings come from and what the Site could still save: the measures the M&V owner reports
+ * on, and the latest optimization recommendation's estimate. The month's total leads the overview's numbers.
  */
 export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; readonly timeZone: string }) {
-  const month = useMemo(() => monthToDate(new Date(), timeZone), [timeZone]);
-  const summary = useQuery(summaryQuery(siteId, month.from, month.to));
   const measures = useQuery(measuresQuery(siteId));
   const latest = useQuery(latestRecommendationQuery(siteId, null));
-  const totals = summary.data?.totals;
-  const verified = totals !== undefined && totals.days > 0;
   const reporting = measures.data?.filter((measure) => measure.status === 'IMPLEMENTED') ?? [];
-  const rate = totals ? siteSavingsRate(totals) : null;
   const recommendation = latest.data ?? null;
 
   return (
-    <Panel role="region" aria-label="节能成效" className="shrink-0">
-      <PanelHeader title="节能" action={<PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'verified' }}>已核实措施</PanelLink>} />
-
-      <div className="flex flex-col gap-1 px-4 pt-3 pb-3.5">
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          本月已统计节省
-          <InfoTip>节电量 = 未采取措施时的预计用电（按实际供冷量调整）− 实际用电；节电率相对冷站同期用电</InfoTip>
-        </span>
-        {summary.isPending || measures.isPending ? <Skeleton className="h-8 w-40" /> : summary.isError || measures.isError ? (
-          <span className="text-sm text-muted-foreground">节能统计暂不可用</span>
-        ) : verified ? (
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">¥{formatDecimal(totals.avoidedCost, 0)}</span>
-            <span className="text-xs text-muted-foreground">节电 <b className="font-semibold text-foreground tabular-nums">{formatDecimal(totals.avoidedKWh, 0)}</b> kWh</span>
-            <span className="text-xs text-muted-foreground">节电率 <b className="font-semibold text-foreground tabular-nums">{rate === null ? '—' : `${formatDecimal(rate * 100, 1)}%`}</b></span>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {reporting.length === 0
-              ? '还没有在统计的节能措施'
-              : reporting.some((measure) => !measure.baseline?.trusted)
-                ? '对比基线不可靠，暂不统计'
-                : '实施满 24 小时后的次日开始出结果'}
-          </p>
-        )}
-      </div>
-
+    <Panel role="region" aria-label="节能措施与建议" className="shrink-0">
+      <PanelHeader title="节能措施与建议" action={<PanelLink to="/energy-analysis/conservation" search={{ site: siteId, tab: 'verified' }}>已核实措施</PanelLink>} />
       <SectionTitle title="优化建议 · 预计" count={recommendation ? 1 : 0} />
       {latest.isPending ? <div className="p-4"><Skeleton className="h-10" /></div> : latest.isError ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">优化建议暂不可用</p>

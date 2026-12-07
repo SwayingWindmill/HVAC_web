@@ -17,17 +17,24 @@ test('the overview compares today with yesterday, shows the live plant and open 
   await expect(page).toHaveURL(/metric=cop/);
   await expect(energy.getByRole('tab', { name: /今日综合能效/ })).toHaveAttribute('aria-selected', 'true');
 
-  // The answer comes first: what waits, then four numbers on how the plant and today's energy stand.
+  // The answer comes first: what waits, then this month's savings and whether the equipment runs. A Site with no
+  // measure in verification reads 暂无 and why, never a zero saving.
   await expect(page.locator('[data-slot="page-status"]')).toContainText('项需要处理');
   const numbers = page.locator('[data-slot="page-metrics"]');
-  await expect(numbers).toContainText('冷站功率 · 此刻211.9kW');
-  await expect(numbers).toContainText('瞬时制冷量 · 此刻864kW');
-  await expect(numbers).toContainText('今日用电 918.9 kWh');
+  await expect(numbers).toContainText('本月节省电费—暂无，还没有在统计的节能措施');
+  await expect(numbers).toContainText('本月节电—暂无');
+  await expect(numbers).toContainText('节电率—暂无');
+  await expect(numbers).not.toContainText('0元');
   await expect(numbers).toContainText('主要设备运行4 / 4');
   // The gateway is how the plant reaches the platform, not plant equipment.
   await expect(numbers).toContainText('8 / 8 在线');
 
+  // The plant's own figures sit in 冷站此刻, each with today's total beside it.
   const plant = page.getByRole('region', { name: '冷站此刻' });
+  const figures = plant.getByRole('region', { name: '能效与负荷' });
+  await expect(figures).toContainText('用电功率211.9kW');
+  await expect(figures).toContainText('制冷量864kW');
+  await expect(figures).toContainText('今日用电 918.9 kWh');
   await expect(plant.getByRole('region', { name: '水路读数' })).toContainText('冷冻水供水');
   await expect(plant.getByRole('region', { name: '主要设备' }).getByRole('group')).toHaveCount(4);
 
@@ -46,9 +53,9 @@ test('the overview compares today with yesterday, shows the live plant and open 
   await expect(queue).toContainText('布水器季度检查');
   await queue.getByRole('tab', { name: /全部/ }).click();
 
-  // Verified savings come from the measure in verification; the recommendation stays an estimate beside them.
-  const saving = page.getByRole('region', { name: '节能成效' });
-  await expect(saving).toContainText('还没有在统计的节能措施');
+  // The measures behind the month's numbers and the recommendation, still an estimate, sit beside the list.
+  const saving = page.getByRole('region', { name: '节能措施与建议' });
+  await expect(saving).toContainText('没有在统计的措施');
   await expect(saving).toContainText('51 元/天');
   await expect(saving).toContainText('预计节电 60 kWh/天');
   await expect(saving).toContainText('冷冻水供水 7.1 → 8.1 °C');
@@ -58,6 +65,25 @@ test('the overview compares today with yesterday, shows the live plant and open 
   await alarm.click();
   await expect(page).toHaveURL(/\/operations\/alarms\?.*inspect=/);
   await expect(page.getByRole('region', { name: '告警详情' })).toContainText('冷冻水回水温度过低');
+});
+
+test("the overview leads with the month's verified saving, the electricity avoided and the saving rate", async ({ page, gateway }) => {
+  await page.clock.install({ time: new Date('2026-10-05T10:00:00+08:00') });
+  const verified = JSON.parse(readFileSync(new URL('./fixtures/savings-measure-verified.json', import.meta.url), 'utf8'));
+  gateway.measures.push({ ...verified, status: 'IMPLEMENTED', endedAt: null });
+  await page.goto(`/overview?site=${SITE_ID}`);
+
+  const numbers = page.locator('[data-slot="page-metrics"]');
+  await expect(numbers).toContainText('本月节省电费309元');
+  await expect(numbers).toContainText('已核实 5 天');
+  await expect(numbers).toContainText('本月节电373kWh');
+  await expect(numbers).toContainText(/节电率\d+\.\d%/);
+  await expect(page.getByRole('region', { name: '节能措施与建议' })).toContainText(verified.name);
+
+  // On a phone the strip goes two across and nothing runs off the side.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(numbers).toContainText('本月节省电费309元');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('the overview shows synthesized sub-meter electricity and a data-gap banner linking to meter verification when a sub-meter stops reporting', async ({ page, gateway }) => {
