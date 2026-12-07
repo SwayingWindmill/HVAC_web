@@ -1,5 +1,5 @@
 import { acknowledgeAlarm, claimAlarm, getAlarm } from '../../lib/alarm-api';
-import { alarmPermissions, presentAlarm, type Alarm } from '../../lib/alarms';
+import { alarmPermissions, presentAlarm, presentAlarmHero, type Alarm } from '../../lib/alarms';
 import { siteTodayStart } from '../../lib/energy';
 import { GatewayError, NETWORK_TEXT } from '../../lib/gateway';
 import { siteDeviceName } from '../../lib/plant-load';
@@ -41,6 +41,7 @@ Page({
     loading: true,
     failed: '',
     view: null as ReturnType<typeof presentAlarm> | null,
+    hero: null as ReturnType<typeof presentAlarmHero> | null,
     comment: '',
     acknowledging: false,
     claiming: false,
@@ -94,7 +95,7 @@ Page({
       const view = presentAlarm(alarm, { deviceName: device.shown, now: new Date(), todayStart, me, can: alarmPermissions(principal) });
       // About 22 characters a line at 14px on a narrow phone: past three lines, or with line breaks,
       // it folds behind 展开; shorter ones are shown whole.
-      this.setData({ loading: false, failed: '', view, workOrders, summaryLong: view.summary.length > 60 || view.summary.includes('\n') });
+      this.setData({ loading: false, failed: '', view, hero: presentAlarmHero(alarm, { now: new Date(), todayStart, me }), workOrders, summaryLong: view.summary.length > 60 || view.summary.includes('\n') });
     } catch (error) {
       this.setData({
         loading: false,

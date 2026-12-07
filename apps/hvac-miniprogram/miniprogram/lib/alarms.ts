@@ -1,4 +1,4 @@
-// What the 通知 tab shows: the Site's alarms themselves, what is happening and what cleared lately, and
+// What the 告警 tab shows: the Site's alarms themselves, what is happening and what cleared lately, and
 // one alarm with what an operator needs to acknowledge it, take it on or raise a work order from it. Severity names,
 // order and durations are the web's (apps/hvac-web/src/features/alarms/alarm-presentation.tsx).
 
@@ -117,6 +117,37 @@ export function presentAlarm(alarm: Alarm, context: { readonly deviceName: strin
 }
 
 /**
+ * 告警详情's hero (照系统警告框): the severity's symbol, the title, and how long it has gone on; then
+ * its handling as steps (照「地图」的路线): found, acknowledged, taken on, back to normal.
+ */
+export function presentAlarmHero(alarm: Alarm, context: { readonly now: Date; readonly todayStart: string | null; readonly me: string }) {
+  const { now, todayStart, me } = context;
+  const activeNow = alarm.condition === 'ACTIVE';
+  const assignee = alarm.assigneeId ?? null;
+  const acknowledgement = alarm.acknowledgement ?? null;
+  const span = formatSpan((activeNow ? now.getTime() : Date.parse(alarm.clearedAt ?? alarm.lastOccurredAt)) - Date.parse(alarm.firstOccurredAt));
+  const eyebrow = activeNow && assignee === me ? '你在处理' : `${SEVERITY_LABELS[alarm.currentSeverity]}告警`;
+  const steps = [
+    { key: 'found', title: '发现异常', detail: `报过 ${alarm.occurrenceCount} 次`, time: when(alarm.firstOccurredAt, todayStart), done: true },
+    acknowledgement === null
+      ? { key: 'ack', title: '还没人确认', detail: '', time: '', done: false }
+      : { key: 'ack', title: `${person(acknowledgement.acknowledgedBy, me)}确认了`, detail: acknowledgement.comment ?? '', time: when(acknowledgement.acknowledgedAt, todayStart), done: true },
+    assignee === null
+      ? { key: 'claim', title: '还没人接手', detail: '', time: '', done: false }
+      : { key: 'claim', title: assignee === me ? '你接手了' : '其他人员接手了', detail: '', time: '', done: true },
+    activeNow
+      ? { key: 'clear', title: '恢复正常', detail: '读数恢复后会自动记录', time: '', done: false }
+      : { key: 'clear', title: '恢复正常', detail: '', time: when(alarm.clearedAt ?? alarm.lastOccurredAt, todayStart), done: true },
+  ];
+  return {
+    level: level(alarm.currentSeverity),
+    eyebrow,
+    duration: activeNow ? `已经持续 ${span}` : `持续了 ${span}，已恢复`,
+    steps,
+  };
+}
+
+/**
  * What 问助手 asks, as the web's 解释 does: the alarm by its title, when it began in Site time, whether
  * it has cleared, and its device, so the assistant reads the one meant among alarms of the same name.
  */
@@ -135,7 +166,7 @@ const EMPTY = {
   cleared: { all: '最近没有恢复的告警。', unacknowledged: '最近恢复的告警都有人确认过。' },
 } as const;
 
-/** Happening with no one on them yet: what the 通知 tab's badge counts. */
+/** Happening with no one on them yet: what the 告警 tab's badge counts. */
 export const waitingCount = (active: readonly Alarm[]) => active.filter((alarm) => alarm.acknowledgement == null).length;
 
 interface Status {
@@ -145,7 +176,7 @@ interface Status {
 }
 
 /**
- * One alarm on the 通知 page: its severity and title, when it began or cleared, and whether someone
+ * One alarm on the 告警 page: its severity and title, when it began or cleared, and whether someone
  * is on it. A cleared one is greyed and only says 未确认 when no one saw it (#677).
  */
 function row(alarm: Alarm, when: string) {
@@ -171,7 +202,7 @@ type Row = ReturnType<typeof row>;
 const clearedAt = (alarm: Alarm) => alarm.clearedAt ?? alarm.lastOccurredAt;
 
 /**
- * The 通知 page: what is happening, in one list, most severe first; then what cleared lately, by Site
+ * The 告警 page: what is happening, in one list, most severe first; then what cleared lately, by Site
  * day, newest first. Without the Site's midnight there are no times and no days to group by.
  */
 export function presentFeed(active: readonly Alarm[], cleared: readonly Alarm[], todayStart: string | null, filter: { readonly unacknowledgedOnly: boolean }) {

@@ -117,7 +117,7 @@ test('hours draw as a line with a gap where the read had none, machines as bars 
     scale: ['200', '100'], from: '0:00', to: '3:00',
   });
   // Across a 300 × 120 picture, 4 px clear top and bottom: the line breaks at 2:00, and the lone 3:00 reading shows as a dot.
-  assert.match(svgOf(line.kind === 'LINE' ? line.image : ''), /<path d="M0 116L100 60M300 4h0" stroke="#3f5bd9"/);
+  assert.match(svgOf(line.kind === 'LINE' ? line.image : ''), /<path d="M0 116L100 60M300 4h0" stroke="#007aff"/);
   const machines = presentChart({ kind: 'HORIZONTAL_BAR', title: '各台机组用电', unit: 'kWh', categories: ['C 机组', 'D 机组', 'A 机组'], series: [{ name: '用电', values: [1035, 517.5, null] }] });
   assert.deepEqual(machines, {
     kind: 'HORIZONTAL_BAR', caption: '各台机组用电（kWh）', legend: [],
@@ -159,5 +159,5 @@ test('a question already answered keeps the choices it offered, no longer open, 
 test('a line chart with no values draws nothing and shows no scale', () => {
   const empty = presentChart({ kind: 'LINE', title: '室外温度', unit: '°C', categories: ['0:00', '1:00'], series: [{ name: '温度', values: [null, null] }] });
   assert.deepEqual(empty.kind === 'LINE' && empty.scale, []);
-  assert.doesNotMatch(svgOf(empty.kind === 'LINE' ? empty.image : ''), /#3f5bd9/);
+  assert.doesNotMatch(svgOf(empty.kind === 'LINE' ? empty.image : ''), /#007aff/);
 });

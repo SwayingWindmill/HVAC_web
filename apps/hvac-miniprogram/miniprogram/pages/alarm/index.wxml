@@ -2,19 +2,34 @@
   <view wx:if="{{loading}}" class="state">正在读取…</view>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:elif="{{view}}">
-    <view class="card card-pad head">
-      <view class="head-line">
-        <view class="badge severity-badge sev-{{view.level}}"><image class="severity-shape" src="/assets/severity/{{view.level}}.svg" aria-hidden="true" /><text>{{view.severity}}</text></view>
-        <text class="caption">{{view.state}}</text>
-      </view>
+    <!-- 主角：警示符号、标题、持续了多久（照系统警告框）。 -->
+    <view class="hero">
+      <image class="hero-symbol" src="/assets/severity/hero-{{hero.level}}.svg" aria-hidden="true" />
+      <text class="hero-eyebrow hero-eyebrow-{{hero.level}}">{{hero.eyebrow}}</text>
       <text class="title">{{view.title}}</text>
+      <text class="hero-duration">{{hero.duration}}</text>
       <text class="summary {{summaryLong && !summaryOpen ? 'summary-clamped' : ''}}">{{view.summary}}</text>
       <text wx:if="{{summaryLong}}" class="summary-toggle" bindtap="toggleSummary" aria-role="button">{{summaryOpen ? '收起' : '展开'}}</text>
     </view>
 
+    <!-- 处理进度（照「地图」的路线）。 -->
+    <text class="group-label">处理进度</text>
+    <view class="card steps">
+      <view wx:for="{{hero.steps}}" wx:key="key" class="step {{item.done ? 'step-done' : ''}}">
+        <view class="step-rail" aria-hidden="true"><view class="step-dot" /><view wx:if="{{index < hero.steps.length - 1}}" class="step-line" /></view>
+        <view class="step-main">
+          <view class="step-head">
+            <text class="step-title">{{item.title}}</text>
+            <text wx:if="{{item.time}}" class="caption">{{item.time}}</text>
+          </view>
+          <text wx:if="{{item.detail}}" class="caption">{{item.detail}}</text>
+        </view>
+      </view>
+    </view>
+
     <view class="card">
       <view wx:for="{{view.facts}}" wx:key="label" class="row fact">
-        <view class="fact-label titled"><image class="title-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
+        <text class="fact-label">{{item.label}}</text>
         <text class="fact-value">{{item.value}}</text>
       </view>
     </view>
@@ -72,7 +87,7 @@
   >建工单</button>
   <button
     wx:if="{{view.canAcknowledge}}"
-    class="button-primary action action-main"
+    class="button-primary action"
     disabled="{{acknowledging}}"
     bindtap="acknowledge"
   >{{acknowledging ? '正在确认…' : '确认告警'}}</button>

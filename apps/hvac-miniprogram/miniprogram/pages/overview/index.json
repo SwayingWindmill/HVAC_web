@@ -1,5 +1,6 @@
 {
   "usingComponents": {},
   "navigationBarTitleText": "总览",
+  "navigationStyle": "custom",
   "enablePullDownRefresh": true
 }

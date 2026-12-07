@@ -6,7 +6,7 @@
 export type LinePoint = { readonly x: number; readonly y: number } | null;
 
 // The design system's chart colours (chart-1 … chart-4).
-const COLORS = ['#3f5bd9', '#0e9384', '#8b5cf6', '#d6409f'];
+const COLORS = ['#007aff', '#0e9384', '#8b5cf6', '#d6409f'];
 const GRID = '#e7e7ea';
 const WIDTH = 300;
 const HEIGHT = 120;

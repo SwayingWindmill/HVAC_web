@@ -8,6 +8,7 @@ import { waitingCount } from './alarms';
 import { changeBadge, grouped, type ChangeBadge } from './format';
 import { GatewayError, type Gateway } from './gateway';
 import type { Plant } from './plant';
+import { monthProgress, type MonthProgress } from './goal';
 import { hourlyCop, hourlyElectricity, presentPlantNow } from './run';
 import {
   EMPTY_SAVINGS_TOTALS,
@@ -52,7 +53,7 @@ export interface OverviewInputs {
     readonly today: EnergySummary;
     readonly change: { readonly electricity: number | null; readonly cooling: number | null; readonly cop: number | null; readonly cost: number | null };
   }> | { readonly status: 'empty' };
-  /** `waiting`: the alarms happening that no one has acknowledged, the red dot on 通知. */
+  /** `waiting`: the alarms happening that no one has acknowledged, the red dot on 告警. */
   readonly alarms: Loaded<{ readonly active: number; readonly complete: boolean; readonly waiting: number }>;
 }
 
@@ -196,6 +197,8 @@ interface EnergyAndSavingsLoad {
   readonly energy: OverviewInputs['energy'];
   readonly charts: OverviewCharts | null;
   readonly totalsResult: PromiseSettledResult<SavingsTotals>;
+  /** The start of the Site's day today, when known: where the month ring's today tick sits. */
+  readonly start: string | null;
 }
 
 async function loadBoundedEnergyAndSavings(
@@ -257,7 +260,7 @@ async function loadBoundedEnergyAndSavings(
       ));
     }
   }
-  return { energy, charts, totalsResult };
+  return { energy, charts, totalsResult, start: bounds.todayStart };
 }
 
 async function loadFallbackEnergyAndSavings(
@@ -282,11 +285,12 @@ async function loadFallbackEnergyAndSavings(
     return presentEnergySnapshot(todayElectricity, todayCooling, yesterdayElectricity, yesterdayCooling, start, now);
   });
 
-  const [energyResult, totalsResult] = await Promise.allSettled([energyPromise, totalsPromise]);
+  const [energyResult, totalsResult, startResult] = await Promise.allSettled([energyPromise, totalsPromise, startPromise]);
+  const start = startResult.status === 'fulfilled' ? startResult.value : null;
   if (energyResult.status === 'fulfilled') {
-    return { ...energyResult.value, totalsResult };
+    return { ...energyResult.value, totalsResult, start };
   }
-  return { energy: { status: 'error' }, charts: null, totalsResult };
+  return { energy: { status: 'error' }, charts: null, totalsResult, start };
 }
 
 /** Loads overview owners concurrently while slicing yesterday up to now for exact partial-hour parity. */
@@ -305,7 +309,7 @@ export async function loadOverview<S extends SiteScope>(deps: OverviewDeps<S>, s
     Promise.allSettled([measuresPromise, recommendationPromise, alarmsPromise, plantPromise]),
   ]);
 
-  const { energy, charts, totalsResult } = energyAndSavings;
+  const { energy, charts, totalsResult, start } = energyAndSavings;
   const savings: OverviewInputs['savings'] = totalsResult.status === 'fulfilled' && measuresResult.status === 'fulfilled'
     ? { status: 'ok', card: savingsCard(totalsResult.value, measuresResult.value) }
     : { status: 'error' };
@@ -323,6 +327,7 @@ export async function loadOverview<S extends SiteScope>(deps: OverviewDeps<S>, s
     inputs,
     waiting,
     charts,
+    month: (start === null ? null : monthProgress(start, totalsResult.status === 'fulfilled' ? totalsResult.value.days : 0)) as MonthProgress | null,
     plant: plant.status === 'fulfilled'
       ? { failed: false, now: presentPlantNow(plant.value) }
       : { failed: true, now: null },

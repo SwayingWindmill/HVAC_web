@@ -25,7 +25,7 @@ export interface Tab {
 export const TABS: readonly Tab[] = [
   { pagePath: '/pages/overview/index', text: '总览', icon: '/assets/tab/overview.svg', activeIcon: '/assets/tab/overview-active.svg', raised: false, showsAttention: false },
   { pagePath: '/pages/run/index', text: '运行', icon: '/assets/tab/run.svg', activeIcon: '/assets/tab/run-active.svg', raised: false, showsAttention: false },
-  { pagePath: '/pages/notifications/index', text: '通知', icon: '/assets/tab/notifications.svg', activeIcon: '/assets/tab/notifications-active.svg', raised: false, showsAttention: true },
+  { pagePath: '/pages/notifications/index', text: '告警', icon: '/assets/tab/notifications.svg', activeIcon: '/assets/tab/notifications-active.svg', raised: false, showsAttention: true },
   { pagePath: '/pages/me/index', text: '我的', icon: '/assets/tab/me.svg', activeIcon: '/assets/tab/me-active.svg', raised: false, showsAttention: false },
 ];
 
@@ -47,7 +47,7 @@ export function selectTab(page: TabPageLike) {
   tabBarOf(page)?.setData({ selected: TABS.findIndex((tab) => tab.pagePath === `/${page.route ?? ''}`), badge: badge(waiting) });
 }
 
-/** Records how many of this Site's alarms are happening with no one on them, and shows it on the 通知 tab. */
+/** Records how many of this Site's alarms are happening with no one on them, and shows it on the 告警 tab. */
 export function showAttention(page: TabPageLike, count: number) {
   waiting = count;
   tabBarOf(page)?.setData({ badge: badge(count) });

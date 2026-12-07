@@ -1,4 +1,4 @@
-// WeChat reminders (#664, docs/specs/miniprogram-wechat.md): 通知 → 微信提醒 for new urgent and
+// WeChat reminders (#664, docs/specs/miniprogram-wechat.md): 告警 → 微信提醒 for new urgent and
 // important alarms, and 总览 → 每日运行结论 for yesterday's energy each morning. WeChat lets the
 // platform send a person one subscription message for each time they allow it in WeChat's dialog;
 // the platform counts how many are left. A WeChat bound in 我的 is needed first.

@@ -10,7 +10,7 @@
           <text class="rank-label">{{item.label}}</text>
           <text class="rank-value">{{item.value}}</text>
         </view>
-        <progress percent="{{item.width}}" stroke-width="6" border-radius="3" activeColor="#3f5bd9" backgroundColor="#f4f4f5" aria-hidden="true" />
+        <progress percent="{{item.width}}" stroke-width="6" border-radius="3" activeColor="#007aff" backgroundColor="#e5e5ea" aria-hidden="true" />
       </view>
     </block>
 

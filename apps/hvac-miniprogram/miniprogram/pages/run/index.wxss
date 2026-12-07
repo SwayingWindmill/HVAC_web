@@ -1,10 +1,128 @@
 @import "../../styles/hour-chart.wxss";
 
-.meta {
+.title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 4px;
+}
+
+.title-site {
+  font-size: 15px;
+}
+
+/* 状态胶囊（「家庭」顶部那一排）。 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 24px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--fill);
+  font-size: 15px;
+}
+
+.chip-label {
+  font-weight: 600;
+}
+
+.chip-value {
+  color: var(--muted-foreground);
+}
+
+/* 冷机负载滑块：高 240px，从底部按负载填绿。 */
+.sliders {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+}
+
+.slider {
+  position: relative;
+  height: 240px;
+  border-radius: 28px;
+  background: var(--fill);
+  overflow: hidden;
+  /* Keeps the rounded clip in iOS WebKit. */
+  transform: translateZ(0);
+}
+
+.slider-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #5bd87a, #34c759);
+  transition: height 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.slider-fault {
+  background: var(--destructive-soft);
+}
+
+.slider-offline {
+  background: var(--warning-soft);
+}
+
+.slider-fan {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+}
+
+.slider-standby .slider-fan,
+.slider-offline .slider-fan {
+  opacity: 0.5;
+}
+
+.slider-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--muted-foreground);
+}
+
+.slider-text-on {
+  color: #ffffff;
+}
+
+.slider-fault .slider-text {
+  color: var(--destructive-text);
+}
+
+.slider-offline .slider-text {
+  color: var(--warning-text);
+}
+
+.slider-value {
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.slider-name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.updated {
+  text-align: center;
 }
 
 .plant {
@@ -115,7 +233,7 @@
 .filter-on {
   border-color: var(--primary-line);
   background: var(--primary-soft);
-  color: #2f46b3;
+  color: #0062cc;
   font-weight: 600;
 }
 
@@ -125,7 +243,7 @@
 }
 
 .filter-on .filter-count {
-  color: #2f46b3;
+  color: #0062cc;
 }
 
 .group {
@@ -760,20 +878,21 @@ button.ctrl-row-btn[disabled] {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(24, 24, 27, 0.48);
+  background: rgba(0, 0, 0, 0.4);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 16px;
+  padding: 8px;
   box-sizing: border-box;
 }
 
+/* 照 Apple Pay 付款单：浮起来的大圆角托盘，顶上一根小把手。 */
 .ctrl-sheet {
   width: 100%;
   max-width: 480px;
   background: var(--card);
-  border-radius: 14px;
-  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 34px;
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -786,9 +905,44 @@ button.ctrl-row-btn[disabled] {
   gap: 4px;
 }
 
+.ctrl-grabber {
+  align-self: center;
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: #d1d1d6;
+}
+
 .ctrl-sheet-title {
   font-size: 17px;
   font-weight: 600;
+  color: var(--foreground);
+}
+
+/* 改动本身：旧值灰、新值黑，像付款单上的金额。 */
+.ctrl-diff {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0 4px;
+}
+
+.ctrl-diff-before {
+  font-size: 28px;
+  line-height: 34px;
+  color: var(--subtle-foreground);
+}
+
+.ctrl-diff .ctrl-diff-arrow {
+  font-size: 24px;
+  color: var(--subtle-foreground);
+}
+
+.ctrl-diff .ctrl-diff-after {
+  font-size: 40px;
+  line-height: 48px;
   color: var(--foreground);
 }
 
@@ -862,54 +1016,119 @@ button.ctrl-row-btn[disabled] {
   color: var(--foreground);
 }
 
-.slide-track {
+/* 按住确认：蓝色圆按钮，按住时外圈 1 秒转满（左右两半各转半圈）。 */
+.hold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+
+.hold-locked .hold-button {
+  background: var(--subtle-foreground);
+}
+
+.hold-button {
   position: relative;
-  width: 100%;
-  height: 52px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.slide-track-disabled {
-  opacity: 0.58;
-}
-
-.slide-track-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--secondary-foreground);
-  pointer-events: none;
-}
-
-.slide-thumb {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 52px;
-  height: 42px;
-  border-radius: 8px;
+  width: 88px;
+  height: 88px;
+  border-radius: 44px;
   background: var(--primary);
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.16);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.slide-thumb-danger.slide-thumb-ready {
+.hold-danger {
   background: var(--destructive);
 }
 
-.slide-thumb-locked {
-  background: var(--subtle-foreground);
+.hold-on {
+  transform: scale(0.94);
+}
+
+.hold-text {
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.hold-ring {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 104px;
+  height: 104px;
+}
+
+.hold-half {
+  position: absolute;
+  top: 0;
+  width: 52px;
+  height: 104px;
+  overflow: hidden;
+}
+
+.hold-half-right {
+  right: 0;
+}
+
+.hold-half-left {
+  left: 0;
+}
+
+.hold-arc {
+  position: absolute;
+  top: 0;
+  width: 104px;
+  height: 104px;
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-radius: 52px;
+  transform: rotate(-135deg);
+}
+
+.hold-half-right .hold-arc {
+  left: -52px;
+  border-top-color: var(--primary);
+  border-right-color: var(--primary);
+}
+
+.hold-half-left .hold-arc {
+  left: 0;
+  border-bottom-color: var(--primary);
+  border-left-color: var(--primary);
+}
+
+.hold-danger .hold-half-right .hold-arc {
+  border-top-color: var(--destructive);
+  border-right-color: var(--destructive);
+}
+
+.hold-danger .hold-half-left .hold-arc {
+  border-bottom-color: var(--destructive);
+  border-left-color: var(--destructive);
+}
+
+@keyframes hold-sweep {
+  from { transform: rotate(-135deg); }
+  to { transform: rotate(45deg); }
+}
+
+.hold-on .hold-half-right .hold-arc {
+  animation: hold-sweep 500ms linear forwards;
+}
+
+.hold-on .hold-half-left .hold-arc {
+  animation: hold-sweep 500ms linear 500ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hold-button {
+    transition: none;
+  }
 }
 
 .ctrl-totp-box {

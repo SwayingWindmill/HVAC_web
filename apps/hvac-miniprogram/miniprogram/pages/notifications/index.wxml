@@ -1,14 +1,33 @@
 <view class="screen with-tab-bar">
+  <view class="title-row" style="padding-top: {{navTop}}px">
+    <text class="large-title">告警</text>
+    <text wx:if="{{siteName}}" class="caption title-site">{{siteName}}</text>
+  </view>
   <view wx:if="{{loading}}" class="state">正在读取…</view>
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:else>
     <view wx:if="{{refreshError}}" class="stale-banner" role="status">{{refreshError}}</view>
+    <!-- 主角：最急的一条放大；没有告警时一个大勾。 -->
+    <view wx:if="{{focus}}" class="card focus pressable" data-id="{{focus.alarmId}}" bindtap="open" aria-role="link" aria-label="最急的一条：{{focus.severity}}，{{focus.title}}">
+      <image class="focus-symbol" src="/assets/severity/hero-{{focus.level}}.svg" aria-hidden="true" />
+      <view class="focus-main">
+        <text class="focus-eyebrow focus-{{focus.level}}">{{focus.severity}}{{focus.status ? '，' + focus.status.label : ''}}</text>
+        <text class="focus-title">{{focus.title}}</text>
+        <text wx:if="{{focus.when}}" class="caption">{{focus.when}}</text>
+      </view>
+      <text class="focus-go">处理</text>
+    </view>
+    <view wx:elif="{{calm && !unacknowledgedOnly}}" class="calm">
+      <image class="calm-symbol" src="/assets/icon/circle-check-fill.svg" aria-hidden="true" />
+      <text class="calm-title">现在没有告警</text>
+      <text class="caption">有新的紧急告警会推送到微信</text>
+    </view>
+
     <view class="filter-bar">
-      <text class="caption">{{siteName}} · 告警</text>
       <label class="filter">
         <text>只看没确认的</text>
-        <switch checked="{{unacknowledgedOnly}}" color="#3f5bd9" bindchange="toggleUnacknowledged" />
+        <switch checked="{{unacknowledgedOnly}}" color="#34c759" bindchange="toggleUnacknowledged" />
       </label>
     </view>
 

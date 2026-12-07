@@ -9,7 +9,7 @@
 
 .site-current {
   background: var(--primary-soft);
-  color: #2f46b3;
+  color: #0062cc;
   font-weight: 600;
 }
 

@@ -1,81 +1,163 @@
 @import "../../styles/hour-chart.wxss";
 
-.site-row {
+.title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  padding-left: 4px;
 }
 
 .site-pill {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
+  min-width: 0;
+  height: 32px;
   box-sizing: border-box;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--card);
+  border-radius: 16px;
+  background: var(--fill);
   font-size: 15px;
-  font-weight: 600;
+  color: var(--secondary-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chevron {
+  flex-shrink: 0;
   width: 14px;
   height: 14px;
 }
 
-.hero {
+/* 主角：圆环 240px，环宽 24px，起点和终点是圆头。 */
+.ring-hero {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 18px;
-}
-
-.hero-label {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--success-text);
+  gap: 12px;
+  padding: 8px 0 4px;
 }
 
-.leaf {
+.ring {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+}
+
+.ring-turn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 240px;
+}
+
+.ring-cap {
+  position: absolute;
+  top: 0;
+  left: 108px;
   width: 24px;
   height: 24px;
+  border-radius: 12px;
+  background: #34c759;
 }
 
-.hero-amount {
-  font-size: 44px;
-  line-height: 48px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  color: var(--success-text);
+/* 今天：黑色短线横穿圆环。 */
+.ring-tick {
+  position: absolute;
+  top: -4px;
+  left: 118px;
+  width: 4px;
+  height: 32px;
+  border-radius: 2px;
+  background: #000000;
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
-.hero-empty {
+.ring-hole {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-label {
+  font-size: 15px;
+  line-height: 20px;
   color: var(--muted-foreground);
 }
 
-.hero-hint {
-  font-size: 12px;
+.ring-amount {
+  font-size: 44px;
+  line-height: 52px;
+  letter-spacing: -0.02em;
+}
+
+.ring-empty {
+  color: var(--muted-foreground);
+}
+
+.ring-target {
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted-foreground);
 }
 
-.hero-detail {
-  font-size: 13px;
+.ring-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  font-size: 15px;
   line-height: 20px;
+  text-align: center;
+}
+
+.ring-line-warn {
+  color: var(--warning-text);
+}
+
+.ring-line-neutral {
   color: var(--secondary-foreground);
+}
+
+.ring-line-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.ring-hint {
+  padding: 0 24px;
+  text-align: center;
+}
+
+.ring-set {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--primary);
 }
 
 .measure {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   padding: 12px 16px;
-  border-top: 1px solid var(--divider);
+  border-top: 0.5px solid var(--divider);
+}
+
+.measure:first-child {
+  border-top: 0;
 }
 
 .measure-line {
@@ -85,13 +167,11 @@
 }
 
 .measure-name {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
 }
 
 .measure-amount {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
   color: var(--success-text);
 }
 
@@ -120,36 +200,67 @@
 }
 
 .metric-value {
+  font-family: var(--rounded);
   font-size: 24px;
   line-height: 30px;
   font-weight: 700;
-  letter-spacing: -0.025em;
 }
 
+/* 还能再省：一张能点的卡，左边彩色图标块，右边「查看」胶囊。 */
 .suggest {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--primary-soft);
-  border-color: var(--primary-line);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
 }
 
-.suggest-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #2f46b3;
+.suggest-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--primary);
+}
+
+.suggest-glyph {
+  width: 22px;
+  height: 22px;
+}
+
+.suggest-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .suggest-title {
-  font-size: 16px;
-  line-height: 23px;
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
 }
 
 .suggest-detail {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.suggest-go {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 30px;
 }
 
 .alarm-row {

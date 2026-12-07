@@ -1,5 +1,6 @@
 {
   "usingComponents": {},
-  "navigationBarTitleText": "通知",
+  "navigationBarTitleText": "告警",
+  "navigationStyle": "custom",
   "enablePullDownRefresh": true
 }

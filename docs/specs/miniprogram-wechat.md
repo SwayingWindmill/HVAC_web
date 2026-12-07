@@ -39,7 +39,7 @@
 
 模板是「监控告警通知」（模板 ID `E1fGHBeTTIC0bT2xd6Tb0S61UyvL5krxDZz12wkzkdE`，小程序代码和 `NOTIFICATION_WECHAT_ALARM_TEMPLATE_ID` 里都有）。
 
-1. **攒次数**：通知页顶部有「微信提醒」一行，写「还能收到 3 条紧急和重要告警的提醒」，旁边是微信自带的小按钮「多收一条」。
+1. **攒次数**：告警页顶部有「微信提醒」一行，写「还能收到 3 条紧急和重要告警的提醒」，旁边是微信自带的小按钮「多收一条」。
    - 点一次就弹一次微信的订阅弹窗（[wx.requestSubscribeMessage](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/subscribe-message/wx.requestSubscribeMessage.html)），弹窗必须由点击直接打开。
    - 点了「允许」，小程序发 `POST /api/v1/me/wechat/reminders`（`{kind: "ALARM"}`），次数加一。点「拒绝」不加。
    - 用户在弹窗里勾过「总是保持以上选择」时，再点按钮就不再弹窗，直接加一条。

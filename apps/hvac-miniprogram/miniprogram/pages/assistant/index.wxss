@@ -312,7 +312,7 @@
   background: var(--primary-soft);
   font-size: 14px;
   line-height: 20px;
-  color: #2f46b3;
+  color: #0062cc;
 }
 
 .composer {

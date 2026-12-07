@@ -4,18 +4,23 @@
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:elif="{{view}}">
     <view wx:if="{{refreshError}}" class="stale-banner" role="status">{{refreshError}}</view>
-    <view class="head">
-      <text class="badge badge-{{view.status.tone}}">{{view.status.label}}</text>
-      <text class="caption">{{view.kind}}</text>
-      <text wx:if="{{view.updatedAt}}" class="caption head-time">数据 <text class="mono">{{view.updatedAt}}</text></text>
+    <!-- 主角：名字、一句状态；冷机再加一根大负载滑块（照「家庭」的配件页）。 -->
+    <view class="hero">
+      <text class="hero-name">{{view.name}}</text>
+      <text class="hero-line hero-{{view.status.tone}}">{{hero.line}}</text>
+    </view>
+    <view wx:if="{{hero.slider}}" class="big-slider" aria-hidden="true">
+      <view class="big-fill" style="height: {{hero.slider.fill}}%" />
+      <image class="big-fan" src="{{hero.slider.fill > 12 ? '/assets/icon/fan-white.svg' : '/assets/icon/fan.svg'}}" />
     </view>
 
-    <view wx:if="{{view.metrics.length}}" class="card card-pad lead">
-      <view wx:for="{{view.metrics}}" wx:key="label" class="lead-metric">
-        <view class="caption titled"><image wx:if="{{item.icon}}" class="caption-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
-        <view class="lead-value {{item.late ? 'muted' : ''}}">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
+    <view wx:if="{{view.metrics.length}}" class="quad">
+      <view wx:for="{{view.metrics}}" wx:key="label" class="quad-cell">
+        <text class="quad-label">{{item.label}}</text>
+        <view class="quad-value num {{item.late ? 'muted' : ''}}">{{item.value}}<text wx:if="{{item.unit}}" class="quad-unit">{{item.unit}}</text></view>
       </view>
     </view>
+    <text wx:if="{{view.updatedAt}}" class="caption updated">{{view.kind}}，数据 {{view.updatedAt}}</text>
 
     <view wx:if="{{hasControllablePoints}}" class="card card-pad control-card" aria-label="应急手动调节">
       <view class="split control-head">

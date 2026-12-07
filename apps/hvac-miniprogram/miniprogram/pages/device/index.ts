@@ -34,7 +34,7 @@ import type { PlantUnit } from '../../lib/plant';
 import { loadPlant, loadPlantDevice, loadSiteAssetModel } from '../../lib/plant-load';
 import { gateway, requireSession } from '../../lib/platform';
 import { whileShown } from '../../lib/refresh';
-import { presentDevice, type DeviceToday } from '../../lib/run';
+import { presentDevice, presentDeviceHero, type DeviceToday } from '../../lib/run';
 import { currentSite, type Site } from '../../lib/site';
 
 interface ControlTargetView {
@@ -115,6 +115,7 @@ Page({
     failed: '',
     refreshError: '',
     view: null as ReturnType<typeof presentDevice> | null,
+    hero: null as ReturnType<typeof presentDeviceHero> | null,
     energyNote: '',
     hasControllablePoints: false,
     canControl: false,
@@ -270,6 +271,7 @@ Page({
         failed: '',
         refreshError: '',
         view: presentDevice(device, today),
+        hero: presentDeviceHero(device),
         energyNote: note,
         hasControllablePoints,
         canControl,

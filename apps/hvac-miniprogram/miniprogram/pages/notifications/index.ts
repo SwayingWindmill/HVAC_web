@@ -1,3 +1,4 @@
+import { navTop } from '../../lib/chrome';
 import { activeAlarms, clearedAlarms } from '../../lib/alarm-api';
 import { presentFeed, type Alarm } from '../../lib/alarms';
 import { siteTodayStart } from '../../lib/energy';
@@ -22,6 +23,11 @@ registerSignOutHandler(() => {
 
 Page({
   data: {
+    navTop: navTop(),
+    /** The most urgent alarm happening, shown large on top; null when none is. */
+    focus: null as ReturnType<typeof presentFeed>['sections'][number]['groups'][number]['rows'][number] | null,
+    /** Nothing happening at all: the page leads with a big check. */
+    calm: false,
     loading: true,
     noSite: false,
     failed: '',
@@ -98,7 +104,7 @@ Page({
   render() {
     if (read === null) return;
     const feed = presentFeed(read.active, read.cleared, read.todayStart, { unacknowledgedOnly: this.data.unacknowledgedOnly });
-    this.setData({ feed, partial: !read.complete });
+    this.setData({ feed, partial: !read.complete, focus: feed.sections[0].groups[0]?.rows[0] ?? null, calm: read.active.length === 0 });
     showAttention(this, feed.needsAttention);
   },
 

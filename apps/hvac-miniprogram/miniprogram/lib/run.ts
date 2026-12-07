@@ -57,7 +57,7 @@ export function withUnit(reading: PlantReading): string {
 
 /**
  * The devices the mini program shows and counts: the gateway's temperature and control modules are
- * of no use to duty staff and are left out (#677); their trouble reaches 通知 as alarms.
+ * of no use to duty staff and are left out (#677); their trouble reaches 告警 as alarms.
  */
 const unitsOf = (plant: Plant): readonly PlantUnit[] => plant.units ?? plant.devices.map(toStandaloneUnit);
 const listed = (plant: Plant) => unitsOf(plant).filter((unit) => unit.category !== 'ACQUISITION');
@@ -286,6 +286,42 @@ export function presentPlantNow(plant: Plant) {
       metric('室内', plantReading(plant, 'zone.temperature')),
     ],
   };
+}
+
+/**
+ * 运行 page's hero (照「家庭」的配件格): each chiller as a tall slider filled to its compressor
+ * load. A stopped one reads 备用; offline or faulty ones say so.
+ */
+export function presentChillers(plant: Plant) {
+  return unitsOf(plant)
+    .filter((unit) => unit.category === 'CHILLER')
+    .slice()
+    .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+    .map((unit) => {
+      const load = unit.reading('chiller.compressor_load');
+      const percent = load !== null && !neverRead(load) && load.numeric !== null ? Math.max(0, Math.min(100, Math.round(load.numeric))) : null;
+      const running = isRunning(unit);
+      const state = unit.connection === 'OFFLINE' ? 'offline'
+        : unit.runState === 'FAULT' ? 'fault'
+          : running ? 'running' : 'standby';
+      const value = state === 'offline' ? '离线'
+        : state === 'fault' ? '故障'
+          : !running ? '备用'
+            : percent === null ? '运行' : `${percent}%`;
+      return { deviceId: unit.deviceId, name: unit.name, state, value, fill: state === 'running' ? (percent ?? 100) : 0 };
+    });
+}
+
+/** The chips above the sliders: the plant in a word, then indoor and outdoor temperatures. */
+export function presentPlantChips(plant: Plant) {
+  const status = plantStatus(plant);
+  const indoor = received(plant, 'zone.temperature');
+  const outdoor = received(plant, 'weather.ambient_dry_bulb_temperature');
+  return [
+    ...(status === null ? [] : [{ key: 'plant', label: status.tone === 'fault' ? '有故障' : status.tone === 'running' ? '冷站正常' : '冷站停机', value: '', tone: status.tone }]),
+    ...(indoor === null ? [] : [{ key: 'indoor', label: '室内', value: withUnit(indoor), tone: 'neutral' as StatusTone }]),
+    ...(outdoor === null ? [] : [{ key: 'outdoor', label: '室外', value: withUnit(outdoor), tone: 'neutral' as StatusTone }]),
+  ];
 }
 
 const HOUR_MS = 3_600_000;
@@ -533,6 +569,21 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
     filters: FILTERS.map((each) => ({ key: each.key, label: each.label, count: devices.filter(each.keeps).length })),
     groups,
     empty: groups.length > 0 ? '' : filter === 'attention' ? '没有需要关注的设备。' : `没有${label}的设备。`,
+  };
+}
+
+/**
+ * 设备详情's hero (照「家庭」的配件页): the name, its state in a sentence, and for a chiller one
+ * big slider filled to its compressor load.
+ */
+export function presentDeviceHero(device: PlantDevice) {
+  const status = deviceStatus(device);
+  const load = device.category === 'CHILLER' ? device.reading('chiller.compressor_load') : null;
+  const percent = load !== null && !neverRead(load) && load.numeric !== null ? Math.max(0, Math.min(100, Math.round(load.numeric))) : null;
+  const running = device.runState === 'RUNNING' && device.connection !== 'OFFLINE';
+  return {
+    line: running && percent !== null ? `运行中，负载 ${percent}%` : status.label === '运行' ? '运行中' : status.label,
+    slider: device.category === 'CHILLER' ? { fill: running ? (percent ?? 100) : 0, tone: status.tone } : null,
   };
 }
 
