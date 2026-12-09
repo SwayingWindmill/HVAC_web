@@ -1,17 +1,27 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
 import { EquipmentStateLegend, EquipmentTile } from '@/components/hvac/equipment-symbol';
+import type { EquipmentKind } from '@/components/hvac/equipment-symbol-model';
 import { PipeReading, PlantFlowNode, PlantLoopDiagram } from '@/components/hvac/plant-flow-diagram';
 import { RangeBar } from '@/components/hvac/range-bar';
 import { cn } from '@/lib/utils';
 import { ReadingMetric } from '../device-presentation';
 import type { HydraulicNodeView, HydraulicSchematicModel } from '../hydraulic-schematic-model';
 import type { PlantReading } from '../plant-model';
-import { flowGroup, type FlowGroup } from '../process-flow-model';
+import { flowGroup, type FlowGroup, type FlowTile } from '../process-flow-model';
 
 // The plant as an operator pictures it: the condenser loop on the left, the chilled-water loop on the right,
 // the chillers between them. Pipes carry their temperatures and flows; equipment shows as small grouped tiles
-// that open the device inspector. Nothing here sends a command.
+// that open the device inspector. 实时运行 and 运行控制 draw this same canvas: the control page passes an overlay
+// that draws each machine as a selectable card carrying its command progress and locks. Nothing here sends a command.
+
+/** What a page layers over the canvas's machines; the canvas keeps the readings, symbols and states. */
+export interface PlantFlowOverlay {
+  /** One machine's card, in place of its bare tile. The tile carries the shared symbol state. */
+  readonly renderDevice: (tile: FlowTile, kind: EquipmentKind) => ReactNode;
+  /** Hide machines a page filter leaves out; a group with none left says so. */
+  readonly isVisible?: (deviceId: string) => boolean;
+}
 
 function FlowReading({ label, reading, extra, align = 'start', size = 'md' }: {
   readonly label: string;
@@ -44,20 +54,30 @@ function FlowReading({ label, reading, extra, align = 'start', size = 'md' }: {
   );
 }
 
-function GroupNode({ group, layout, selectedDeviceId, onInspect }: {
+function GroupNode({ group, layout, selectedDeviceId, onInspect, overlay }: {
   readonly group: FlowGroup;
   readonly layout: 'pair' | 'row';
   readonly selectedDeviceId?: string;
   readonly onInspect: (deviceId: string) => void;
+  readonly overlay?: PlantFlowOverlay;
 }) {
   const total = group.tiles.length;
+  const shown = overlay?.isVisible ? group.tiles.filter((tile) => overlay.isVisible!(tile.deviceId)) : group.tiles;
+  const note = total === 0
+    ? { text: '未登记设备', tone: 'muted' as const }
+    : shown.length === 0
+      ? { text: '没有异常或锁定', tone: 'muted' as const }
+      // Each overlay card already carries its own lead reading; keep only the fault or offline line.
+      : overlay && group.note?.tone === 'neutral' ? null : group.note;
   return (
     <PlantFlowNode
       label={`${group.title}，${total} 台中 ${group.running} 台运行`}
       title={group.title}
       count={total > 0 ? `${group.running}/${total}` : undefined}
-      layout={layout}
-      tiles={total > 0 ? group.tiles.map((tile) => (
+      layout={overlay ? 'stack' : layout}
+      tiles={shown.length > 0 ? shown.map((tile) => (overlay ? (
+        <span key={tile.deviceId} className="contents">{overlay.renderDevice(tile, group.kind)}</span>
+      ) : (
         <button
           key={tile.deviceId}
           type="button"
@@ -72,8 +92,8 @@ function GroupNode({ group, layout, selectedDeviceId, onInspect }: {
         >
           <EquipmentTile kind={group.kind} status={tile.status} />
         </button>
-      )) : undefined}
-      note={total === 0 ? { text: '未登记设备', tone: 'muted' } : group.note}
+      ))) : undefined}
+      note={note}
     />
   );
 }
@@ -125,6 +145,67 @@ function flowText(reading: PlantReading | null, prefix = ''): ReactNode {
     : null;
 }
 
+export interface PlantFlowCanvasProps {
+  readonly schematic: HydraulicSchematicModel;
+  readonly lockedAssetIds: ReadonlySet<string>;
+  readonly selectedDeviceId?: string;
+  readonly onInspect: (deviceId: string) => void;
+  /** Commands in flight, by device: the symbols draw them over the base state. */
+  readonly commandingDeviceIds?: ReadonlySet<string>;
+  readonly overlay?: PlantFlowOverlay;
+}
+
+/** The plant drawing itself, without a panel: the realtime page frames it below, the control page in its own panel. */
+export const PlantFlowCanvas = memo(function PlantFlowCanvas({ schematic, lockedAssetIds, selectedDeviceId, onInspect, commandingDeviceIds, overlay }: PlantFlowCanvasProps) {
+  const groups = useMemo(() => ({
+    towers: flowGroup('冷却塔', 'cooling-tower', schematic.towers, lockedAssetIds, commandingDeviceIds),
+    coolingPumps: flowGroup('冷却泵', 'condenser-pump', schematic.coolingPumps, lockedAssetIds, commandingDeviceIds),
+    chillers: flowGroup('冷水机组', 'chiller', schematic.chillers, lockedAssetIds, commandingDeviceIds),
+    chilledPumps: flowGroup('冷冻泵', 'chilled-water-pump', schematic.chilledPumps, lockedAssetIds, commandingDeviceIds),
+  }), [commandingDeviceIds, lockedAssetIds, schematic]);
+  const lowDeltaT = schematic.anomalies.some((item) => item.code === 'LOW_DELTA_T_HIGH_FLOW');
+  const { chilled, condenser } = schematic;
+  const node = (group: FlowGroup, layout: 'pair' | 'row') => (
+    <GroupNode group={group} layout={layout} selectedDeviceId={selectedDeviceId} onInspect={onInspect} overlay={overlay} />
+  );
+
+  return (
+    <PlantLoopDiagram
+      density={overlay ? 'detailed' : 'compact'}
+      condenser={schematic.hasCondenserLoop ? {
+        active: schematic.coolingFlowActive,
+        top: <FlowReading label="进塔" reading={condenser.enteringTowerTemp} align="center" />,
+        center: <FlowReading label="与湿球差" reading={condenser.approachTemp} align="center" size="lg" />,
+        bottom: <FlowReading label="出塔" reading={condenser.leavingTowerTemp} extra={flowText(condenser.flowRate)} />,
+        towers: node(groups.towers, 'pair'),
+        pumps: node(groups.coolingPumps, 'pair'),
+      } : undefined}
+      chilled={{
+        active: schematic.chilledFlowActive,
+        top: <FlowReading label="供水" reading={chilled.supplyTemp} align="center" />,
+        center: (
+          <FlowReading
+            label="供回温差"
+            reading={chilled.deltaT}
+            align="center"
+            size="lg"
+            extra={(
+              <>
+                {lowDeltaT ? <span className="text-micro font-medium text-warning-text">大流量小温差</span> : null}
+                {flowText(chilled.differentialPressure, '压差 ')}
+              </>
+            )}
+          />
+        ),
+        bottom: <FlowReading label="回水" reading={chilled.returnTemp} align="end" extra={flowText(chilled.flowRate)} />,
+        pumps: node(groups.chilledPumps, 'pair'),
+      }}
+      chillers={node(groups.chillers, 'row')}
+      terminals={<TerminalNode zones={schematic.zones} indoor={schematic.ambient.indoorTemp} selectedDeviceId={selectedDeviceId} onInspect={onInspect} />}
+    />
+  );
+});
+
 export const PlantProcessFlow = memo(function PlantProcessFlow({ schematic, lockedAssetIds, siteId, selectedDeviceId, onInspect }: {
   readonly schematic: HydraulicSchematicModel;
   readonly lockedAssetIds: ReadonlySet<string>;
@@ -132,15 +213,6 @@ export const PlantProcessFlow = memo(function PlantProcessFlow({ schematic, lock
   readonly selectedDeviceId?: string;
   readonly onInspect: (deviceId: string) => void;
 }) {
-  const groups = useMemo(() => ({
-    towers: flowGroup('冷却塔', 'cooling-tower', schematic.towers, lockedAssetIds),
-    coolingPumps: flowGroup('冷却泵', 'condenser-pump', schematic.coolingPumps, lockedAssetIds),
-    chillers: flowGroup('冷水机组', 'chiller', schematic.chillers, lockedAssetIds),
-    chilledPumps: flowGroup('冷冻泵', 'chilled-water-pump', schematic.chilledPumps, lockedAssetIds),
-  }), [lockedAssetIds, schematic]);
-  const lowDeltaT = schematic.anomalies.some((item) => item.code === 'LOW_DELTA_T_HIGH_FLOW');
-  const { chilled, condenser } = schematic;
-
   return (
     <Panel role="region" aria-label="冷站流程">
       <PanelHeader
@@ -153,38 +225,7 @@ export const PlantProcessFlow = memo(function PlantProcessFlow({ schematic, lock
           </div>
         )}
       />
-      <PlantLoopDiagram
-        condenser={schematic.hasCondenserLoop ? {
-          active: schematic.coolingFlowActive,
-          top: <FlowReading label="进塔" reading={condenser.enteringTowerTemp} align="center" />,
-          center: <FlowReading label="与湿球差" reading={condenser.approachTemp} align="center" size="lg" />,
-          bottom: <FlowReading label="出塔" reading={condenser.leavingTowerTemp} extra={flowText(condenser.flowRate)} />,
-          towers: <GroupNode group={groups.towers} layout="pair" selectedDeviceId={selectedDeviceId} onInspect={onInspect} />,
-          pumps: <GroupNode group={groups.coolingPumps} layout="pair" selectedDeviceId={selectedDeviceId} onInspect={onInspect} />,
-        } : undefined}
-        chilled={{
-          active: schematic.chilledFlowActive,
-          top: <FlowReading label="供水" reading={chilled.supplyTemp} align="center" />,
-          center: (
-            <FlowReading
-              label="供回温差"
-              reading={chilled.deltaT}
-              align="center"
-              size="lg"
-              extra={(
-                <>
-                  {lowDeltaT ? <span className="text-micro font-medium text-warning-text">大流量小温差</span> : null}
-                  {flowText(chilled.differentialPressure, '压差 ')}
-                </>
-              )}
-            />
-          ),
-          bottom: <FlowReading label="回水" reading={chilled.returnTemp} align="end" extra={flowText(chilled.flowRate)} />,
-          pumps: <GroupNode group={groups.chilledPumps} layout="pair" selectedDeviceId={selectedDeviceId} onInspect={onInspect} />,
-        }}
-        chillers={<GroupNode group={groups.chillers} layout="row" selectedDeviceId={selectedDeviceId} onInspect={onInspect} />}
-        terminals={<TerminalNode zones={schematic.zones} indoor={schematic.ambient.indoorTemp} selectedDeviceId={selectedDeviceId} onInspect={onInspect} />}
-      />
+      <PlantFlowCanvas schematic={schematic} lockedAssetIds={lockedAssetIds} selectedDeviceId={selectedDeviceId} onInspect={onInspect} />
     </Panel>
   );
 });

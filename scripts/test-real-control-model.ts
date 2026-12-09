@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Asset, AssetRelationship, Device, TelemetryPoint } from '../apps/hvac-web/src/api/generated/platformGateway.gen.ts';
 import type { PlantReading } from '../apps/hvac-web/src/features/operations/realtime/plant-model.ts';
-import { blockingInterlocks, controlEquipmentKind, controlEquipmentStatus, controlTargets, deviceInlineReadings, plantUnits, unitActivePower } from '../apps/hvac-web/src/features/control/control-model.ts';
+import { blockingInterlocks, controlEquipmentKind, controlTargets, deviceInlineReadings, plantUnits, unitActivePower } from '../apps/hvac-web/src/features/control/control-model.ts';
 import {
   evaluateDeviceGates,
   isSingleLoopCombined,
@@ -520,11 +520,7 @@ test('evaluateDeviceGates checks all five safety gates in order and surfaces int
   assert.equal(simTargets.length, 4);
 });
 
-test('control equipment symbols distrust an offline run state, put a fault above a lock and overlay a pending command', () => {
-  assert.deepEqual(controlEquipmentStatus({ connection: 'OFFLINE', runState: 'RUNNING' }, false, false), { state: 'unknown', commanding: false });
-  assert.deepEqual(controlEquipmentStatus({ connection: 'ONLINE', runState: 'FAULT' }, true, false), { state: 'fault', commanding: false });
-  assert.deepEqual(controlEquipmentStatus({ connection: 'ONLINE', runState: 'RUNNING' }, true, true), { state: 'locked', commanding: true });
-  assert.deepEqual(controlEquipmentStatus(undefined, false, false), { state: 'unknown', commanding: false });
+test('control equipment symbols map asset types onto the shared glyphs', () => {
   assert.equal(controlEquipmentKind('COOLING_WATER_PUMP'), 'condenser-pump');
   assert.equal(controlEquipmentKind('SOMETHING_NEW'), 'pipe');
 });

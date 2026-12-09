@@ -1,11 +1,13 @@
 import { Play, Square } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { EquipmentTile } from '@/components/hvac/equipment-symbol';
-import { PipeRun } from '@/components/hvac/plant-flow-diagram';
+import type { EquipmentKind } from '@/components/hvac/equipment-symbol-model';
 import { Button } from '@/components/ui/button';
+import { PlantFlowCanvas, type PlantFlowOverlay } from '@/features/operations/realtime/components/PlantProcessFlow';
 import { deviceStatus, LowConfidenceBadge, ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { HydraulicSchematicModel } from '@/features/operations/realtime/hydraulic-schematic-model';
-import type { PlantDevice, PlantReading } from '@/features/operations/realtime/plant-model';
+import type { PlantDevice } from '@/features/operations/realtime/plant-model';
+import { plantEquipmentStatus, type FlowTile } from '@/features/operations/realtime/process-flow-model';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import type { Command } from '../command-api';
@@ -15,9 +17,8 @@ import {
   evaluateDeviceGates,
   evaluateUnitSequence,
   isSingleLoopCombined,
-  orderHydraulicChain,
 } from '../control-gates';
-import { controlEquipmentKind, controlEquipmentStatus, deviceInlineReadings, unitActivePower, type ControlTarget, type PlantUnit } from '../control-model';
+import { controlEquipmentKind, deviceInlineReadings, unitActivePower, type ControlTarget, type PlantUnit } from '../control-model';
 import {
   DEVICE_PRIORITY_TIER_LABEL,
   formatLockRemaining,
@@ -99,55 +100,35 @@ const UNIT_HATCH: CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 8px, var(--divider) 8px 9px)',
 };
 
-/** One header main drawn as a horizontal pipe with its two temperatures; the label stays readable foreground text. */
-function HeaderPipe({
-  label,
-  active,
-  readings,
-}: {
-  readonly label: string;
-  readonly active: boolean;
-  readonly readings: readonly { readonly label: string; readonly reading: PlantReading | null | undefined }[];
-}) {
-  return (
-    <div aria-label={label} className="flex items-center gap-2.5 px-4">
-      <span className="w-[72px] shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
-      <div className="min-w-6 flex-1"><PipeRun orientation="horizontal" active={active} /></div>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {readings.map((entry, index) => (
-          <span key={entry.label}>
-            {index > 0 ? ' · ' : null}
-            {entry.label} <ReadingValue reading={entry.reading ?? null} className="font-mono text-foreground" />
-          </span>
-        ))}
-      </span>
-    </div>
-  );
-}
-
-function TopologyDeviceNode({
+/**
+ * The control layer over one machine on the shared plant canvas: selecting it opens the faceplate, and the card
+ * carries what the operator needs before touching it (its lead reading, a command in flight, a lock, an interlock).
+ * The symbol state is the canvas's own, so it matches 实时运行 for the same device at the same moment.
+ */
+function ControlDeviceNode({
   target,
+  kind,
+  status,
   shared,
 }: {
   readonly target: ControlTarget;
+  readonly kind: EquipmentKind;
+  readonly status: FlowTile['status'];
   readonly shared: CanvasSharedProps;
 }) {
   const device = shared.devices.get(target.deviceId);
-  const status = device ? deviceStatus(device) : null;
+  const statusLabel = device ? deviceStatus(device).label : null;
   const lock = shared.locks.get(target.assetId);
   const priorityLock = shared.priorityLocks.get(target.deviceId);
   const evalRes = evaluateDeviceGates({ ...shared, target, device, lock, priorityLock });
   const selected = shared.selectedAssetId === target.assetId;
-  // One reading per row, as the approved mockup draws it: a unit column is ~180px wide, and the selected
-  // device's card in the right column carries the rest.
+  // One reading per card: the selected device's faceplate on the right carries the rest.
   const readings = deviceInlineReadings(target, device, 1);
-  const locked = Boolean(lock && lock.lockMode !== 'UNLOCKED');
-  const equipment = controlEquipmentStatus(device, locked, Boolean(evalRes.openCommand));
-  const stateText = equipment.state === 'fault'
-    ? `◆ ${status?.label ?? '故障'}`
+  const stateText = status.state === 'fault'
+    ? `◆ ${statusLabel ?? '故障'}`
     : lock && lock.lockMode !== 'UNLOCKED'
       ? `▨ ${LOCK_PRESENTATION[lock.lockMode].label}`
-      : status?.label ?? '暂无数据';
+      : statusLabel ?? '暂无数据';
 
   const note = evalRes.openCommand
     ? { text: `▲ ${STATUS_PRESENTATION[evalRes.openCommand.status].label}`, tone: 'text-warning-text font-medium' }
@@ -164,14 +145,14 @@ function TopologyDeviceNode({
         aria-pressed={selected}
         onClick={() => shared.onSelectAsset(target.assetId)}
         className={cn(
-          'flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition-colors duration-100 outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring-soft',
+          'flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2 py-1.5 text-left transition-colors duration-100 outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring-soft',
           selected && 'border-primary-line bg-primary-soft hover:bg-primary-soft',
         )}
       >
-        <EquipmentTile kind={controlEquipmentKind(target.assetType)} status={equipment} />
+        <EquipmentTile kind={kind} status={status} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[13px] leading-5 font-semibold text-foreground">{target.assetName}</span>
-          <span className={cn('text-xs leading-[18px]', equipment.state === 'fault' ? 'font-semibold text-destructive-text' : 'text-muted-foreground')}>
+          <span className={cn('text-xs leading-[18px]', status.state === 'fault' ? 'font-semibold text-destructive-text' : 'text-muted-foreground')}>
             {stateText}
           </span>
           {readings.length > 0 ? (
@@ -193,16 +174,21 @@ function TopologyDeviceNode({
   );
 }
 
-function UnitColumn({
-  unit,
-  supplemental,
-  shared,
-}: {
-  readonly unit: PlantUnit;
-  readonly supplemental: readonly ControlTarget[];
-  readonly shared: CanvasSharedProps;
-}) {
-  const chainTargets = orderHydraulicChain(unit, supplemental);
+/** A machine the canvas draws that has no control point: shown for the picture, not selectable. */
+function ReadOnlyDeviceNode({ tile, kind }: { readonly tile: FlowTile; readonly kind: EquipmentKind }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2.5 px-2 py-1.5" title={`${tile.name}没有登记控制点`}>
+      <EquipmentTile kind={kind} status={tile.status} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-semibold text-muted-foreground">{tile.name}</span>
+        <span className="text-xs text-subtle-foreground">不可远程控制</span>
+      </span>
+    </div>
+  );
+}
+
+/** One chiller unit's whole-unit controls: its meter, its one-click start or stop, and an abort while one runs. */
+function UnitCard({ unit, shared }: { readonly unit: PlantUnit; readonly shared: CanvasSharedProps }) {
   const device = shared.devices.get(unit.chiller.deviceId);
   const chillerStatus = device ? deviceStatus(device) : null;
   const chillerLocked = shared.locks.has(unit.chiller.assetId);
@@ -223,16 +209,15 @@ function UnitColumn({
   const sequenceWhy = why
     || (!running && !stopped ? '无法读取主机启停状态，不能整组启停' : '')
     || (!running && shared.maintenance ? MAINTENANCE_BLOCKED : '');
-  const pipeActive = device?.runState === 'RUNNING';
 
   return (
     <section
       aria-label={unit.chiller.assetName}
       style={chillerLocked ? UNIT_HATCH : undefined}
-      className="flex min-w-0 flex-col rounded-lg border border-border p-2.5"
+      className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2.5"
     >
       {/* Wraps instead of truncating the unit name when the meter reading does not fit beside it. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5 pb-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5">
         <button
           type="button"
           onClick={() => shared.onSelectAsset(unit.chiller.assetId)}
@@ -251,134 +236,152 @@ function UnitColumn({
         </span>
       </div>
 
+      <div className="flex items-baseline gap-1.5 px-0.5">
+        <span className="flex-1 text-xs text-muted-foreground">冷冻水出水</span>
+        <ReadingValue reading={leaving} className="font-mono text-[13px] font-semibold" />
+      </div>
+
       {openSeq ? (
         <button
           type="button"
           onClick={() => shared.onInspect(openSeq.commandId)}
-          className="mb-2 rounded-md bg-warning-soft px-2 py-1 text-left text-xs leading-[18px] text-warning-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft"
+          className="rounded-md bg-warning-soft px-2 py-1 text-left text-xs leading-[18px] text-warning-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring-soft"
         >
           一键启停 · {STATUS_PRESENTATION[openSeq.status].label}
         </button>
       ) : null}
 
-      <div className="relative flex flex-col gap-0.5">
-        <div className="absolute top-5 bottom-5 left-[24px]"><PipeRun orientation="vertical" active={pipeActive} /></div>
-        {chainTargets.map((target) => (
-          <TopologyDeviceNode key={target.assetId} target={target} shared={shared} />
-        ))}
-      </div>
-
-      <div className="mt-auto flex flex-col gap-2 border-t border-divider pt-2.5">
-        <div className="flex items-baseline gap-1.5 px-0.5">
-          <span className="flex-1 text-xs text-muted-foreground">冷冻水出水</span>
-          <ReadingValue reading={leaving} className="font-mono text-[13px] font-semibold" />
-        </div>
-        {openSeq ? (
+      {openSeq ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-auto w-full border-destructive/40 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
+          disabled={!shared.canManage}
+          title={shared.canManage ? '撤回这组未下发的指令，按顺序停机' : '当前账号没有停机的权限'}
+          onClick={() => shared.onAbort(unit)}
+        >
+          中止…
+        </Button>
+      ) : sequence || startSeq || stopSeq ? (
+        <div className="mt-auto flex flex-col gap-1">
           <Button
             type="button"
             variant="outline"
-            className="w-full border-destructive/40 text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
-            disabled={!shared.canManage}
-            title={shared.canManage ? '撤回这组未下发的指令，按顺序停机' : '当前账号没有停机的权限'}
-            onClick={() => shared.onAbort(unit)}
+            className="w-full"
+            disabled={!sequence || sequenceWhy !== ''}
+            aria-describedby={sequenceWhy ? `${unit.chiller.assetId}-sequence-why` : undefined}
+            onClick={() => {
+              if (!sequence) return;
+              shared.onCommand(
+                buildActionConfirmation(
+                  unit.chiller,
+                  sequence,
+                  null,
+                  chillerStatus?.label ?? '暂无实时数据',
+                  `${sequenceLabel} ${unit.chiller.assetName}？`,
+                  running ? stopOrder : startOrder,
+                ),
+              );
+            }}
           >
-            中止…
+            {running ? <Square data-icon="inline-start" /> : <Play data-icon="inline-start" />}
+            {sequenceLabel}
           </Button>
-        ) : sequence || startSeq || stopSeq ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              disabled={!sequence || sequenceWhy !== ''}
-              aria-describedby={sequenceWhy ? `${unit.chiller.assetId}-sequence-why` : undefined}
-              onClick={() => {
-                if (!sequence) return;
-                shared.onCommand(
-                  buildActionConfirmation(
-                    unit.chiller,
-                    sequence,
-                    null,
-                    chillerStatus?.label ?? '暂无实时数据',
-                    `${sequenceLabel} ${unit.chiller.assetName}？`,
-                    running ? stopOrder : startOrder,
-                  ),
-                );
-              }}
-            >
-              {running ? <Square data-icon="inline-start" /> : <Play data-icon="inline-start" />}
-              {sequenceLabel}
-            </Button>
-            {sequenceWhy ? (
-              <span id={`${unit.chiller.assetId}-sequence-why`} className="px-0.5 text-xs leading-[18px] text-warning-text">
-                {sequenceWhy}
-              </span>
-            ) : null}
-          </>
-        ) : null}
-      </div>
+          {sequenceWhy ? (
+            <span id={`${unit.chiller.assetId}-sequence-why`} className="px-0.5 text-xs leading-[18px] text-warning-text">
+              {sequenceWhy}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
 
+const DRAWN_CATEGORIES = ['towers', 'coolingPumps', 'chillers', 'chilledPumps'] as const;
+
 /**
- * Default left-pane hydraulic view: the condenser main on top, one column per chiller unit in
- * water-flow order (tower → cooling pump → chiller → chilled pump), the chilled main underneath.
+ * Default left-pane view: the realtime page's plant canvas (the same loops, readings, symbols and states) with the
+ * control layer on each machine, then one card per chiller unit for its whole-unit sequence, and any controlled
+ * device the canvas does not draw (valves, terminals) under it.
  */
 export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedProps }) {
   const combinedSingle = isSingleLoopCombined(shared.units, shared.others);
-  const visibleUnits = shared.units.filter((unit) => {
-    if (shared.filterMode === 'all') return true;
-    return unitHasAbnormality(unit, combinedSingle ? shared.others : [], shared);
-  });
-  const standaloneOthers = combinedSingle
-    ? []
-    : shared.others.filter((target) => {
-        if (shared.filterMode === 'all') return true;
-        return targetHasAbnormality(target, shared);
-      });
+  const targetByDeviceId = useMemo(() => new Map(shared.targets.map((target) => [target.deviceId, target])), [shared.targets]);
+  const lockedAssetIds = useMemo(() => new Set(shared.locks.keys()), [shared.locks]);
+  // Both are read off the same gate evaluation the faceplate uses, once per controlled device.
+  const abnormalDeviceIds = new Set<string>();
+  const commandingDeviceIds = new Set<string>();
+  for (const target of shared.targets) {
+    if (targetHasAbnormality(target, shared)) abnormalDeviceIds.add(target.deviceId);
+    const gates = evaluateDeviceGates({
+      ...shared,
+      target,
+      device: shared.devices.get(target.deviceId),
+      lock: shared.locks.get(target.assetId),
+      priorityLock: shared.priorityLocks.get(target.deviceId),
+    });
+    if (gates.openCommand) commandingDeviceIds.add(target.deviceId);
+  }
+  const drawnDeviceIds = useMemo(
+    () => new Set(DRAWN_CATEGORIES.flatMap((category) => shared.hydraulic[category].map((node) => node.device.deviceId))),
+    [shared.hydraulic],
+  );
+
+  const visibleUnits = shared.units.filter((unit) =>
+    shared.filterMode === 'all' || unitHasAbnormality(unit, combinedSingle ? shared.others : [], shared));
+  const undrawn = shared.targets.filter((target) =>
+    !drawnDeviceIds.has(target.deviceId) && (shared.filterMode === 'all' || abnormalDeviceIds.has(target.deviceId)));
+  const selectedDeviceId = shared.targets.find((target) => target.assetId === shared.selectedAssetId)?.deviceId;
+
+  const overlay: PlantFlowOverlay = {
+    renderDevice: (tile, kind) => {
+      const target = targetByDeviceId.get(tile.deviceId);
+      return target
+        ? <ControlDeviceNode target={target} kind={kind} status={tile.status} shared={shared} />
+        : <ReadOnlyDeviceNode tile={tile} kind={kind} />;
+    },
+    isVisible: shared.filterMode === 'all' ? undefined : (deviceId) => abnormalDeviceIds.has(deviceId),
+  };
+  const nothingAbnormal = shared.filterMode === 'abnormal' && abnormalDeviceIds.size === 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 py-3">
-      <HeaderPipe
-        label="冷却水总管"
-        active={shared.hydraulic.coolingFlowActive}
-        readings={[
-          { label: '去塔', reading: shared.hydraulic.condenser.enteringTowerTemp },
-          { label: '回', reading: shared.hydraulic.condenser.leavingTowerTemp },
-        ]}
-      />
+    <div className="flex min-h-0 flex-1 flex-col">
+      {shared.hydraulic.hasTopology ? (
+        <PlantFlowCanvas
+          schematic={shared.hydraulic}
+          lockedAssetIds={lockedAssetIds}
+          commandingDeviceIds={commandingDeviceIds}
+          selectedDeviceId={selectedDeviceId}
+          onInspect={(deviceId) => {
+            const target = targetByDeviceId.get(deviceId);
+            if (target) shared.onSelectAsset(target.assetId);
+          }}
+          overlay={overlay}
+        />
+      ) : null}
 
-      {visibleUnits.length === 0 && standaloneOthers.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 py-12 text-center">
+      {nothingAbnormal ? (
+        <div className="flex flex-col items-center justify-center gap-1.5 border-t border-divider px-6 py-8 text-center">
           <p className="text-sm font-semibold">当前没有异常或锁定中的机组</p>
           <p className="text-xs text-muted-foreground">切换到「全部」查看所有受控设备</p>
         </div>
-      ) : (
-        // auto-fill keeps the empty tracks, so one or two units keep a unit's width instead of spanning the canvas.
-        <div className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 px-4">
-          {visibleUnits.map((unit) => (
-            <UnitColumn key={unit.chiller.assetId} unit={unit} supplemental={combinedSingle ? shared.others : []} shared={shared} />
-          ))}
-          {standaloneOthers.length > 0 ? (
-            <section aria-label={shared.units.length > 0 ? '其他设备' : '设备'} className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-border p-2.5">
-              <h3 className="px-0.5 pb-2 text-sm font-semibold">{shared.units.length > 0 ? '其他设备' : '设备'}</h3>
-              {standaloneOthers.map((target) => (
-                <TopologyDeviceNode key={target.assetId} target={target} shared={shared} />
-              ))}
+      ) : visibleUnits.length > 0 || undrawn.length > 0 ? (
+        // auto-fill keeps the empty tracks, so one or two units keep a card's width instead of spanning the panel.
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 border-t border-divider px-4 py-3">
+          {visibleUnits.map((unit) => <UnitCard key={unit.chiller.assetId} unit={unit} shared={shared} />)}
+          {undrawn.length > 0 ? (
+            <section aria-label={shared.hydraulic.hasTopology ? '其他设备' : '设备'} className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-border p-2.5">
+              <h3 className="px-0.5 pb-1 text-sm font-semibold">{shared.hydraulic.hasTopology ? '其他设备' : '设备'}</h3>
+              {undrawn.map((target) => {
+                const device = shared.devices.get(target.deviceId);
+                const status = plantEquipmentStatus(device, shared.locks.has(target.assetId), commandingDeviceIds.has(target.deviceId));
+                return <ControlDeviceNode key={target.assetId} target={target} kind={controlEquipmentKind(target.assetType)} status={status} shared={shared} />;
+              })}
             </section>
           ) : null}
         </div>
-      )}
-
-      <HeaderPipe
-        label="冷冻水总管"
-        active={shared.hydraulic.chilledFlowActive}
-        readings={[
-          { label: '供', reading: shared.hydraulic.chilled.supplyTemp },
-          { label: '回', reading: shared.hydraulic.chilled.returnTemp },
-        ]}
-      />
+      ) : null}
     </div>
   );
 }
