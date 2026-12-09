@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { changesSupply } from '@/features/optimization/optimization-model';
 import { latestRecommendationQuery, latestStagingQuery } from '@/features/optimization/query';
 import { MeasureSheet } from '@/features/savings/components/MeasureSheet';
-import { RegisterMeasureDialog, type MeasurePrefill } from '@/features/savings/components/RegisterMeasureDialog';
+import { RegisterMeasureDialog } from '@/features/savings/components/RegisterMeasureDialog';
 import { measuresQuery, savingsKeys } from '@/features/savings/query';
 import { usePlantMachines } from '@/features/savings/use-plant-machines';
 import { isOneOf } from '@/lib/typed';
@@ -34,7 +34,7 @@ export function ConservationWorkspace() {
   const staging = useQuery(latestStagingQuery(site.id));
   const { machines, names } = usePlantMachines();
   const canManage = principal.authorization.capabilities.includes('savings.manage');
-  const [registering, setRegistering] = useState<{ readonly prefill: MeasurePrefill | null } | null>(null);
+  const [registering, setRegistering] = useState(false);
 
   const go = (next: Partial<{ tab: Stage; view: 'analysis'; candidate: string; measure: string; inspect: string }>) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
   const focused = search.measure ? measures.data?.find((measure) => measure.id === search.measure) : undefined;
@@ -60,7 +60,7 @@ export function ConservationWorkspace() {
     </TabsList>
   );
   const registerButton = canManage ? (
-    <Button size="sm" onClick={() => setRegistering({ prefill: null })}>
+    <Button size="sm" onClick={() => setRegistering(true)}>
       <Plus data-icon="inline-start" />
       登记措施
     </Button>
@@ -81,12 +81,12 @@ export function ConservationWorkspace() {
           tabs={tabs}
           registerButton={registerButton}
           measures={measures.data ?? []}
+          measuresReady={measures.isSuccess}
           analysis={search.view === 'analysis'}
           selectedId={search.candidate}
           canManage={canManage}
           onSelect={(candidate) => go({ candidate })}
           onAnalysis={(open) => go({ view: open ? 'analysis' : undefined })}
-          onRegister={(prefill) => setRegistering({ prefill })}
           onOpenMeasure={openMeasure}
         />
       ) : (
@@ -103,10 +103,9 @@ export function ConservationWorkspace() {
         />
       )}
       <RegisterMeasureDialog
-        open={registering !== null}
-        prefill={registering?.prefill}
+        open={registering}
         machines={machines}
-        onOpenChange={(open) => { if (!open) setRegistering(null); }}
+        onOpenChange={setRegistering}
         onRegistered={(measure) => {
           notifySuccess('措施已登记');
           void queryClient.invalidateQueries({ queryKey: savingsKeys.all(site.id) });

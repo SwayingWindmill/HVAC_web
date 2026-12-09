@@ -40,6 +40,9 @@ var (
 	ErrReportingOverlap  = errors.New("another measure on the same measurement boundary reports over the same period")
 	ErrBaselineLocked    = errors.New("the baseline is frozen: daily results have been published")
 	ErrBoundaryUnmetered = errors.New("the device has no hourly energy Metric to verify on")
+	// ErrCommandCited refuses a second measure on a command another measure already rests on, so
+	// a command dispatched from a candidate turns into one measure however many pages adopt it.
+	ErrCommandCited = errors.New("another measure already cites this command")
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -199,6 +202,17 @@ func (service *Service) Register(ctx context.Context, input MeasureInput) (Measu
 		}
 		if !metered {
 			return Measure{}, ErrBoundaryUnmetered
+		}
+	}
+	if input.EvidenceCommandID != nil {
+		existing, err := service.store.Measures(ctx, input.TenantID, input.SiteID)
+		if err != nil {
+			return Measure{}, err
+		}
+		for _, measure := range existing {
+			if measure.EvidenceCommandID != nil && *measure.EvidenceCommandID == *input.EvidenceCommandID {
+				return Measure{}, ErrCommandCited
+			}
 		}
 	}
 	now := service.now().UTC()

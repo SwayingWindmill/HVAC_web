@@ -4,7 +4,7 @@ import { intelligencePaths } from '@/api/generated/platformGateway.gen';
 import type { Measure, MeasureKind, SavingsSummary } from './savings-model';
 
 export class SavingsRequestError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly code?: string) {
     super(message);
   }
 }
@@ -24,6 +24,7 @@ const REFUSALS: Record<string, string> = {
   SAVINGS_MEASURE_STATE_CONFLICT: '措施当前状态不允许此操作，请刷新后重试',
   SAVINGS_REQUEST_INVALID: '填写的内容不完整或超出范围，请检查后重试',
   SAVINGS_MANAGE_FORBIDDEN: '当前账号没有管理本站节能项目的权限',
+  SAVINGS_COMMAND_CITED: '这条指令已经有对应的措施，不用再登记',
 };
 
 const path = (template: string, siteId: string, measureId?: string) =>
@@ -36,7 +37,7 @@ function unwrapSavingsResult<T>(
   if (result.kind === 'ok') return result.value;
   if (result.kind === 'routeMissing') throw new SavingsRequestError(result.status, ROUTE_MISSING_MESSAGE);
   const code = result.kind === 'unavailable' ? undefined : result.problem.code;
-  throw new SavingsRequestError(failureStatus(result), (code && REFUSALS[code]) ?? fallback);
+  throw new SavingsRequestError(failureStatus(result), (code && REFUSALS[code]) ?? fallback, code);
 }
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {

@@ -348,6 +348,8 @@ func writeMVError(writer http.ResponseWriter, err error) {
 		status, code = http.StatusConflict, "savings_baseline_locked"
 	case errors.Is(err, ErrBoundaryUnmetered):
 		status, code = http.StatusConflict, "savings_boundary_unmetered"
+	case errors.Is(err, ErrCommandCited):
+		status, code = http.StatusConflict, "savings_command_cited"
 	}
 	writeMVJSON(writer, status, map[string]any{"code": code, "status": status})
 }

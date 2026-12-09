@@ -6,8 +6,7 @@ import { StatusBadge, type StatusTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Command } from '@/features/control/command-api';
-import type { MeasurePrefill } from '@/features/savings/components/RegisterMeasureDialog';
-import { candidateSteps, type CandidateStatus } from '../conservation-model';
+import { candidateStatusLabel, candidateSteps, type CandidateMeasureDraft, type CandidateState, type CandidateStatus } from '../conservation-model';
 import { StepList } from './StepList';
 
 /** One row of 候选建议: a supply temperature change or one stop, as the optimization service proposed it. */
@@ -21,24 +20,31 @@ export interface CandidateRow {
   readonly origin: string;
   readonly proposer: string;
   readonly command: Command | undefined;
-  readonly status: CandidateStatus;
-  readonly measureId: string | null;
-  readonly prefill: MeasurePrefill;
+  readonly state: CandidateState;
+  /** The measure the candidate becomes once its command succeeded. */
+  readonly draft: CandidateMeasureDraft;
 }
 
-const STATUS: Readonly<Record<CandidateStatus, { readonly tone: StatusTone; readonly label: string }>> = {
-  open: { tone: 'neutral', label: '待处理' },
-  sent: { tone: 'warning', label: '已下发 · 待登记' },
-  registered: { tone: 'success', label: '已登记为措施' },
+const TONE: Readonly<Record<CandidateStatus, StatusTone>> = {
+  open: 'neutral',
+  sending: 'in-progress',
+  unknown: 'warning',
+  failed: 'destructive',
+  executed: 'in-progress',
+  approved: 'warning',
+  verifying: 'info',
+  verified: 'success',
 };
 
-/** Only a command that took effect can stand as a measure's evidence. */
-export const executedId = (command: Command | undefined) => (command?.status === 'SUCCEEDED' ? command.commandId : null);
+const statusBadge = (status: CandidateStatus, canManage: boolean) => (
+  <StatusBadge tone={status === 'executed' && !canManage ? 'warning' : TONE[status]} label={candidateStatusLabel(status, canManage)} />
+);
 
-export function CandidateTable({ rows, selectedId, caption, onSelect, onAnalysis }: {
+export function CandidateTable({ rows, selectedId, caption, canManage, onSelect, onAnalysis }: {
   readonly rows: readonly CandidateRow[];
   readonly selectedId: string | undefined;
   readonly caption: ReactNode;
+  readonly canManage: boolean;
   readonly onSelect: (id: string) => void;
   readonly onAnalysis: () => void;
 }) {
@@ -68,7 +74,7 @@ export function CandidateTable({ rows, selectedId, caption, onSelect, onAnalysis
                 </TableCell>
                 <TableCell>{row.kind}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.estimate}</TableCell>
-                <TableCell><StatusBadge tone={STATUS[row.status].tone} label={STATUS[row.status].label} /></TableCell>
+                <TableCell>{statusBadge(row.state.status, canManage)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -78,20 +84,24 @@ export function CandidateTable({ rows, selectedId, caption, onSelect, onAnalysis
   );
 }
 
-/** The selected candidate: its four steps and the ways to its evidence and to the next step. */
-export function CandidateRail({ row, siteId, timeZone, canManage, onRegister, onOpenMeasure, onAnalysis }: {
+/** The selected candidate: its four steps, the ways to its evidence and to the measure it is verified in. */
+export function CandidateRail({ row, siteId, timeZone, canManage, problem, onOpenMeasure, onAnalysis }: {
   readonly row: CandidateRow;
   readonly siteId: string;
   readonly timeZone: string;
   readonly canManage: boolean;
-  readonly onRegister: () => void;
+  /** Why the page could not make the executed candidate a measure, when it could not. */
+  readonly problem: string | undefined;
   readonly onOpenMeasure: (measureId: string) => void;
   readonly onAnalysis: () => void;
 }) {
   return (
     <Panel aria-label="选中的候选">
       <PanelHeader title={<span className="block max-w-60 truncate" title={row.title}>{row.title}</span>} />
-      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, status: row.status })} timeZone={timeZone} />
+      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, state: row.state, canManage })} timeZone={timeZone} />
+      {problem ? (
+        <p role="alert" className="border-t border-divider px-4 py-3 text-xs text-destructive-text">没能自动开始核实：{problem}</p>
+      ) : null}
       <div className="flex flex-col items-start gap-2 border-t border-divider px-4 py-3 text-sm">
         <span className="text-xs font-medium text-muted-foreground">依据</span>
         {row.source === 'supply' ? (
@@ -100,10 +110,8 @@ export function CandidateRail({ row, siteId, timeZone, canManage, onRegister, on
         {row.command ? (
           <Link to="/operations/control" search={{ site: siteId, inspect: row.command.commandId }} className="font-medium text-primary hover:underline">已下发的指令（运行控制） ›</Link>
         ) : null}
-        {row.measureId ? (
-          <Button size="sm" variant="outline" onClick={() => onOpenMeasure(row.measureId!)}>查看登记的措施<ChevronRight data-icon="inline-end" /></Button>
-        ) : canManage ? (
-          <Button size="sm" variant="outline" onClick={onRegister}>登记为措施…</Button>
+        {row.state.measureId ? (
+          <Button size="sm" variant="outline" onClick={() => onOpenMeasure(row.state.measureId!)}>{row.state.merged ? '查看正在核实的措施' : '查看措施'}<ChevronRight data-icon="inline-end" /></Button>
         ) : null}
       </div>
     </Panel>

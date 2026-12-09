@@ -79,16 +79,25 @@ test('a requested run publishes a recommendation that is dispatched as a confirm
   const submitted = gateway.writes.find((write) => write.path === '/api/v1/commands');
   expect(submitted?.body).toEqual({ assetId: expect.any(String), commandPointId: expect.any(String), parameters: { setpointC: 8 } });
 
-  // A dispatched candidate is not yet a measure: it is registered from the right column, prefilled from the candidate.
+  // Once the command succeeded the candidate becomes a measure on its own, implemented when the command took effect,
+  // and verification starts: nobody registers it.
   const candidate = page.getByRole('table', { name: '候选建议列表' }).getByRole('row').filter({ hasText: '冷冻水供水温度' });
-  await expect(candidate).toContainText('已下发 · 待登记');
-  await page.getByRole('region', { name: '选中的候选' }).getByRole('button', { name: '登记为措施…' }).click();
-  const register = page.getByRole('dialog', { name: '登记节能措施' });
-  await expect(register.getByLabel('名称')).toHaveValue('冷冻水供水温度 7.1 °C → 8.1 °C');
-  await register.getByRole('button', { name: '登记', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp('tab=approved'));
+  await expect(candidate).toContainText('核实中');
+  const command = gateway.commands[0];
+  const succeededAt = command.transitions.find((transition: { toStatus: string }) => transition.toStatus === 'SUCCEEDED').occurredAt;
   const [registered] = gateway.writes.filter((write) => write.path.endsWith('/savings/measures'));
-  expect(registered.body).toMatchObject({ name: '冷冻水供水温度 7.1 °C → 8.1 °C', kind: 'SETPOINT_RESET', evidence: expect.stringContaining('优化建议') });
+  expect(registered.body).toMatchObject({
+    name: '冷冻水供水温度 7.1 °C → 8.1 °C', kind: 'SETPOINT_RESET', evidence: expect.stringContaining('优化建议'),
+    evidenceCommandId: command.commandId, plannedAt: succeededAt,
+  });
+  const implemented = gateway.writes.filter((write) => write.path.endsWith('/implement'));
+  expect(implemented).toHaveLength(1);
+  expect(implemented[0].body).toEqual({ implementedAt: succeededAt });
+  const rail = page.getByRole('region', { name: '选中的候选' });
+  await expect(rail.getByRole('button', { name: '登记为措施…' })).toHaveCount(0);
+  await expect(rail.getByRole('list', { name: '进度' }).getByRole('listitem').nth(1)).toContainText('已自动生成措施');
+  await rail.getByRole('button', { name: '查看措施' }).click();
+  await expect(page).toHaveURL(new RegExp('tab=executing'));
 });
 
 // The Site's hourly schedule keeps the recommendation current without anyone asking; the page and
@@ -131,7 +140,7 @@ test('the old address lands on 候选建议 of 节能, the selected candidate sh
   const rail = page.getByRole('region', { name: '选中的候选' });
   const steps = rail.getByRole('list', { name: '进度' });
   await expect(steps.getByRole('listitem')).toHaveCount(4);
-  await expect(steps.getByRole('listitem').nth(1)).toContainText('登记为措施后进入「已批准」');
+  await expect(steps.getByRole('listitem').nth(1)).toContainText('确认下发，指令执行成功后自动生成措施');
 
   await page.getByRole('button', { name: '模型与负荷分析 ›' }).click();
   await expect(page).toHaveURL(new RegExp(`view=analysis`));

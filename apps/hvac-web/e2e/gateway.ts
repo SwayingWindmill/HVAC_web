@@ -3027,6 +3027,7 @@ export class Gateway {
       if (body?.evidenceCommandId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.evidenceCommandId)) {
         return refuse(400, 'SAVINGS_REQUEST_INVALID');
       }
+      if (body?.evidenceCommandId && this.measures.some((other) => other.evidenceCommandId === body.evidenceCommandId)) return refuse(409, 'SAVINGS_COMMAND_CITED');
       const measure = {
         id: `01a12ef8-0000-7000-8000-${String(this.measures.length + 1).padStart(12, '0')}`, siteId: SITE_ID, name: body?.name, kind: body?.kind,
         description: body?.description ?? '', evidence: body?.evidence ?? '', evidenceCommandId: body?.evidenceCommandId ?? null,

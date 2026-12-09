@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures } from '../apps/hvac-web/src/features/savings/savings-model.ts';
-import { candidateStatus, candidateSteps, measureStage, measureSteps, measuresIn } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
+import { candidateStatus, candidateStatusLabel, candidateSteps, executedAt, measureStage, measureSteps, measuresIn, type CandidateCommand, type CandidateState } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
 
 type Measure = Parameters<typeof measureActions>[0];
 type DayList = Parameters<typeof dayRows>[0];
@@ -139,14 +139,54 @@ test('a measure sits in 已批准 while planned, 执行中 until a day is verifi
   assert.equal(measuresIn(list, 'verified').length, 1);
 });
 
-test('a candidate is open until a command goes out, and registered once a measure cites that command', () => {
-  const measures = [{ id: 'm1', evidenceCommandId: 'c1' }];
-  assert.deepEqual(candidateStatus(null, measures), { status: 'open', measureId: null });
-  assert.deepEqual(candidateStatus('c2', measures), { status: 'sent', measureId: null });
-  assert.deepEqual(candidateStatus('c1', measures), { status: 'registered', measureId: 'm1' });
-  const steps = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', status: 'sent' });
-  assert.deepEqual(steps.map((step) => step.state), ['done', 'current', 'todo', 'todo']);
-  assert.equal(steps[1].note, '指令已下发，还没有登记为措施');
+test('a candidate becomes a measure only once its command succeeded, and joins a plant measure already being verified', () => {
+  const command = (status: CandidateCommand['status']): CandidateCommand => ({
+    commandId: 'c1', status, updatedAt: '2026-12-04T03:00:00Z',
+    transitions: status === 'SUCCEEDED' ? [{ toStatus: 'DISPATCHING', occurredAt: '2026-12-04T01:59:00Z' }, { toStatus: 'SUCCEEDED', occurredAt: '2026-12-04T02:00:00Z' }] : [],
+  });
+  const measure = (over: Record<string, unknown>) => ({
+    id: 'm1', name: '冷冻水供水温度 7 → 8 °C', evidenceCommandId: 'c0', boundaryDeviceId: null, status: 'IMPLEMENTED',
+    implementedAt: '2026-12-01T00:00:00Z', endedAt: null, totals: totals(0), ...over,
+  }) as never;
+  assert.equal(candidateStatus(undefined, []).status, 'open');
+  assert.equal(candidateStatus(command('QUEUED'), []).status, 'sending');
+  assert.equal(candidateStatus(command('OUTCOME_UNKNOWN'), []).status, 'unknown');
+  assert.equal(candidateStatus(command('FAILED'), []).status, 'failed');
+  // Executed with no measure yet: the page makes one, implemented when the command took effect.
+  assert.deepEqual(candidateStatus(command('SUCCEEDED'), []), { status: 'executed', measureId: null, measureName: null, merged: false, executedAt: '2026-12-04T02:00:00Z' });
+  assert.equal(executedAt(command('SUCCEEDED')), '2026-12-04T02:00:00Z');
+  // The measure citing the command decides its stage.
+  assert.equal(candidateStatus(command('SUCCEEDED'), [measure({ evidenceCommandId: 'c1', status: 'PLANNED', implementedAt: null })]).status, 'approved');
+  assert.deepEqual(candidateStatus(command('SUCCEEDED'), [measure({ evidenceCommandId: 'c1' })]), { status: 'verifying', measureId: 'm1', measureName: '冷冻水供水温度 7 → 8 °C', merged: false, executedAt: '2026-12-04T02:00:00Z' });
+  assert.equal(candidateStatus(command('SUCCEEDED'), [measure({ evidenceCommandId: 'c1', totals: totals(2) })]).status, 'verified');
+  // A plant-meter measure already reporting holds the change; a second one would count the same energy twice.
+  const joined = candidateStatus(command('SUCCEEDED'), [measure({})]);
+  assert.equal(joined.status, 'verifying');
+  assert.equal(joined.merged, true);
+  // Not one on a machine's sub-meter, one implemented later, or one that ended before.
+  assert.equal(candidateStatus(command('SUCCEEDED'), [measure({ boundaryDeviceId: 'd1' })]).status, 'executed');
+  assert.equal(candidateStatus(command('SUCCEEDED'), [measure({ implementedAt: '2026-12-05T00:00:00Z' })]).status, 'executed');
+  assert.equal(candidateStatus(command('SUCCEEDED'), [measure({ status: 'ENDED', endedAt: '2026-12-03T00:00:00Z' })]).status, 'executed');
+});
+
+test('candidate status and steps read in plain words, and nothing waits on a person registering it', () => {
+  assert.equal(candidateStatusLabel('executed', true), '正在开始核实');
+  assert.equal(candidateStatusLabel('executed', false), '已执行 · 等管理员开始核实');
+  assert.equal(candidateStatusLabel('verifying', true), '核实中');
+  const state = (over: Partial<CandidateState>): CandidateState => ({ status: 'open', measureId: null, measureName: null, merged: false, executedAt: null, ...over });
+  const open = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({}), canManage: true });
+  assert.deepEqual(open.map((step) => step.state), ['done', 'current', 'todo', 'todo']);
+  assert.equal(open[1].note, '确认下发，指令执行成功后自动生成措施');
+  const failed = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({ status: 'failed' }), canManage: true });
+  assert.equal(failed[1].warning, true);
+  const merged = candidateSteps({
+    proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', canManage: true,
+    state: state({ status: 'verifying', measureId: 'm1', measureName: '冷冻水供水温度 7 → 8 °C', merged: true, executedAt: '2026-12-04T02:00:00Z' }),
+  });
+  assert.deepEqual(merged.map((step) => step.state), ['done', 'done', 'done', 'current']);
+  assert.equal(merged[1].note, '并入正在核实的「冷冻水供水温度 7 → 8 °C」');
+  assert.equal(merged[2].at, '2026-12-04T02:00:00Z');
+  assert.ok(![...open, ...failed, ...merged].some((step) => step.note.includes('登记')));
 });
 
 test("a measure's steps follow its own record: planned, implemented on a failed baseline, verified and ended", () => {
