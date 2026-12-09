@@ -1,3 +1,5 @@
+@import "../../styles/list.wxss";
+
 .title-row {
   display: flex;
   align-items: baseline;
@@ -135,7 +137,7 @@
 .day {
   display: block;
   padding: 10px 16px 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted-foreground);
   border-top: 0.5px solid var(--divider);
@@ -203,7 +205,7 @@
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted-foreground);
 }
 
@@ -211,38 +213,4 @@
   background: var(--warning-soft);
   color: var(--warning-text);
   font-weight: 600;
-}
-
-.reminder {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.reminder-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-/* A setting, so an outline button below the alarms: the alarms stay what stands out (#677). */
-button.reminder-add {
-  flex-shrink: 0;
-  margin: 0;
-  border: 1px solid var(--primary-line);
-  background: var(--card);
-  color: var(--primary);
-  font-weight: 500;
-}
-
-button.reminder-add::after {
-  border: none;
-}
-
-button.reminder-add[disabled] {
-  opacity: 0.5;
-  background: var(--card);
-  color: var(--primary);
 }

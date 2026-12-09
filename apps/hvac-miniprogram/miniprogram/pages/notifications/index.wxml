@@ -1,9 +1,10 @@
+<import src="../../templates/skeleton.wxml" />
 <view class="screen with-tab-bar">
   <view class="title-row" style="padding-top: {{navTop}}px">
     <text class="large-title">告警</text>
     <text wx:if="{{siteName}}" class="caption title-site">{{siteName}}</text>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <block wx:if="{{loading}}"><template is="skeleton-detail" /></block>
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:else>
@@ -25,7 +26,7 @@
     </view>
 
     <view class="filter-bar">
-      <label class="filter">
+      <label class="filter hit">
         <text>只看没确认的</text>
         <switch checked="{{unacknowledgedOnly}}" color="#34c759" bindchange="toggleUnacknowledged" />
       </label>
@@ -46,7 +47,7 @@
                 <view class="badge severity-badge sev-{{item.level}}"><image class="severity-shape" src="/assets/severity/{{item.level}}.svg" aria-hidden="true" /><text>{{item.severity}}</text></view>
                 <text class="alarm-title">{{item.title}}</text>
               </view>
-              <text class="caption">{{item.when}}{{item.count ? ' · ' + item.count : ''}}</text>
+              <text class="caption">{{item.when}}{{item.count ? '，' + item.count : ''}}</text>
             </view>
             <text wx:if="{{item.status}}" class="status status-{{item.status.tone}}">{{item.status.label}}</text>
           </view>
@@ -56,12 +57,15 @@
 
     <text wx:if="{{partial}}" class="caption">正在发生的告警太多，这里只列出了前面的一部分，完整的在网页「告警」里看。</text>
 
-    <view wx:if="{{reminder}}" class="card card-pad reminder" aria-label="微信提醒">
-      <view class="reminder-main">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/bell-ring.svg" aria-hidden="true" /><text>微信提醒</text></view>
-        <text class="caption">{{reminder.text}}</text>
+    <block wx:if="{{reminder}}">
+      <view class="list-head"><text>微信提醒</text></view>
+      <view class="card list" aria-label="微信提醒">
+        <view class="list-row">
+          <view class="list-icon list-icon-red"><image src="/assets/icon/bell-ring-white.svg" aria-hidden="true" /></view>
+          <view class="list-main"><text>重要告警推送到微信</text><text class="caption">{{reminder.text}}</text></view>
+          <button wx:if="{{reminder.canAdd}}" class="row-action" loading="{{addingReminder}}" disabled="{{addingReminder}}" bindtap="addReminder">多收一条</button>
+        </view>
       </view>
-      <button wx:if="{{reminder.canAdd}}" class="reminder-add" size="mini" loading="{{addingReminder}}" disabled="{{addingReminder}}" bindtap="addReminder">多收一条</button>
-    </view>
+    </block>
   </block>
 </view>

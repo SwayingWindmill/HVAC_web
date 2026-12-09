@@ -1,5 +1,6 @@
+<import src="../../templates/skeleton.wxml" />
 <view class="screen {{view && view.primaryAction ? 'with-footer' : ''}}">
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <block wx:if="{{loading}}"><template is="skeleton-detail" /></block>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:elif="{{view}}">
     <!-- 主角：警示符号、标题、持续了多久（照系统警告框）。 -->
@@ -36,21 +37,24 @@
 
     <view wx:if="{{view.acknowledgement}}" class="card card-pad acknowledged">
       <text class="badge badge-neutral">已确认</text>
-      <text class="caption">{{view.acknowledgement.who}}{{view.acknowledgement.when ? ' · ' + view.acknowledgement.when : ''}}</text>
+      <text class="caption">{{view.acknowledgement.who}}{{view.acknowledgement.when ? '，' + view.acknowledgement.when : ''}}</text>
       <text wx:if="{{view.acknowledgement.comment}}" class="acknowledged-comment">{{view.acknowledgement.comment}}</text>
     </view>
 
-    <view wx:if="{{workOrders && (workOrders.length || view.canCreateWorkOrder)}}" class="card" aria-label="工单">
-      <view class="card-pad split">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/clipboard-list.svg" aria-hidden="true" /><text>工单</text></view>
-        <text wx:if="{{workOrders.length}}" class="caption">{{workOrders.length}} 张</text>
+    <block wx:if="{{workOrders && (workOrders.length || view.canCreateWorkOrder)}}">
+      <view class="list-head"><text>工单</text><text wx:if="{{workOrders.length}}">{{workOrders.length}} 张</text></view>
+      <view class="card list" aria-label="工单">
+        <view wx:for="{{workOrders}}" wx:key="workOrderId" class="list-row">
+          <view class="list-icon list-icon-gray"><image src="/assets/icon/clipboard-list-white.svg" aria-hidden="true" /></view>
+          <view class="list-main"><text class="{{item.done ? 'muted' : ''}}">{{item.title}}</text></view>
+          <text class="list-value {{item.done ? '' : 'list-value-warn'}}">{{item.status}}</text>
+        </view>
+        <view wx:if="{{!workOrders.length}}" class="list-row">
+          <view class="list-icon list-icon-gray"><image src="/assets/icon/clipboard-list-white.svg" aria-hidden="true" /></view>
+          <view class="list-main"><text>还没有工单</text><text class="caption">从这条告警建的工单会列在这里</text></view>
+        </view>
       </view>
-      <view wx:for="{{workOrders}}" wx:key="workOrderId" class="row work-order {{item.done ? 'work-order-done' : ''}}">
-        <text class="work-order-title">{{item.title}}</text>
-        <text class="badge {{item.done ? 'badge-neutral' : 'badge-warning'}}">{{item.status}}</text>
-      </view>
-      <view wx:if="{{!workOrders.length}}" class="row empty-row"><text class="caption">还没有从这条告警建的工单。</text></view>
-    </view>
+    </block>
 
     <view wx:if="{{view.canAcknowledge}}" class="card card-pad acknowledge">
       <text class="caption">确认说明（可以不填）</text>

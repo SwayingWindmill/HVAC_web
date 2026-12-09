@@ -1,22 +1,24 @@
+<import src="../../templates/skeleton.wxml" />
 <view class="screen">
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <block wx:if="{{loading}}"><template is="skeleton-list" /></block>
   <view wx:elif="{{failed}}" class="state">站点列表暂时读不到，返回后再试。</view>
   <block wx:else>
-    <text class="caption count">你能看的站点 {{sites.length}} 个</text>
-    <view class="card" aria-role="radiogroup" aria-label="站点">
+    <!-- 照 iOS 设置里选一项：分组列表，当前站点打蓝色对勾（第二十二轮）。 -->
+    <view class="list-head"><text>你能看的站点 {{sites.length}} 个</text></view>
+    <view class="card list" aria-role="radiogroup" aria-label="站点">
       <view
         wx:for="{{sites}}"
         wx:key="id"
-        class="row site {{item.current ? 'site-current' : ''}}"
+        class="list-row list-row-plain pressable"
         data-id="{{item.id}}"
         bindtap="choose"
         aria-role="radio"
         aria-checked="{{item.current}}"
       >
-        <text>{{item.name}}</text>
-        <text wx:if="{{item.current}}" class="check" aria-hidden="true">✓</text>
+        <text class="list-label">{{item.name}}</text>
+        <image wx:if="{{item.current}}" class="list-tick" src="/assets/icon/check-blue.svg" aria-hidden="true" />
       </view>
     </view>
-    <text class="caption">选好后总览换成这个站点，下次打开小程序还停在这里。</text>
+    <text class="list-foot">选好后总览换成这个站点，下次打开小程序还停在这里。</text>
   </block>
 </view>

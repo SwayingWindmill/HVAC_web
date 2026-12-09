@@ -54,7 +54,7 @@ export const SEVERITY_LABELS: Readonly<Record<AlarmSeverity, string>> = {
 const level = (severity: AlarmSeverity) => severity.toLowerCase();
 
 /** Happening or cleared, and whether someone is on it: 正在发生 · 未确认. */
-const stateOf = (alarm: Alarm) => `${alarm.condition === 'ACTIVE' ? '正在发生' : '已恢复'} · ${alarm.acknowledgement == null ? '未确认' : '已确认'}`;
+const stateOf = (alarm: Alarm) => `${alarm.condition === 'ACTIVE' ? '正在发生' : '已恢复'}，${alarm.acknowledgement == null ? '未确认' : '已确认'}`;
 
 /** A length of time in the units an operator reads: minutes, then hours and minutes, then days and hours. */
 function formatSpan(milliseconds: number): string {

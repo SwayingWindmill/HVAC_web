@@ -86,8 +86,8 @@ test('my conversations on the Site list the first question, when it began at the
   // The Site day began 20 hours 5 minutes before the first question; the second came moments later.
   const start = new Date(sessions[1].session.createdAt - 20 * 3_600_000 - 5 * 60_000).toISOString();
   assert.deepEqual(presentHistory(sessions, start).map((entry) => [entry.question, entry.detail]), [
-    ['这一小时为什么用电多？', '今天 20:05 · 答完'],
-    ['昨天哪台机组用电最多？', '今天 20:05 · 答完'],
+    ['这一小时为什么用电多？', '今天 20:05，答完'],
+    ['昨天哪台机组用电最多？', '今天 20:05，答完'],
   ]);
   assert.deepEqual(presentHistory(sessions, null).map((entry) => entry.detail), ['答完', '答完']);
 });

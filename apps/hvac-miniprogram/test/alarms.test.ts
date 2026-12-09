@@ -71,7 +71,7 @@ test('only the unacknowledged ones on request; the badge counts what is happenin
 
 test('an alarm opens on its severity and state, what happened, the facts an operator needs, and who acknowledged it', () => {
   assert.deepEqual(presentAlarm(active, { deviceName: 'C 机组电表', now, todayStart, me: ME }), {
-    level: 'major', severity: '重要', state: '正在发生 · 未确认', title: '冷冻水回水温度过低',
+    level: 'major', severity: '重要', state: '正在发生，未确认', title: '冷冻水回水温度过低',
     summary: '冷机运行且负荷不少于 360 kW 时，回水温度持续 5 分钟不高于 10.5°C。',
     facts: [
       { label: '设备', icon: 'cpu', value: 'C 机组电表' },
@@ -88,7 +88,7 @@ test('an alarm opens on its severity and state, what happened, the facts an oper
     acknowledgeNote: '确认表示有人在处理，告警不会因此消失；读数恢复后它自己恢复。',
   });
   const done = presentAlarm(cleared, { deviceName: null, now, todayStart, me: ME });
-  assert.equal(done.state, '已恢复 · 已确认');
+  assert.equal(done.state, '已恢复，已确认');
   assert.deepEqual(done.facts, [
     { label: '开始', icon: 'clock', value: '今天 17:11' },
     { label: '恢复', icon: 'circle-check', value: '今天 17:23' },

@@ -15,8 +15,10 @@ page {
   --secondary: #ebebf0;
   --secondary-foreground: #3c3c43;
   --muted: #f2f2f7;
-  --muted-foreground: #8a8a8e;
-  --subtle-foreground: #aeaeb2;
+  /* 次要文字：灰卡上 4.7:1，白底 5.2:1（HIG 要 4.5:1，第二十二轮）。 */
+  --muted-foreground: #6c6c70;
+  /* 只给占位、停用：不承载要读的信息。 */
+  --subtle-foreground: #8a8a8e;
   --border: #e5e5ea;
   --divider: #e5e5ea;
   --input: #d1d1d6;
@@ -28,21 +30,9 @@ page {
   --success-text: #248a3d;
   --warning-soft: #fff4e5;
   --warning-text: #c93400;
-  --severity-critical: #d92d20;
-  --severity-major: #ea580c;
-  --severity-minor: #d97706;
-  --severity-warning: #0284c7;
-  --severity-info: #71717a;
   --warning: #ff9500;
   /* 数字用圆体（iOS 的 SF Pro Rounded），没有就退回系统字体。 */
   --rounded: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", sans-serif;
-  /* Soft badges for severities without a soft token above (#677). */
-  --severity-major-soft: #ffedd5;
-  --severity-major-text: #9a3412;
-  --severity-minor-soft: #fef9c3;
-  --severity-minor-text: #854d0e;
-  --severity-warning-soft: #e0f2fe;
-  --severity-warning-text: #075985;
 
   background: var(--background);
   color: var(--foreground);
@@ -221,16 +211,16 @@ page {
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted-foreground);
 }
 
 .unit {
   margin-left: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--subtle-foreground);
+  color: var(--muted-foreground);
 }
 
 .mono {
@@ -246,7 +236,7 @@ page {
   padding: 0 6px;
   white-space: nowrap;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -330,7 +320,7 @@ button.button-outline::after {
 .state {
   padding: 32px 16px;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted-foreground);
 }
 
@@ -395,4 +385,87 @@ button.button-outline::after {
   color: var(--warning-text);
   font-size: 13px;
   line-height: 18px;
+}
+
+/*
+ * 小控件的点按范围扩到 44 高（HIG：点按区默认 44×44 pt）：外观不变，用一层看不见的伪元素接住手指。
+ * ::before 留给这里用，开关的滑块用 ::after。
+ */
+.hit {
+  position: relative;
+}
+
+.hit::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  left: -2px;
+  right: -2px;
+}
+
+/* 加载占位（templates/skeleton.wxml）：浅灰块，不闪烁，减少动态时也一样。 */
+.sk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.sk {
+  background: rgba(120, 120, 128, 0.12);
+  border-radius: 8px;
+}
+
+.sk-card {
+  border-radius: 18px;
+}
+
+.sk-line {
+  height: 15px;
+}
+
+.sk-big {
+  width: 140px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.sk-ring {
+  align-self: center;
+  width: 250px;
+  height: 250px;
+  box-sizing: border-box;
+  border: 28px solid rgba(120, 120, 128, 0.12);
+  border-radius: 125px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.sk-tile {
+  height: 220px;
+  border-radius: 28px;
+}
+
+.sk-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.sk-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 48px;
 }

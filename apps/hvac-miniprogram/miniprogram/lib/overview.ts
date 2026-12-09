@@ -95,9 +95,9 @@ function presentSavings(input: OverviewInputs['savings']) {
     id: measure.id,
     name: measure.name,
     amount: money(measure.totals.avoidedCost),
-    detail: `本月统计 ${measure.totals.days} 天 · 少用电 ${grouped(measure.totals.avoidedKWh)} kWh`,
+    detail: `本月统计 ${measure.totals.days} 天，少用电 ${grouped(measure.totals.avoidedKWh)} kWh`,
   }));
-  const rate = saved.rate === null ? '' : ` · 比不做措施少 ${grouped(saved.rate * 100, 1)}%`;
+  const rate = saved.rate === null ? '' : `，比不做措施少 ${grouped(saved.rate * 100, 1)}%`;
   return { amount: money(saved.cost), detail: `少用电 ${grouped(saved.kWh)} kWh${rate}`, measures: rows, hint: '' };
 }
 

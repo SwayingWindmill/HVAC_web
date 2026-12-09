@@ -1,4 +1,5 @@
 @import "../../styles/hour-chart.wxss";
+@import "../../styles/list.wxss";
 
 .title-row {
   display: flex;
@@ -98,7 +99,7 @@
 }
 
 .ring-amount {
-  font-size: 44px;
+  font-size: 48px;
   line-height: 52px;
   letter-spacing: -0.02em;
 }
@@ -145,6 +146,7 @@
 .ring-set {
   font-size: 15px;
   line-height: 20px;
+  font-weight: 600;
   color: var(--primary);
 }
 
@@ -205,224 +207,8 @@
   line-height: 30px;
 }
 
-/* A setting, so an outline button: the figures stay what stands out on the page (#677). */
-button.daily-add {
-  flex-shrink: 0;
-  margin: 0;
-  border: 1px solid var(--primary-line);
-  background: var(--card);
-  color: var(--primary);
-  font-weight: 500;
-}
-
-button.daily-add::after {
-  border: none;
-}
-
-button.daily-add[disabled] {
-  opacity: 0.5;
-  background: var(--card);
-  color: var(--primary);
-}
-
 /* 没有节省时圆环缩小，第一屏留给今天的数。 */
 .ring-compact {
   transform: scale(0.75);
   margin: -30px 0;
-}
-
-/* 今天：照「健康」的图表卡。 */
-.today {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.today-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.today-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.today-icon {
-  width: 17px;
-  height: 17px;
-}
-
-.today-pair {
-  display: flex;
-  gap: 28px;
-}
-
-.today-cell {
-  display: flex;
-  flex-direction: column;
-}
-
-.today-k {
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-
-.today-n {
-  font-size: 34px;
-  line-height: 40px;
-  font-weight: 700;
-}
-
-.today-u {
-  margin-left: 3px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-
-.today-sum {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
-.today-sum-good { color: var(--success-text); }
-.today-sum-bad { color: var(--destructive-text); }
-.today-sum-neutral { color: var(--secondary-foreground); }
-
-.today-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-/* 设置式分组列表：彩色圆角图标、名字和一行说明、右边的值、箭头。 */
-.list {
-  padding: 0;
-  overflow: hidden;
-}
-
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 16px;
-  position: relative;
-  font-size: 17px;
-  line-height: 22px;
-}
-
-.list-row + .list-row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 58px;
-  right: 0;
-  height: 0.5px;
-  background: var(--divider);
-}
-
-.list-icon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-}
-
-.list-icon image {
-  width: 18px;
-  height: 18px;
-}
-
-.list-icon-green { background: var(--success); }
-.list-icon-gray { background: #8e8e93; }
-.list-icon-blue { background: var(--primary); }
-.list-icon-teal { background: #30b0c7; }
-.list-icon-red { background: var(--destructive); }
-
-.list-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.list-main .caption {
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.list-value {
-  flex-shrink: 0;
-  color: var(--muted-foreground);
-  font-weight: 600;
-}
-
-.list-value-strong {
-  color: var(--success-text);
-}
-
-.list-badge {
-  flex-shrink: 0;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border-radius: 11px;
-  background: var(--destructive);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 22px;
-  text-align: center;
-}
-
-.list-chevron {
-  flex-shrink: 0;
-  width: 8px;
-  height: 14px;
-}
-
-.list-foot {
-  display: block;
-  margin: 6px 16px 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--muted-foreground);
-}
-
-/* 多收一天：蓝字，不抢数字的眼。 */
-button.daily-add {
-  flex-shrink: 0;
-  width: auto !important;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  font-size: 17px;
-  font-weight: 400;
-}
-
-button.daily-add::after {
-  border: none;
-}
-
-button.daily-add[disabled] {
-  opacity: 0.5;
-  background: transparent;
-  color: var(--primary);
 }

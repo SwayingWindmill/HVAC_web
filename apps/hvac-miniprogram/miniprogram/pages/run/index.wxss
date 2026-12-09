@@ -1,4 +1,5 @@
 @import "../../styles/hour-chart.wxss";
+@import "../../styles/list.wxss";
 
 .title-row {
   display: flex;
@@ -125,87 +126,6 @@
   text-align: center;
 }
 
-.plant {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-}
-
-.plant-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.plant-label {
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.plant-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.plant-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.plant-value {
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.plant-value-dim {
-  color: var(--subtle-foreground);
-}
-
-.chart {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.chart-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.loops-title {
-  padding-bottom: 10px;
-}
-
-.loop {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--divider);
-}
-
-.loop-name {
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
-
-.loop-values {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.loop-headline {
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .filters {
   width: 100%;
   white-space: nowrap;
@@ -260,7 +180,7 @@
 }
 
 .group-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -309,64 +229,6 @@
   color: var(--subtle-foreground);
 }
 
-.branch {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--divider);
-}
-
-.branch-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.branch-title-row,
-.branch-summary-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.branch-code {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.branch-devices {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.branch-device {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--divider);
-}
-
-.branch-device:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.branch-device-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.branch-device-name {
-  font-size: 13px;
-  font-weight: 500;
-}
-
 .lease-banner {
   display: flex;
   flex-direction: column;
@@ -395,7 +257,7 @@
 }
 
 .lease-banner-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--foreground);
 }
@@ -408,7 +270,7 @@
 }
 
 .ctrl-maint-text {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--warning-text);
   line-height: 18px;
 }
@@ -455,7 +317,7 @@ button.banner-close {
   min-height: 26px;
   height: 26px;
   line-height: 26px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   background: transparent;
   color: var(--secondary-foreground);
@@ -528,37 +390,13 @@ button.banner-close::after {
 }
 
 .ctrl-diff .ctrl-diff-arrow {
-  font-size: 24px;
+  font-size: 22px;
   color: var(--subtle-foreground);
 }
 
 .ctrl-diff .ctrl-diff-after {
-  font-size: 40px;
+  font-size: 34px;
   line-height: 48px;
-  color: var(--foreground);
-}
-
-.ctrl-diff-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--muted);
-  border: 1px solid var(--border);
-}
-
-.ctrl-diff-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ctrl-diff-val {
-  font-size: 15px;
-  font-weight: 600;
   color: var(--foreground);
 }
 
@@ -567,7 +405,7 @@ button.banner-close::after {
 }
 
 .ctrl-diff-arrow {
-  font-size: 16px;
+  font-size: 17px;
   color: var(--muted-foreground);
 }
 
@@ -736,7 +574,7 @@ button.banner-close::after {
 }
 
 .ctrl-totp-label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--foreground);
 }
@@ -748,7 +586,7 @@ button.banner-close::after {
   border-radius: 8px;
   border: 1px solid var(--input);
   background: var(--card);
-  font-size: 18px;
+  font-size: 22px;
   letter-spacing: 0.2em;
   text-align: center;
 }
@@ -894,7 +732,7 @@ button.stepper-btn::after {
 }
 
 .ctrl-mode-option-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--foreground);
 }
@@ -910,7 +748,7 @@ button.stepper-btn::after {
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--secondary-foreground);
 }
 
@@ -921,7 +759,7 @@ button.stepper-btn::after {
   border-radius: 8px;
   border: 1px solid var(--input);
   background: var(--card);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 /* 第十九轮：控制就在设备页 */
@@ -1006,3 +844,20 @@ button.stepper-btn::after {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2400ms; } }
+
+/* 待机的冷机写出水温度（第二十二轮）。 */
+.slider-detail {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
+.slider-text-on .slider-detail {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 支路下面的设备：缩进一格，分隔线从文字起。 */
+.list-row-sub {
+  min-height: 44px;
+  padding-left: 58px;
+}

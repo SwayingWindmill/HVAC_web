@@ -28,8 +28,8 @@ test('the overview leads with savings and what more could be saved, then today a
     alarms: { status: 'ok', active: 5, complete: true, waiting: 3 },
   });
   assert.deepEqual(view.savings, {
-    amount: '¥8,640', detail: '少用电 7,350 kWh · 比不做措施少 14.2%',
-    measures: [{ id: 'm1', name: '冷冻水供水温度调高 1 °C', amount: '¥5,910', detail: '本月统计 20 天 · 少用电 5,020 kWh' }],
+    amount: '¥8,640', detail: '少用电 7,350 kWh，比不做措施少 14.2%',
+    measures: [{ id: 'm1', name: '冷冻水供水温度调高 1 °C', amount: '¥5,910', detail: '本月统计 20 天，少用电 5,020 kWh' }],
     hint: '',
   });
   assert.deepEqual(view.recommendation, {

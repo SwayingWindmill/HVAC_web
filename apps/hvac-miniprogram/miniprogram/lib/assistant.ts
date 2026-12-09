@@ -160,6 +160,6 @@ export function presentHistory(sessions: readonly AgentSessionSnapshot[], todayS
     id: session.id,
     // A conversation always starts with a question.
     question: listedQuestion(messages.find((message) => message.role === 'OPERATOR')?.content ?? ''),
-    detail: [todayStart === null ? '' : siteWhen(session.createdAt, todayStart), STATUS_WORDS[session.status]].filter(Boolean).join(' · '),
+    detail: [todayStart === null ? '' : siteWhen(session.createdAt, todayStart), STATUS_WORDS[session.status]].filter(Boolean).join('，'),
   }));
 }

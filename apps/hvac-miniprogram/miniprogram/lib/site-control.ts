@@ -192,7 +192,7 @@ function resolveSpaceLabel(spaceId: string | null, spacesById: ReadonlyMap<strin
     if (cursor.displayName) chain.unshift(cursor.displayName);
     cursor = cursor.parentSpaceId ? spacesById.get(cursor.parentSpaceId) : undefined;
   }
-  return chain.join(' · ');
+  return chain.join('，');
 }
 
 /**
@@ -477,14 +477,14 @@ function readingMetricText(reading: PlantReading | null, shortLabel: string): st
 
 function compactSpaceLabel(spaceLabel: string): string {
   if (!spaceLabel) return '';
-  const parts = spaceLabel.split(' · ');
+  const parts = spaceLabel.split('，');
   return parts[parts.length - 1] ?? spaceLabel;
 }
 
 function buildLeadSubtitle(target: SiteControlTarget, device: PlantDevice | undefined, blockedReason: string): string {
   if (blockedReason) return blockedReason;
   if (!device) return '暂未绑定采集状态';
-  if (device.connection === 'OFFLINE') return '设备离线 · 检查供电与通信';
+  if (device.connection === 'OFFLINE') return '设备离线，检查供电与通信';
   if (device.connection === 'SLEEPING') return '设备休眠中';
 
   const parts: string[] = [];
@@ -514,11 +514,11 @@ function buildLeadSubtitle(target: SiteControlTarget, device: PlantDevice | unde
     if (parts.length >= 2) break;
   }
 
-  if (parts.length > 0) return parts.join(' · ');
+  if (parts.length > 0) return parts.join('，');
   if (device.runState === 'FAULT') return device.faultCode ? `故障代码 ${device.faultCode}` : '设备故障报警';
   if (device.runState === 'RUNNING') return '运行中';
   if (device.runState === 'STOPPED') return '待机就绪';
-  return '在线 · 无运行态读数';
+  return '在线，无运行态读数';
 }
 
 function hasBlockingGuard(
@@ -540,7 +540,7 @@ function hasBlockingGuard(
   if (lock) {
     const modeLabel = lock.lockMode === 'MAINTENANCE_LOCK' ? '维保挂牌' : '手动锁定';
     const by = lock.updatedByName ? `${lock.updatedByName} 锁定` : modeLabel;
-    return { blocked: true, locked: true, text: lock.reason ? `${by} · ${lock.reason}` : by };
+    return { blocked: true, locked: true, text: lock.reason ? `${by}，${lock.reason}` : by };
   }
   const safetyLock = (controlState.devicePriorityLocks ?? []).find((item) => {
     if (!target.telemetryDeviceIds.includes(item.deviceId) || item.lockedPriority !== 'SAFETY_INTERLOCK') return false;
@@ -1091,7 +1091,7 @@ export function presentSiteControl(input: {
       groupId,
       title: bucket.title,
       dotTone,
-      summary: summaryParts.join(' · '),
+      summary: summaryParts.join('，'),
       totalCount: bucket.items.length,
       expanded,
       unitAction,

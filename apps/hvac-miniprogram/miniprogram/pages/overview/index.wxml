@@ -1,10 +1,11 @@
+<import src="../../templates/skeleton.wxml" />
 <import src="../../templates/hour-chart.wxml" />
 <view class="screen with-tab-bar">
   <view class="title-row" style="padding-top: {{navTop}}px">
     <text class="large-title">总览</text>
     <view wx:if="{{siteName}}" class="site-pill pressable" bindtap="openSites" aria-role="button" aria-label="切换站点，现在是{{siteName}}">{{siteName}}<image class="chevron" src="/assets/chevron-down.svg" aria-hidden="true" /></view>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <block wx:if="{{loading}}"><template is="skeleton-overview" /></block>
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <view wx:elif="{{failed}}" class="state">站点列表暂时读不到，下拉刷新再试。</view>
   <block wx:elif="{{view}}">
@@ -106,7 +107,7 @@
 
     <text class="group-label">省在哪了</text>
     <view class="card list">
-      <view wx:for="{{view.savings.measures}}" wx:key="id" class="list-row">
+      <view wx:for="{{view.savings.measures}}" wx:key="id" class="list-row list-row-plain">
         <view class="list-main"><text>{{item.name}}</text><text class="caption">{{item.detail}}</text></view>
         <text class="list-value list-value-strong num">{{item.amount}}</text>
       </view>
@@ -121,7 +122,7 @@
       <view class="card list">
         <view class="list-row">
           <view class="list-main"><text>每天早上推送到微信</text><text class="caption">{{daily.text}}</text></view>
-          <button wx:if="{{daily.canAdd}}" class="daily-add" size="mini" loading="{{addingDaily}}" disabled="{{addingDaily}}" bindtap="addDaily">多收一天</button>
+          <button wx:if="{{daily.canAdd}}" class="row-action" loading="{{addingDaily}}" disabled="{{addingDaily}}" bindtap="addDaily">多收一天</button>
         </view>
       </view>
     </block>

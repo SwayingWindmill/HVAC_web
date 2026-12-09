@@ -13,20 +13,15 @@ export interface Tab {
   readonly text: string;
   readonly icon: string;
   readonly activeIcon: string;
-  /**
-   * The assistant stands out as a raised round button in the middle (the design's 助手 tab); on its
-   * own page it is a plain selected tab, so the input box sits on the bar uncovered (#677).
-   */
-  readonly raised: boolean;
   /** The tab that carries the count of alarms waiting for someone. */
   readonly showsAttention: boolean;
 }
 
 export const TABS: readonly Tab[] = [
-  { pagePath: '/pages/overview/index', text: '总览', icon: '/assets/tab/overview.svg', activeIcon: '/assets/tab/overview-active.svg', raised: false, showsAttention: false },
-  { pagePath: '/pages/run/index', text: '运行', icon: '/assets/tab/run.svg', activeIcon: '/assets/tab/run-active.svg', raised: false, showsAttention: false },
-  { pagePath: '/pages/notifications/index', text: '告警', icon: '/assets/tab/notifications.svg', activeIcon: '/assets/tab/notifications-active.svg', raised: false, showsAttention: true },
-  { pagePath: '/pages/me/index', text: '我的', icon: '/assets/tab/me.svg', activeIcon: '/assets/tab/me-active.svg', raised: false, showsAttention: false },
+  { pagePath: '/pages/overview/index', text: '总览', icon: '/assets/tab/overview.svg', activeIcon: '/assets/tab/overview-active.svg', showsAttention: false },
+  { pagePath: '/pages/run/index', text: '运行', icon: '/assets/tab/run.svg', activeIcon: '/assets/tab/run-active.svg', showsAttention: false },
+  { pagePath: '/pages/notifications/index', text: '告警', icon: '/assets/tab/notifications.svg', activeIcon: '/assets/tab/notifications-active.svg', showsAttention: true },
+  { pagePath: '/pages/me/index', text: '我的', icon: '/assets/tab/me.svg', activeIcon: '/assets/tab/me-active.svg', showsAttention: false },
 ];
 
 // Each tab page has its own tab bar; the last count read is shown on all of them.

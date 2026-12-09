@@ -35,10 +35,10 @@ test('实时运行 leads with whether the plant runs, its power, cooling and eff
   assert.equal(view.copNote, '');
   // Every temperature to one decimal (#677), so 7.0 sits beside 12.6.
   assert.deepEqual(view.loops, [
-    { name: '冷冻水', icon: 'snowflake', headline: '供 7.0 °C · 回 12.6 °C', detail: '温差 5.6 °C · 流量 132 m³/h', late: false },
-    { name: '冷却水', icon: 'droplets', headline: '出塔 30.7 °C · 进塔 34.1 °C', detail: '与湿球差 3.7 °C · 流量 260 m³/h', late: false },
+    { name: '冷冻水', icon: 'snowflake', headline: '供 7.0 °C，回 12.6 °C', detail: '温差 5.6 °C，流量 132 m³/h', late: false },
+    { name: '冷却水', icon: 'droplets', headline: '出塔 30.7 °C，进塔 34.1 °C', detail: '与湿球差 3.7 °C，流量 260 m³/h', late: false },
     { name: '室内', icon: 'house', headline: '24.1 °C', detail: '', late: false },
-    { name: '室外', icon: 'cloud-sun', headline: '34.0 °C', detail: '湿球 27.0 °C · 相对湿度 65 %RH', late: false },
+    { name: '室外', icon: 'cloud-sun', headline: '34.0 °C', detail: '湿球 27.0 °C，相对湿度 65 %RH', late: false },
   ]);
 });
 
@@ -58,14 +58,14 @@ test('a stopped plant says so and why there is no efficiency; a late reading is 
   // Headline figures are written as the web writes them (power to 0.1 kW with thousands separators), a late one dimmed.
   assert.deepEqual(stopped.metrics.map((each) => [each.value, each.late]), [['1,234.6', true], ['0', false], ['—', false]]);
   assert.equal(stopped.copNote, '停机时不算能效。');
-  assert.deepEqual(stopped.loops.find((loop) => loop.name === '室外'), { name: '室外', icon: 'cloud-sun', headline: '34.0 °C', detail: '湿球 27.0 °C · 相对湿度 65 %RH', late: true });
+  assert.deepEqual(stopped.loops.find((loop) => loop.name === '室外'), { name: '室外', icon: 'cloud-sun', headline: '34.0 °C', detail: '湿球 27.0 °C，相对湿度 65 %RH', late: true });
   // A reading never received is left out rather than shown as a dash; a loop whose lead reading never came is left out.
-  assert.deepEqual(stopped.loops.find((loop) => loop.name === '冷冻水'), { name: '冷冻水', icon: 'snowflake', headline: '回 12.6 °C', detail: '温差 5.6 °C · 流量 132 m³/h', late: false });
+  assert.deepEqual(stopped.loops.find((loop) => loop.name === '冷冻水'), { name: '冷冻水', icon: 'snowflake', headline: '回 12.6 °C', detail: '温差 5.6 °C，流量 132 m³/h', late: false });
   assert.equal(stopped.loops.some((loop) => loop.name === '室内'), false);
 
   const offlinePlant = plantWith((snapshotOf) => { snapshotOf('CHILLER-01').presence.currentState = 'OFFLINE'; });
   assert.equal(presentRealtime(offlinePlant).status?.detail, '主要设备 3 / 4 台运行');
-  assert.equal(presentPlantNow(offlinePlant)?.summary, '3 / 4 台运行 · 7 / 8 在线');
+  assert.equal(presentPlantNow(offlinePlant)?.summary, '3 / 4 台运行，7 / 8 在线');
 });
 
 test('today by the hour: efficiency where both meters read, no cooling drawn flat, hours without readings marked and named', () => {
@@ -85,10 +85,14 @@ test('today by the hour: efficiency where both meters read, no cooling drawn fla
   assert.deepEqual(chart.bars.slice(7, 12).map((bar) => bar.height), [83, 92, 100, 87, 98]);
   assert.deepEqual(chart.scale, ['6', '3', '0']);
   assert.equal(chart.peak, '今天最高 6.00（9 点）');
+  // The card's two figures: the last hour that cooled (15 点, 900 / 200) and the best hour.
+  assert.deepEqual(chart.latest, { value: '4.50', hour: '15 点' });
+  assert.deepEqual(chart.best, { value: '6.00', hour: '9 点' });
   assert.equal(chart.gaps, '12–14 点没有读数');
 
   const empty = hourlyCop([], [], start, new Date(Date.parse(start) + 3_600_000));
   assert.equal(empty.peak, '');
+  assert.equal(empty.latest, null);
   assert.equal(empty.gaps, '0 点没有读数');
 });
 
@@ -116,10 +120,10 @@ test('the electricity of each hour today, marked with the same hour yesterday on
 test('设备 lists the main equipment, then meters and the air, each with its state, its lead reading and what is wrong', () => {
   const view = presentDevices(plant, 'all');
   assert.deepEqual(view.filters.map((filter) => [filter.label, filter.count]), [['全部', 8], ['运行', 4], ['停机', 0], ['需关注', 0]]);
-  assert.deepEqual(view.groups.map((group) => [group.title, group.caption]), [['冷站主设备', '4 台 · 4 台运行'], ['计量和环境', '4 台 · 全部在线']]);
+  assert.deepEqual(view.groups.map((group) => [group.title, group.caption]), [['冷站主设备', '4 台，4 台运行'], ['计量和环境', '4 台，全部在线']]);
   assert.deepEqual(view.groups[0].devices[0], {
     deviceId: '018f3e00-4000-7000-8000-000000000001', unitId: view.groups[0].devices[0].unitId, name: 'CHILLER-01', status: { label: '运行', tone: 'running' },
-    value: '155.7', unit: 'kW', detail: '冷冻水出水温度 7.0 °C · 压缩机负载 72%',
+    value: '155.7', unit: 'kW', detail: '冷冻水出水温度 7.0 °C，压缩机负载 72%',
   });
   // A meter or sensor never runs; it carries a state only when something is wrong with it.
   assert.deepEqual(view.groups[1].devices.map((device) => [device.name, device.status, device.value, device.unit, device.detail]), [
@@ -153,8 +157,8 @@ test('需关注 gathers what is offline, faulty or late; a filter with nothing i
   const attention = presentDevices(bad, 'attention');
   assert.deepEqual(attention.filters.map((filter) => filter.count), [8, 3, 0, 2]);
   assert.deepEqual(attention.groups.map((group) => group.devices.map((device) => [device.name, device.status?.label, device.detail])), [[
-    ['CHILLER-01', '离线', '冷冻水出水温度 7.0 °C · 压缩机负载 72%'],
-    ['CHWP-01', '运行', '冷冻水流量 132 m³/h · 1 个读数没读到 · 读数过期'],
+    ['CHILLER-01', '离线', '冷冻水出水温度 7.0 °C，压缩机负载 72%'],
+    ['CHWP-01', '运行', '冷冻水流量 132 m³/h，1 个读数没读到，读数过期'],
   ]]);
   assert.equal(presentDevices(plant, 'stopped').empty, '没有停机的设备。');
 });
@@ -198,7 +202,7 @@ test('a device opens on its state, its two lead readings, every reading, and the
 test('the overview says in one card whether the plant runs, with its power, supply water and room temperature', () => {
   assert.deepEqual(presentPlantNow(plant), {
     status: { label: '运行中', tone: 'running', detail: '主要设备 4 / 4 台运行' },
-    summary: '4 / 4 台运行 · 8 / 8 在线',
+    summary: '4 / 4 台运行，8 / 8 在线',
     metrics: [
       { label: '功率', icon: 'zap', value: '211.9', unit: 'kW', late: false },
       { label: '供水', icon: 'thermometer', value: '7.0', unit: '°C', late: false },
@@ -230,8 +234,8 @@ test('modules wired to the gateway are neither listed nor counted', () => {
   const view = presentDevices(withModule, 'all');
   assert.equal(view.groups.some((group) => group.devices.some((device) => device.name === '温度采集模块')), false);
   assert.deepEqual(view.filters.map((filter) => [filter.label, filter.count]), [['全部', 8], ['运行', 4], ['停机', 0], ['需关注', 0]]);
-  assert.deepEqual(view.groups.map((group) => group.caption), ['4 台 · 4 台运行', '4 台 · 全部在线']);
-  assert.equal(presentPlantNow(withModule)?.summary, '4 / 4 台运行 · 8 / 8 在线');
+  assert.deepEqual(view.groups.map((group) => group.caption), ['4 台，4 台运行', '4 台，全部在线']);
+  assert.equal(presentPlantNow(withModule)?.summary, '4 / 4 台运行，8 / 8 在线');
 });
 
 // Regression (#677, 2026-10-21): a cooling tower that never reported said 在线, 没有读数 and — at once.
@@ -256,9 +260,9 @@ test('a LOW_CONFIDENCE cooling load and its COP are shown as numbers, labelled �
   }));
   const [, cooling, cop] = view.metrics;
   assert.deepEqual([cooling.value, cooling.late, cooling.lowConfidence], ['864', false, true]);
-  assert.equal(cooling.note, '低可信 · 727–1001 kW（±16%），温差相对探头误差偏小');
+  assert.equal(cooling.note, '低可信，727–1001 kW（±16%），温差相对探头误差偏小');
   assert.deepEqual([cop.value, cop.late, cop.lowConfidence], ['4.08', false, true]);
-  assert.equal(cop.note, '低可信 · 3.43–4.73（±16%）');
+  assert.equal(cop.note, '低可信，3.43–4.73（±16%）');
   assert.equal(view.copNote, '低可信的能效照常显示，不计入能效均值和诊断。');
 });
 
@@ -424,7 +428,7 @@ test('实时运行与设备页在配置水力环路和并联支路后按支路�
   assert.deepEqual(rt.branches[0].devices[2].status, { label: '全开', tone: 'running' });
 
   const grouped = presentDevices(built, 'all');
-  assert.equal(grouped.groups[0].title, '冷冻水环路 · 支路 CH-A');
+  assert.equal(grouped.groups[0].title, '冷冻水环路，支路 CH-A');
   assert.equal(grouped.groups[0].devices.length, 3);
 });
 
@@ -465,7 +469,7 @@ test('run presentation deduplicates dual-bound chillers while keeping full endpo
 
   assert.equal(base.devices.length + 2, mergedPlant.devices.length);
   assert.equal(rt.status?.detail, '主要设备 4 / 4 台运行');
-  assert.equal(overview?.summary, '4 / 4 台运行 · 10 / 10 在线');
+  assert.equal(overview?.summary, '4 / 4 台运行，10 / 10 在线');
   assert.equal(list.groups.find((g) => g.title === '冷站主设备')?.devices.length, 4);
   assert.equal(list.groups.find((g) => g.title === '计量和环境')?.devices.some((d) => d.deviceId === chwpHeaderId && d.value === '132'), true);
 });
