@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { MetricTabsChartCard, type MetricTab } from "@/components/metric-tabs-chart-card";
 import { Panel, PanelHeader, PanelLink } from "@/blocks/panel";
 import { PageSkeleton, type BigNumber } from "@/components/hvac/page-skeleton";
+import { InfoTip } from "@/components/info-tip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSiteEquipment } from "@/features/assets/use-device-names";
@@ -16,14 +17,16 @@ import { sortAlarmsForOperators } from "@/features/alarms/alarm-presentation";
 import { completeOnly, relativeChange, summaryCostBuckets } from "@/features/energy-analysis/consumption/model";
 import { useTodayAgainstYesterday } from "@/features/energy-analysis/consumption/query";
 import { formatClock, LiveIndicator } from "@/features/operations/realtime/device-presentation";
-import { coolingUncertaintyText, copUncertaintyText, equipmentStatus, type PlantReading } from "@/features/operations/realtime/plant-model";
+import { equipmentStatus } from "@/features/operations/realtime/plant-model";
 import { costsByLabel, sumCosts } from "@/features/tariff/tariff-model";
 import { useRealtimePlant } from "@/features/operations/realtime/use-realtime-plant";
+import { measuresQuery, summaryQuery } from "@/features/savings/query";
+import { monthToDate } from "@/features/savings/savings-model";
 import { sortWorkOrdersForOperators } from "@/features/work-orders/work-order-presentation";
 import { openWorkOrdersQuery } from "@/features/work-orders/work-order-queries";
 import { formatDecimal, getDateTimeFormatter } from "@/lib/operator-format";
 import { AttentionPanel, attentionLoadState, buildAttentionItems, type AttentionSources } from "./AttentionPanel";
-import { overviewStatus } from "./overview-model";
+import { monthSavings, overviewStatus } from "./overview-model";
 import { PlantNowPanel } from "./PlantNowPanel";
 import { SavingsPanel } from "./SavingsPanel";
 
@@ -48,15 +51,6 @@ function todayLabel(timeZone: string): string {
 function offsetLabel(timeZone: string): string {
   const part = getDateTimeFormatter("en-US", { timeZone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((piece) => piece.type === "timeZoneName");
   return (part?.value ?? "GMT").replace("GMT", "UTC").replace(/^UTC$/, "UTC+0");
-}
-
-/** A live reading's figure, or null when it is missing or too old to stand for "now". */
-function liveFigure(reading: PlantReading | null): string | null {
-  return reading?.state === "PRESENT" && (reading.current || reading.lowConfidence) ? reading.display : null;
-}
-
-function missingFigure(reading: PlantReading | null): string {
-  return reading?.state === "PRESENT" ? "读数过期" : "没有读数";
 }
 
 const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMetricChange }: { readonly metric: OverviewMetric; readonly onMetricChange: (metric: OverviewMetric) => void }) {
@@ -190,8 +184,9 @@ function OverviewLiveActions({ latestSampleAt, timeZone, onRefresh }: {
 
 /**
  * The overview answers one question (DESIGN.md §5.3, 态势总览): is this Site all right now, and what waits on
- * the operator? The status row and the list of things to handle carry the answer; four numbers say how the plant
- * and today's energy stand; the plant and savings sit beside the list, today's energy chart under it.
+ * the operator? The status row and the list of things to handle carry the answer; four numbers say what the
+ * Site saved this month and whether its equipment runs; the plant now and the savings measures sit beside the
+ * list, today's energy chart under it.
  */
 export function OverviewWorkspace() {
   const { site, principal } = siteRoute.useRouteContext();
@@ -207,6 +202,9 @@ export function OverviewWorkspace() {
   const alarms = useQuery({ ...activeAlarmsQuery(site.id), enabled: canListAlarms });
   const workOrders = useQuery({ ...openWorkOrdersQuery(site.id), enabled: canListWorkOrders });
   const findings = useQuery(siteFindingsQuery(site.id));
+  const month = useMemo(() => monthToDate(new Date(), site.timezone), [site.timezone]);
+  const savingsSummary = useQuery(summaryQuery(site.id, month.from, month.to));
+  const measures = useQuery(measuresQuery(site.id));
 
   const activeAlarms = useMemo(() => sortAlarmsForOperators(alarms.data?.items ?? []), [alarms.data]);
   const openOrders = useMemo(() => sortWorkOrdersForOperators(workOrders.data ?? []), [workOrders.data]);
@@ -241,33 +239,46 @@ export function OverviewWorkspace() {
     void findings.refetch();
   }, [alarms, canListAlarms, canListWorkOrders, findings, queryClient, refresh, site.id, workOrders]);
 
-  // The strip answers "how is the plant now"; today's totals belong to the energy card under the list.
+  // The strip leads with what the Site saved this month, the value the owner pays the platform for; the plant's
+  // own readings (COP, power, cooling) sit in 冷站此刻 beside the list.
   const plantStatus = equipmentStatus(plant);
-  const today = comparison.data?.today ?? null;
-  const idle = plantStatus.running === 0 && registry.status === "success";
+  const saved = monthSavings({
+    pending: savingsSummary.isPending || measures.isPending,
+    failed: savingsSummary.isError || measures.isError,
+    totals: savingsSummary.data?.totals,
+    reporting: measures.data?.filter((measure) => measure.status === "IMPLEMENTED") ?? [],
+  });
+  const verified = saved.state === "verified" ? saved : null;
+  const savingsGap = saved.state === "verified" ? undefined : saved.state === "pending" ? saved.reason : "暂无";
   const metrics: BigNumber[] = [
     {
-      key: "cop",
-      label: "冷站 COP · 此刻",
-      value: plant.plantCop === null ? null : formatDecimal(plant.plantCop, 2),
-      missingReason: idle ? "冷站没有在运行" : "功率或制冷量读数不全",
-      compare: copUncertaintyText(plant) ?? (today?.cop != null ? `今日综合 ${formatDecimal(today.cop, 2)}` : undefined),
+      key: "saved-cost",
+      label: "本月节省电费",
+      value: verified ? formatDecimal(verified.avoidedCost, 0) : null,
+      unit: "元",
+      missingReason: saved.state === "verified" ? undefined : saved.reason,
+      compare: verified ? (
+        <span className="inline-flex items-center gap-1">
+          {verified.unpricedHours > 0 ? `已核实 ${verified.days} 天，${verified.unpricedHours} 小时没有电价未计入` : `已核实 ${verified.days} 天`}
+          <InfoTip>只统计已登记、已核实的节能措施：节电量 = 不采取措施时预计的用电（按实际供冷量调整）− 实际用电</InfoTip>
+        </span>
+      ) : undefined,
     },
     {
-      key: "power",
-      label: "冷站功率 · 此刻",
-      value: liveFigure(plant.totalPower),
-      unit: plant.totalPower?.unit ?? "kW",
-      missingReason: missingFigure(plant.totalPower),
-      ...(today?.electricityKWh != null ? { compare: `今日用电 ${formatDecimal(today.electricityKWh, 1)} kWh` } : {}),
+      key: "saved-energy",
+      label: "本月节电",
+      value: verified ? formatDecimal(verified.avoidedKWh, 0) : null,
+      unit: "kWh",
+      missingReason: savingsGap,
+      compare: verified ? "比不采取措施少用的电" : undefined,
     },
     {
-      key: "cooling",
-      label: "瞬时制冷量 · 此刻",
-      value: liveFigure(plant.coolingCapacity),
-      unit: plant.coolingCapacity?.unit ?? "kW",
-      missingReason: missingFigure(plant.coolingCapacity),
-      compare: coolingUncertaintyText(plant.coolingCapacity) ?? (today?.coolingKWh != null ? `今日供冷 ${formatDecimal(today.coolingKWh, 1)} kWh` : undefined),
+      key: "saving-rate",
+      label: "节电率",
+      value: verified?.rate != null ? formatDecimal(verified.rate * 100, 1) : null,
+      unit: "%",
+      missingReason: verified ? "冷站本月没有用电记录" : savingsGap,
+      compare: verified ? "占不采取措施时用电的比例" : undefined,
     },
     {
       key: "equipment",
@@ -303,7 +314,7 @@ export function OverviewWorkspace() {
       )}
       aside={(
         <>
-          <PlantNowPanel plant={plant} registryState={registry.status} siteId={site.id} timeZone={site.timezone} />
+          <PlantNowPanel plant={plant} registryState={registry.status} today={comparison.data?.today ?? null} siteId={site.id} timeZone={site.timezone} />
           <SavingsPanel siteId={site.id} timeZone={site.timezone} />
         </>
       )}
