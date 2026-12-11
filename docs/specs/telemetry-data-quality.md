@@ -34,6 +34,7 @@
 
 - 「数据不可信」（`data-quality/suspect/<device>/<point>`）：健康原因包含超出量程、跳变、异常值、采集源不可信或计算输入不可信并持续 `durationSeconds`（松雅轩 300 秒）触发；`temperature-uid20/t16`、`t18` 为「严重」，其余为「警告」，派生计算设备跳过不发。当非派生设备上具备至少 1 个其余仍可信的点位时才报单点；当全设备（>= 2 个受监点位）同时不可信时，自动收口并静音。
 - 「整台采集异常」（`device-untrusted/<device>`，根因告警，`MAJOR`，#749）：当非派生设备的全部受监点位同时处于不可信状态（`OUT_OF_RANGE` / `SENTINEL` / `SOURCE_UNTRUSTED`）持续 180 秒，只发这一条整机根因告警，说明并替代同设备被暂抑的多条点位与下游规则；任一点位恢复可信即清除。
+- 「探头离线」（`probe-offline/<statusDevice>/statusN`，规则文件的 `probeOffline`）：集中器把无线探头通道 N 报为 `OFFLINE` 持续 `durationSeconds`（松雅轩 600 秒）即报「××探头离线」，通道报回 `ONLINE` 自动恢复；每个启用的 `statusN` 一条，对应的 `<temperatureDevice>/tN` 在通道离线期间不再报「数据不可信」，同一次掉线只报一条。
 - 「读数长时间没有更新」（`readings-not-updated/<device>`）：各传感器叶子条件要求不存在不可信故障原因，不再因单个通道 `OUT_OF_RANGE` 拒收就额外报一次全设备未更新。
 - 「卡住」（`data-quality/flat-running` / `flat` / `readings-flat`）：全部使用 `VALID_ONLY` 质量策略，叠加 `flatlineStabilizeSeconds` 持续门控，机组全部停机或读数恢复变化即自动恢复。
 

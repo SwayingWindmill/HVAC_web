@@ -36,7 +36,7 @@
     "libs/edgecontrol/opcua_codec.go": 1177,
     "libs/edgetunnel/tunnel.go": 1450,
     "libs/mqttclient/shared_session.go": 816,
-    "modules/alarm/pkg/alarmrules/rules.go": 1750,
+    "modules/alarm/pkg/alarmrules/rules.go": 1710,
     "modules/alarm/pkg/alarmservice/action_outbox.go": 1322,
     "modules/alarm/pkg/alarmservice/edge_alarm_events.go": 821,
     "modules/alarm/pkg/alarmservice/evaluator.go": 1812,

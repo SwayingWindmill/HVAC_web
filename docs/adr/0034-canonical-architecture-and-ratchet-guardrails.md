@@ -26,7 +26,7 @@
    - **双向零松弛基线**：`scripts/javascript-tooling-baseline.json` 将脚本遗留 JS 文件数与字节上限从 `47` 个 / `747,562` 字节收紧并锁定至 `24` 个 / `355,944` 字节（同时拒绝增长与未同步基线的滞后松弛）。
 
 4. **机器可执行防回归门禁总览（Enforceable Architecture）**
-   - `npm run repo:check`：校验 `go1.27.4` 的 `gofmt`、`go.work` 双模块清单、`.agents/skills` ↔ `.claude/skills` 逐字节镜像、Compose 回环端口绑定、`docs/HANDOFF.md` 字节预算、JavaScript 遗留棘轮、`go-file-lines-baseline.json`（新增文件 `<= 800` 行）、`go-test-sleep-baseline.json`（测试休眠 `<= 55` 处）及 `changelog.d` 规范。
+   - `npm run repo:check`：校验 `go1.27.5` 的 `gofmt`、`go.work` 双模块清单、`.agents/skills` ↔ `.claude/skills` 逐字节镜像、Compose 回环端口绑定、`docs/HANDOFF.md` 字节预算、JavaScript 遗留棘轮、`go-file-lines-baseline.json`（新增文件 `<= 800` 行）、`go-test-sleep-baseline.json`（测试休眠 `<= 55` 处）及 `changelog.d` 规范。
    - `npm run ownership:check`：校验数据库单写者归属、Go 纵向分层 DAG、高风险服务禁用裸 `map[string]any` 以及全仓禁用局部 `newUUIDv7` 包装。
    - `npm run design:check`：校验 Web 4 层零环 DAG、shadcn/组件原语规范、`shadcn-cli.ts` 样式版本一致、单文件 `<= 600` 行及 `as` 断言棘轮。
    - 专项静态与形式化门禁：`npm run typecheck:scripts`、`npm run clickhouse:sql:check`、`npm run command:formal`、`npm run operations-agent-service:check`（内含 `boundaries` 边界检查）、`npm run go:lint`、`npm run security:go-vuln`。
