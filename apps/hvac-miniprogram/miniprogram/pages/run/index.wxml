@@ -8,6 +8,7 @@
   <view class="segments" aria-role="tablist" aria-label="运行">
     <view class="segment hit {{segment === 'realtime' ? 'segment-on' : ''}}" data-segment="realtime" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'realtime'}}">实时</view>
     <view class="segment hit {{segment === 'devices' ? 'segment-on' : ''}}" data-segment="devices" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'devices'}}">设备<text wx:if="{{deviceCount}}" class="segment-count">{{deviceCount}}</text></view>
+    <view wx:if="{{probes}}" class="segment hit {{segment === 'probes' ? 'segment-on' : ''}}" data-segment="probes" bindtap="chooseSegment" aria-role="tab" aria-selected="{{segment === 'probes'}}">探头<text class="segment-count">{{probes.total}}</text></view>
   </view>
 
   <block wx:if="{{loading}}"><template is="skeleton-run" /></block>
@@ -111,6 +112,41 @@
           </block>
         </view>
       </block>
+    </block>
+
+    <!-- 探头：无线温度探头谁在报、谁没声了；离线的排最前，写明多久没报。 -->
+    <block wx:elif="{{segment === 'probes' && probes}}">
+      <view class="card card-pad probe-summary" aria-label="探头在线情况">
+        <view><text class="probe-online num">{{probes.onlineCount}}</text><text class="probe-total num"> / {{probes.total}} 在线</text></view>
+        <text class="caption">探头每分钟报一次<block wx:if="{{updatedAt}}"> · 数据 {{updatedAt}}</block></text>
+      </view>
+
+      <view wx:if="{{probes.quiet.length}}" class="group">
+        <view class="group-head"><text class="group-title">离线</text><text class="caption num">{{probes.quiet.length}}</text></view>
+        <view class="card">
+          <view wx:for="{{probes.quiet}}" wx:key="channel" class="device">
+            <view class="dot dot-offline" aria-hidden="true" />
+            <view class="device-main">
+              <text class="device-name">{{item.name}}</text>
+              <text class="caption probe-quiet">{{item.detail}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{probes.online.length}}" class="group">
+        <view class="group-head"><text class="group-title">在线</text><text class="caption num">{{probes.online.length}}</text></view>
+        <view class="card">
+          <view wx:for="{{probes.online}}" wx:key="channel" class="device">
+            <view class="dot dot-running" aria-hidden="true" />
+            <view class="device-main">
+              <text class="device-name">{{item.name}}</text>
+              <text class="caption {{item.weak ? 'probe-weak' : ''}}">{{item.detail}}</text>
+            </view>
+            <view class="device-value num">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
+          </view>
+        </view>
+      </view>
     </block>
 
     <block wx:else>

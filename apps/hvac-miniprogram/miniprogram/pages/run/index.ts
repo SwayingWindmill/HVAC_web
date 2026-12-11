@@ -33,6 +33,7 @@ import { loadPlant, loadSiteAssetModel, type RawSiteAssetModel } from '../../lib
 import { gateway, registerSignOutHandler, requireSession } from '../../lib/platform';
 import { whileShown } from '../../lib/refresh';
 import { navTop } from '../../lib/chrome';
+import { findProbes, loadLastHeard, presentProbes, type LastHeard, type Probe } from '../../lib/probes';
 import { hourlyCop, presentChillers, presentDevices, presentPlantChips, presentRealtime, type DeviceFilter } from '../../lib/run';
 import {
   parseSiteControlTargets,
@@ -70,6 +71,9 @@ const stopHold = () => {
   holdTimer = null;
 };
 let controlCells: Readonly<Record<string, DeviceControlCell>> = {};
+// When each quiet probe last read well: re-read only when which probes are quiet changes, or after 10 minutes.
+const LAST_HEARD_TTL_MS = 600_000;
+let lastHeard: { readonly key: string; readonly at: number; readonly value: LastHeard } | null = null;
 
 function stopCommandPolling(): void {
   if (activePolling !== null) {
@@ -90,11 +94,12 @@ registerSignOutHandler(() => {
   principalCache = null;
   currentSiteRef = null;
   controlCells = {};
+  lastHeard = null;
   stopCommandPolling();
 });
 
 type Chart = ReturnType<typeof hourlyCop>;
-type Segment = 'realtime' | 'devices';
+type Segment = 'realtime' | 'devices' | 'probes';
 
 interface SettingSheetState {
   readonly assetId: string;
@@ -213,6 +218,7 @@ Page({
     realtime: null as ReturnType<typeof presentRealtime> | null,
     devices: null as ReturnType<typeof presentDevices> | null,
     deviceCount: 0,
+    probes: null as ReturnType<typeof presentProbes> | null,
     showControlSegment: false,
     controlTargetCount: 0,
     controlView: null as SiteControlViewModel | null,
@@ -280,7 +286,7 @@ Page({
       controlCells = {};
       this.setData({
         loading: true, noSite: false, failed: false, refreshError: '', siteName: '', updatedAt: '',
-        realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+        realtime: null, devices: null, deviceCount: 0, probes: null, showControlSegment: false, controlTargetCount: 0,
         controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
       });
     }
@@ -296,7 +302,7 @@ Page({
         controlTargets = [];
         this.setData({
           loading: false, noSite: true, failed: false, refreshError: '', siteName: '', updatedAt: '',
-          realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+          realtime: null, devices: null, deviceCount: 0, probes: null, showControlSegment: false, controlTargetCount: 0,
           controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
         });
         return;
@@ -309,7 +315,7 @@ Page({
         controlCells = {};
         this.setData({
           loading: true, noSite: false, failed: false, refreshError: '', siteName: site.displayName, updatedAt: '',
-          realtime: null, devices: null, deviceCount: 0, showControlSegment: false, controlTargetCount: 0,
+          realtime: null, devices: null, deviceCount: 0, probes: null, showControlSegment: false, controlTargetCount: 0,
           controlView: null, unitTiles: [], deviceGroups: [], extraControls: [], chart: null, chartNote: '', autoLeaseBanner: null,
         });
       }
@@ -358,6 +364,9 @@ Page({
       const listedIds = new Set(presentDevices(plant, 'all').groups.flatMap((group) => group.devices.flatMap((device) => [device.deviceId, `asset:${device.unitId}`])));
 
       const activeCommand = openCommands[0] ? presentCommandStatus(openCommands[0]) : null;
+      const probes = findProbes(plant);
+      const quietKey = `${site.id}:${probes.filter((probe) => probe.state !== 'online').map((probe) => probe.channel).join(',')}`;
+      const heard = lastHeard !== null && lastHeard.key === quietKey ? lastHeard.value : {};
       this.setData({
         siteName: site.displayName,
         updatedAt: plant.latestSampleAt !== null && start !== null ? siteClock(plant.latestSampleAt, start) : '',
@@ -373,6 +382,8 @@ Page({
         deviceGroups: withControls(devices.groups, controlCells),
         extraControls: unlistedControlRows(controlView, listedIds),
         deviceCount: devices.filters[0].count,
+        probes: probes.length > 0 ? presentProbes(probes, heard, now) : null,
+        ...(probes.length === 0 && this.data.segment === 'probes' ? { segment: 'realtime' as Segment } : {}),
         showControlSegment,
         controlTargetCount: controlTargets.length,
         controlView,
@@ -383,6 +394,7 @@ Page({
         chartNote: note,
         autoLeaseBanner: presentAutoControlLease(leaseState, now, site.timezone),
       });
+      void this.readLastHeard(site, probes, quietKey, now, generation);
     } catch {
       if (generation !== pageGeneration) return;
       if (this.data.realtime !== null) {
@@ -390,6 +402,21 @@ Page({
         return;
       }
       this.setData({ loading: false, failed: true, refreshError: '' });
+    }
+  },
+
+  /** When the quiet probes last read well, read once per change in which are quiet (or every 10 minutes). */
+  async readLastHeard(site: Site, probes: readonly Probe[], key: string, now: Date, generation: number) {
+    if (!probes.some((probe) => probe.state !== 'online')) return;
+    if (lastHeard !== null && lastHeard.key === key && now.getTime() - lastHeard.at < LAST_HEARD_TTL_MS) return;
+    try {
+      const value = await loadLastHeard(gateway, site, probes, now);
+      if (generation !== pageGeneration || site.id !== lastSiteId) return;
+      lastHeard = { key, at: now.getTime(), value };
+      // A refresh may have landed while history was read: show its probes, not the ones asked about.
+      if (plant !== null) this.setData({ probes: presentProbes(findProbes(plant), value, new Date()) });
+    } catch {
+      // Without history a quiet probe still shows as 离线, only without how long.
     }
   },
 
