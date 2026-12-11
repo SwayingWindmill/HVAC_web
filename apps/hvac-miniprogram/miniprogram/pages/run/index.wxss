@@ -861,3 +861,27 @@ button.stepper-btn::after {
   min-height: 44px;
   padding-left: 58px;
 }
+
+/* 探头：一个大数说几个在线，离线的写明多久没报。 */
+.probe-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.probe-online {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.probe-total {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--secondary-foreground);
+}
+
+.probe-quiet,
+.probe-weak {
+  color: var(--warning-text);
+}
