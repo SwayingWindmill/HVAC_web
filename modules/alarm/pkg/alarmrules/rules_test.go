@@ -51,8 +51,9 @@ func TestSongyaxuanRulesCompileToValidPoliciesOverActivePoints(t *testing.T) {
 	// Plant rules (5 including chiller-leaving-low), 网关上报中断, 13 critical-point reading-gap
 	// rules (#796/#798), 12 device readings-not-updated rules (excluding cooling derive btu-calc),
 	// non-derived point data-quality rules, device-untrusted/temperature-uid20 root cause, 15 active
-	// physics checks (excluding derived btu-chw-direction alarm), and 5 probe-offset rules.
-	if len(byTitle) != 116 {
+	// physics checks (excluding derived btu-chw-direction alarm), 5 probe-offset rules and 22
+	// probe-offline rules (one per active concentrator channel status).
+	if len(byTitle) != 138 {
 		t.Fatalf("got %d rules: %v", len(byTitle), keys(byTitle))
 	}
 
@@ -778,6 +779,7 @@ func TestSongyaxuanHistoricalIncidentsFirstPrinciples(t *testing.T) {
 	}
 
 	const uid20 = "01a14000-4000-7000-8000-000000000001"
+	const probeStatus = "01a14000-4000-7000-8000-000000000020"
 	start := time.Date(2026, 11, 16, 0, 5, 0, 0, time.UTC)
 
 	deviceRoot := byAlarmType["device-untrusted/temperature-uid20"]
@@ -841,6 +843,11 @@ func TestSongyaxuanHistoricalIncidentsFirstPrinciples(t *testing.T) {
 			} else {
 				facts[key] = alarmservice.NumberInput(key, 24.5, "GOOD", observed)
 			}
+		}
+		// The probe itself still reports: the doubt is the reading's, not a dropped probe.
+		for _, channel := range []string{"12", "16", "18"} {
+			key := probeStatus + "/status" + channel
+			facts[key] = alarmservice.StringInput(key, "ONLINE", "GOOD", observed)
 		}
 		return facts
 	}
@@ -1246,5 +1253,89 @@ func TestTemplateAndDependencyValidationErrors(t *testing.T) {
 		},
 	}); err == nil || !strings.Contains(err.Error(), "linkage depth") {
 		t.Fatalf("expected max linkage hops error, got %v", err)
+	}
+}
+
+// 2026-12-11: 宴会厅's probe (channel 54) drops off the concentrator, which reports it OFFLINE and its
+// temperature as 0 of untrusted source. It raises one 宴会厅室内探头离线 after 10 minutes and no
+// 数据不可信 beside it, and clears once the channel reads ONLINE again.
+func TestSongyaxuanOfflineProbeRaisesProbeOfflineNotSuspect(t *testing.T) {
+	compiled, err := Load(songyaxuanRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byAlarmType := map[string]alarmservice.AlarmPolicyRevision{}
+	offline := 0
+	for _, item := range compiled.Policies {
+		policy := item.Policy
+		policy.PolicyRevisionID, policy.Revision = "01a14000-7a00-7000-8000-000000000001", 1
+		policy.Digest, _ = alarmservice.AlarmPolicyDigest(policy)
+		byAlarmType[policy.AlarmType] = policy
+		if strings.HasPrefix(policy.AlarmType, "probe-offline/") {
+			offline++
+		}
+	}
+	if offline != 22 {
+		t.Fatalf("want one probe-offline rule per active channel (1–19, 53–55), got %d", offline)
+	}
+	for _, inactive := range []string{"status20", "status51"} {
+		if _, ok := byAlarmType["probe-offline/temperature-status-uid20/"+inactive]; ok {
+			t.Fatalf("inactive channel %s got a probe-offline rule", inactive)
+		}
+	}
+
+	const temperature = "01a14000-4000-7000-8000-000000000001/t54"
+	const status = "01a14000-4000-7000-8000-000000000020/status54"
+	probe := byAlarmType["probe-offline/temperature-status-uid20/status54"]
+	if probe.Title != "宴会厅室内探头离线" || probe.Severity != "WARNING" || probe.DurationSeconds != 600 {
+		t.Fatalf("probe-offline rule for channel 54: %#v", probe)
+	}
+	if !strings.Contains(probe.Summary, "通道 54") || !strings.Contains(probe.Summary, "连续 10 分钟") || strings.Contains(probe.Title+probe.Summary, "{") {
+		t.Fatalf("probe-offline rule is not said plainly: %q", probe.Summary)
+	}
+	suspect := byAlarmType["data-quality/suspect/temperature-uid20/t54"]
+
+	start := time.Date(2026, 12, 11, 5, 20, 0, 0, time.UTC)
+	// Every reading the two rules look at: the other channels healthy, channel 54 as stated.
+	facts := func(at time.Time, state string, untrusted bool) map[string]alarmservice.InputFact {
+		observed := at.Format(time.RFC3339Nano)
+		all := map[string]alarmservice.InputFact{}
+		for _, key := range append(uniqueInputs(suspect.Raise), uniqueInputs(probe.Raise)...) {
+			if strings.Contains(key, "/status") {
+				all[key] = alarmservice.StringInput(key, "ONLINE", "GOOD", observed)
+			} else {
+				all[key] = alarmservice.NumberInput(key, 24.5, "GOOD", observed)
+			}
+		}
+		if untrusted {
+			reading := alarmservice.NumberInput(temperature, 0, "PARTIAL", observed)
+			reading.HealthReasons = []string{"SOURCE_UNTRUSTED"}
+			all[temperature] = reading
+		}
+		all[status] = alarmservice.StringInput(status, state, "GOOD", observed)
+		return all
+	}
+	dropped := func(at time.Time) map[string]alarmservice.InputFact { return facts(at, "OFFLINE", true) }
+
+	p0 := evaluate(t, probe, "p-0", dropped(start), alarmservice.AlarmEvaluationState{}, start)
+	if p0.Effect != alarmservice.EvaluationEffectNone {
+		t.Fatalf("probe-offline raised before 10 minutes: %#v", p0)
+	}
+	p1 := evaluate(t, probe, "p-1", dropped(start.Add(10*time.Minute)), p0.State, start.Add(10*time.Minute))
+	if p1.Effect != alarmservice.EvaluationEffectPublish {
+		t.Fatalf("10 minutes OFFLINE did not raise probe-offline: %#v", p1)
+	}
+	s0 := evaluate(t, suspect, "s-0", dropped(start), alarmservice.AlarmEvaluationState{}, start)
+	if s1 := evaluate(t, suspect, "s-1", dropped(start.Add(10*time.Minute)), s0.State, start.Add(10*time.Minute)); s1.Effect != alarmservice.EvaluationEffectNone || s1.Status == "INDETERMINATE" {
+		t.Fatalf("an offline probe also raised 数据不可信, or was not judged: %#v", s1)
+	}
+	// The same untrusted reading from a probe that still reports is the reading's own doubt.
+	u0 := evaluate(t, suspect, "u-0", facts(start, "ONLINE", true), alarmservice.AlarmEvaluationState{}, start)
+	if u1 := evaluate(t, suspect, "u-1", facts(start.Add(5*time.Minute), "ONLINE", true), u0.State, start.Add(5*time.Minute)); u1.Effect != alarmservice.EvaluationEffectPublish {
+		t.Fatalf("an untrusted reading from an online probe did not raise 数据不可信: %#v", u1)
+	}
+	back := start.Add(11 * time.Minute)
+	if cleared := evaluate(t, probe, "p-2", facts(back, "ONLINE", false), active(p1.State), back); cleared.Effect != alarmservice.EvaluationEffectClear {
+		t.Fatalf("the probe reporting again did not clear probe-offline: %#v", cleared)
 	}
 }

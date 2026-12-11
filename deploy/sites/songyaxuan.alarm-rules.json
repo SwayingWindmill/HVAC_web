@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "松雅轩的告警规则（#609）。读数写成「设备代码/点位代码」，代码见 songyaxuan.site.json。发布：modules/alarm/cmd/alarm-rules。供水温度看冷量计的总管供水，各台运行机组另有蒸发出水低温防冻保护（chiller-leaving-low）。2026-11-10 按现场手绘点位表接回四台机组的冷凝出水温度，冷却水出水过高改为看四台；房间没有温度探头（通道 15 测的是室外），去掉了房间温度过高。数据质量告警配合连续持续时间防抖（suspect 300 秒）与整台设备不可信聚合（deviceUntrusted 180 秒）：超量程、跳变、异常占位值、采集源不可信和供冷量输入不可信为「警告」（总供回水温度为「严重」）；卡住在对应机组运行时用更短的时限，停机时用更长的时限，严重程度都是「警告」。物理检查的告警由站点文件的 physicsChecks 编译（不再为 btu-chw-direction 单独发告警）。供回水探头零点告警由站点文件的 probePairs 编译。站点文件标了 critical 的关键点位按 readingGaps 每个点位编一条重要级的「读数中断」，其余设备自己的启用点位按设备合成「读数长时间没有更新」（复制来的点位不重复算，#796）。",
+  "note": "松雅轩的告警规则（#609）。读数写成「设备代码/点位代码」，代码见 songyaxuan.site.json。发布：modules/alarm/cmd/alarm-rules。供水温度看冷量计的总管供水，各台运行机组另有蒸发出水低温防冻保护（chiller-leaving-low）。2026-11-10 按现场手绘点位表接回四台机组的冷凝出水温度，冷却水出水过高改为看四台；房间没有温度探头（通道 15 测的是室外），去掉了房间温度过高。数据质量告警配合连续持续时间防抖（suspect 300 秒）与整台设备不可信聚合（deviceUntrusted 180 秒）：超量程、跳变、异常占位值、采集源不可信和供冷量输入不可信为「警告」；无线探头离线（集中器通道状态 OFFLINE 连续 10 分钟）单独报「××探头离线」，这期间该探头温度的「数据不可信」不再重复报（总供回水温度为「严重」）；卡住在对应机组运行时用更短的时限，停机时用更长的时限，严重程度都是「警告」。物理检查的告警由站点文件的 physicsChecks 编译（不再为 btu-chw-direction 单独发告警）。供回水探头零点告警由站点文件的 probePairs 编译。站点文件标了 critical 的关键点位按 readingGaps 每个点位编一条重要级的「读数中断」，其余设备自己的启用点位按设备合成「读数长时间没有更新」（复制来的点位不重复算，#796）。",
   "siteFile": "songyaxuan.site.json",
   "rules": [
     {
@@ -343,6 +343,14 @@
     "durationSeconds": 180,
     "minPoints": 2,
     "reasons": ["OUT_OF_RANGE", "SENTINEL", "SOURCE_UNTRUSTED"]
+  },
+  "probeOffline": {
+    "statusDevice": "temperature-status-uid20",
+    "temperatureDevice": "temperature-uid20",
+    "title": "{probe}探头离线",
+    "summary": "{probe}的无线温度探头（通道 {channel}）连续 {minutes} 分钟没有报数，集中器标为离线，这期间它的温度不可用。多半是电池没电、信号太弱或和集中器的配对掉了，请到现场查看探头。探头重新报数后自动恢复。",
+    "severity": "WARNING",
+    "durationSeconds": 600
   },
   "reportsInterrupted": {
     "title": "网关上报中断",
