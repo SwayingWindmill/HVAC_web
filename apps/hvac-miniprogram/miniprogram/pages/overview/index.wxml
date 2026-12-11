@@ -1,123 +1,130 @@
+<import src="../../templates/skeleton.wxml" />
 <import src="../../templates/hour-chart.wxml" />
 <view class="screen with-tab-bar">
-  <view wx:if="{{siteName}}" class="site-row">
-    <view class="site-pill" bindtap="openSites" aria-role="button" aria-label="切换站点，现在是{{siteName}}">{{siteName}}<image class="chevron" src="/assets/chevron-down.svg" aria-hidden="true" /></view>
-    <text class="caption">数据 <text class="mono">{{updatedAt}}</text></text>
+  <view class="title-row" style="padding-top: {{navTop}}px">
+    <text class="large-title">总览</text>
+    <view wx:if="{{siteName}}" class="site-pill pressable" bindtap="openSites" aria-role="button" aria-label="切换站点，现在是{{siteName}}">{{siteName}}<image class="chevron" src="/assets/chevron-down.svg" aria-hidden="true" /></view>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <block wx:if="{{loading}}"><template is="skeleton-overview" /></block>
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <view wx:elif="{{failed}}" class="state">站点列表暂时读不到，下拉刷新再试。</view>
   <block wx:elif="{{view}}">
     <view wx:if="{{refreshError}}" class="stale-banner" role="status">{{refreshError}}</view>
-    <view class="card hero" aria-label="本月节省">
-      <view class="hero-label">
-        <image class="leaf" src="/assets/leaf.svg" mode="aspectFit" aria-hidden="true" />
-        <text>本月节省</text>
-      </view>
-      <view class="hero-amount {{view.savings.amount === '—' ? 'hero-empty' : ''}}">{{view.savings.amount}}</view>
-      <view class="hero-detail">{{view.savings.detail}}</view>
-      <view wx:if="{{view.savings.hint}}" class="hero-hint">{{view.savings.hint}}</view>
-    </view>
 
-    <view wx:if="{{view.savings.measures.length}}" class="card">
-      <view class="card-pad card-title">在统计的节能措施</view>
-      <view wx:for="{{view.savings.measures}}" wx:key="id" class="measure">
-        <view class="measure-line">
-          <text class="measure-name">{{item.name}}</text>
-          <text class="measure-amount">{{item.amount}}</text>
+    <!-- 主角：本月已省的圆环（照「健身」的活动圆环），黑色刻度是今天。 -->
+    <view class="ring-hero" aria-label="本月已省 {{ring.amount}}{{ring.target ? '，' + ring.target : ''}}。{{ring.line}}">
+      <view class="ring {{ring.amount === '—' ? 'ring-compact' : ''}}" style="background: conic-gradient(#34c759 0deg {{ring.fill}}deg, #e3f6e8 {{ring.fill}}deg 360deg)">
+        <view wx:if="{{ring.fill > 0}}" class="ring-cap" aria-hidden="true" />
+        <view wx:if="{{ring.fill > 0}}" class="ring-turn" style="transform: rotate({{ring.fill}}deg)" aria-hidden="true"><view class="ring-cap" /></view>
+        <view wx:if="{{ring.today !== null}}" class="ring-turn" style="transform: rotate({{ring.today}}deg)" aria-hidden="true"><view class="ring-tick" /></view>
+        <view class="ring-hole">
+          <text class="ring-label">本月已省</text>
+          <text class="ring-amount num {{ring.amount === '—' ? 'ring-empty' : ''}}">{{ring.amount}}</text>
+          <text wx:if="{{ring.target}}" class="ring-target" bindtap="editGoal">{{ring.target}}</text>
         </view>
-        <text class="caption">{{item.detail}}</text>
       </view>
+      <view wx:if="{{ring.line}}" class="ring-line ring-line-{{ring.tone}}">
+        <image wx:if="{{ring.tone === 'good'}}" class="ring-line-icon" src="/assets/icon/circle-check-fill.svg" aria-hidden="true" />
+        <text>{{ring.line}}</text>
+      </view>
+      <text wx:if="{{view.savings.hint}}" class="caption ring-hint">{{view.savings.hint}}</text>
+      <text wx:if="{{!goal && ring.amount !== '—'}}" class="ring-set" bindtap="editGoal" aria-role="button">设一个本月目标</text>
     </view>
 
-    <view class="card card-pad suggest" aria-label="还能再省">
-      <text class="suggest-label">还能再省</text>
-      <text class="suggest-title">{{view.recommendation.title}}</text>
-      <view wx:if="{{view.recommendation.detail}}" class="suggest-detail">
-        <text wx:if="{{view.recommendation.risk}}" class="badge badge-{{view.recommendation.risk.tone}}">{{view.recommendation.risk.text}}</text>
-        <text class="caption">{{view.recommendation.detail}}</text>
+    <!-- 第二层只放一件最该做的事。 -->
+    <view wx:if="{{!view.recommendation.empty}}" class="card suggest pressable" bindtap="openRun" aria-role="link" aria-label="还能再省：{{view.recommendation.title}}">
+      <view class="suggest-icon" aria-hidden="true"><image class="suggest-glyph" src="/assets/icon/thermometer-white.svg" /></view>
+      <view class="suggest-main">
+        <text class="suggest-title">{{view.recommendation.title}}</text>
+        <view wx:if="{{view.recommendation.detail}}" class="suggest-detail">
+          <text wx:if="{{view.recommendation.risk}}" class="badge badge-{{view.recommendation.risk.tone}}">{{view.recommendation.risk.text}}</text>
+          <text class="caption">{{view.recommendation.detail}}</text>
+        </view>
       </view>
+      <text class="suggest-go">查看</text>
     </view>
 
-    <view class="card card-pad energy" aria-label="今天用能">
-      <view class="energy-head">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/zap.svg" aria-hidden="true" /><text>今天用能</text></view>
-        <text class="caption">较昨天同时段</text>
+    <!-- 今天（照「健康」的图表卡）：两个大数、一句结论、一张图；昨天的同一小时是灰柱垫在后面。 -->
+    <text class="group-label">今天</text>
+    <view class="card card-pad today" aria-label="今天用电">
+      <view class="today-head">
+        <view class="today-title"><image class="today-icon" src="/assets/icon/chart-column-blue.svg" aria-hidden="true" /><text>用电</text></view>
+        <text wx:if="{{updatedAt}}" class="caption">{{updatedAt}}</text>
       </view>
-      <view wx:if="{{view.energy.note}}" class="caption">{{view.energy.note}}</view>
+      <text wx:if="{{view.energy.note}}" class="caption">{{view.energy.note}}</text>
       <block wx:else>
-        <view class="metrics">
-          <view wx:for="{{view.energy.metrics}}" wx:key="label" class="metric">
-            <view class="caption titled"><image wx:if="{{item.icon}}" class="caption-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
-            <view class="metric-value">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text></view>
-            <text wx:if="{{item.badge}}" class="badge badge-{{item.badge.tone}}">{{item.badge.text}}</text>
+        <view class="today-pair">
+          <view wx:for="{{view.energy.headline}}" wx:key="label" class="today-cell">
+            <text class="today-k">{{item.label}}</text>
+            <view class="today-n num">{{item.value}}<text wx:if="{{item.unit}}" class="today-u">{{item.unit}}</text></view>
           </view>
         </view>
-        <view wx:if="{{charts}}" class="chart" aria-label="今天每小时用电">
+        <text wx:if="{{view.energy.summary}}" class="today-sum today-sum-{{view.energy.summary.tone}}">{{view.energy.summary.text}}</text>
+        <view wx:if="{{charts}}" class="today-chart" aria-label="今天每小时用电，灰色是昨天同一小时">
           <template is="hour-compare-chart" data="{{...charts.electricity}}" />
-          <view class="legend">
-            <view class="legend-item"><view class="swatch swatch-value" />今天每小时用电（kWh）</view>
-            <view wx:if="{{charts.electricity.compared}}" class="legend-item"><view class="swatch swatch-mark" />昨天同一小时</view>
-            <view wx:if="{{charts.electricity.gaps}}" class="legend-item"><view class="swatch swatch-missing" />{{charts.electricity.gaps}}</view>
-          </view>
+          <text class="caption">蓝色是今天，灰色是昨天同一小时{{charts.electricity.gaps ? '；' + charts.electricity.gaps : ''}}</text>
         </view>
       </block>
     </view>
 
-    <view wx:if="{{plant.failed}}" class="card card-pad caption">冷站的实时读数暂时读不到，下拉刷新再试。</view>
-    <view wx:elif="{{plant.now}}" class="card card-pad now" bindtap="openRun" aria-role="link" aria-label="冷站现在，打开运行">
-      <view class="now-head">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/fan.svg" aria-hidden="true" /><text>冷站现在</text></view>
-        <text class="caption">实时运行 ›</text>
+    <!-- 冷站：设置式分组列表，一行一件事，点开去运行或告警。 -->
+    <text class="group-label">冷站</text>
+    <view class="card list">
+      <view wx:if="{{plant.failed}}" class="list-row">
+        <view class="list-icon list-icon-gray"><image src="/assets/icon/fan-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>冷站</text><text class="caption">实时读数暂时读不到，下拉刷新再试</text></view>
       </view>
-      <view class="now-status">
-        <block wx:if="{{plant.now.status}}">
-          <view class="dot dot-{{plant.now.status.tone}}" aria-hidden="true" />
-          <text class="now-label">{{plant.now.status.label}}</text>
-        </block>
-        <text class="caption">{{plant.now.summary}}</text>
+      <view wx:elif="{{plant.now}}" class="list-row pressable" bindtap="openRun" aria-role="link">
+        <view class="list-icon {{plant.now.status.tone === 'running' ? 'list-icon-green' : 'list-icon-gray'}}"><image src="/assets/icon/fan-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>冷站</text><text class="caption">{{plant.now.summary}}</text></view>
+        <text wx:if="{{plant.now.status}}" class="list-value">{{plant.now.status.label}}</text>
+        <image class="list-chevron" src="/assets/icon/chevron-right.svg" aria-hidden="true" />
       </view>
-      <view class="now-metrics">
-        <view wx:for="{{plant.now.metrics}}" wx:key="label" class="metric">
-          <view class="caption titled"><image wx:if="{{item.icon}}" class="caption-icon" src="/assets/icon/{{item.icon}}.svg" aria-hidden="true" /><text>{{item.label}}</text></view>
-          <view class="now-value {{item.late ? 'muted' : ''}}">{{item.value}}<text wx:if="{{item.unit}}" class="unit">{{item.unit}}</text><text wx:if="{{item.lowConfidence}}" class="badge badge-warning low-confidence">低可信</text></view>
+      <view wx:else class="list-row">
+        <view class="list-icon list-icon-gray"><image src="/assets/icon/fan-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>冷站</text><text class="caption">还没有登记冷站设备，在网页「系统管理 → 设备与点位登记」登记</text></view>
+      </view>
+      <view wx:if="{{view.energy.cop}}" class="list-row pressable" bindtap="openRun" aria-role="link">
+        <view class="list-icon list-icon-blue"><image src="/assets/icon/gauge-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>综合能效</text><text class="caption">今天平均，越高越省电</text></view>
+        <text class="list-value num">{{view.energy.cop.value}}</text>
+        <image class="list-chevron" src="/assets/icon/chevron-right.svg" aria-hidden="true" />
+      </view>
+      <view wx:if="{{view.energy.cooling}}" class="list-row">
+        <view class="list-icon list-icon-teal"><image src="/assets/icon/snowflake-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>供冷量</text><text class="caption">今天累计</text></view>
+        <text class="list-value num">{{view.energy.cooling.value}}<text wx:if="{{view.energy.cooling.unit}}"> {{view.energy.cooling.unit}}</text></text>
+      </view>
+      <view class="list-row pressable" bindtap="openAlarms" aria-role="link">
+        <view class="list-icon list-icon-red"><image src="/assets/icon/bell-ring-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>告警</text><text wx:if="{{view.alarms.waiting}}" class="caption">{{view.alarms.waiting}}</text></view>
+        <text wx:if="{{view.alarms.happening}}" class="list-badge num">{{view.alarms.count}}</text>
+        <text wx:else class="list-value num">{{view.alarms.count}}</text>
+        <image class="list-chevron" src="/assets/icon/chevron-right.svg" aria-hidden="true" />
+      </view>
+    </view>
+    <text wx:if="{{view.energy.copNote}}" class="list-foot">{{view.energy.copNote}}</text>
+
+    <text class="group-label">省在哪了</text>
+    <view class="card list">
+      <view wx:for="{{view.savings.measures}}" wx:key="id" class="list-row list-row-plain">
+        <view class="list-main"><text>{{item.name}}</text><text class="caption">{{item.detail}}</text></view>
+        <text class="list-value list-value-strong num">{{item.amount}}</text>
+      </view>
+      <view wx:if="{{!view.savings.measures.length}}" class="list-row">
+        <view class="list-icon list-icon-green"><image src="/assets/icon/leaf-white.svg" aria-hidden="true" /></view>
+        <view class="list-main"><text>登记节能措施</text><text class="caption">在电脑网页「能源分析 → 节能项目」登记后，这里显示每项省了多少</text></view>
+      </view>
+    </view>
+
+    <block wx:if="{{daily}}">
+      <text class="group-label">每日运行结论</text>
+      <view class="card list">
+        <view class="list-row">
+          <view class="list-main"><text>每天早上推送到微信</text><text class="caption">{{daily.text}}</text></view>
+          <button wx:if="{{daily.canAdd}}" class="row-action" loading="{{addingDaily}}" disabled="{{addingDaily}}" bindtap="addDaily">多收一天</button>
         </view>
       </view>
-    </view>
-
-    <view wx:else class="card card-pad caption">这个站点还没有登记冷站设备，在网页「系统管理 → 设备与点位登记」登记后，这里显示冷站在不在运行。</view>
-
-    <view wx:if="{{charts}}" class="card card-pad chart" aria-label="今天每小时能效">
-      <view class="energy-head">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/chart-column.svg" aria-hidden="true" /><text>今天每小时能效</text></view>
-        <text class="caption">越高越省电</text>
-      </view>
-      <template is="hour-chart" data="{{...charts.cop}}" />
-      <view class="legend">
-        <view class="legend-item"><view class="swatch swatch-value" />有能效</view>
-        <view class="legend-item"><view class="swatch swatch-idle" />不制冷</view>
-        <view wx:if="{{charts.cop.gaps}}" class="legend-item"><view class="swatch swatch-missing" />{{charts.cop.gaps}}</view>
-      </view>
-      <text wx:if="{{charts.cop.peak}}" class="caption">{{charts.cop.peak}}</text>
-    </view>
-
-    <view class="card">
-      <view class="row alarm-row" bindtap="openAlarms" aria-role="link">
-        <image class="alarm-icon" src="{{view.alarms.happening ? '/assets/alarm-active.svg' : '/assets/alarm-none.svg'}}" mode="aspectFit" aria-hidden="true" />
-        <view class="row-main">
-          <text>正在发生的告警</text>
-          <text wx:if="{{view.alarms.waiting}}" class="caption">{{view.alarms.waiting}}</text>
-        </view>
-        <text class="row-value">{{view.alarms.count}} ›</text>
-      </view>
-    </view>
-
-    <view wx:if="{{daily}}" class="card card-pad daily" aria-label="每日运行结论">
-      <view class="daily-main">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/calendar-clock.svg" aria-hidden="true" /><text>每日运行结论</text></view>
-        <text class="caption">{{daily.text}}</text>
-      </view>
-      <button wx:if="{{daily.canAdd}}" class="daily-add" size="mini" loading="{{addingDaily}}" disabled="{{addingDaily}}" bindtap="addDaily">多收一天</button>
-    </view>
+    </block>
   </block>
 </view>

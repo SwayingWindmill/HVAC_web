@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createGateway, type Transport } from '../miniprogram/lib/gateway.ts';
 import { buildPlant } from '../miniprogram/lib/plant.ts';
 import { loadOverview, presentOverview } from '../miniprogram/lib/overview.ts';
-import { hourlyCop, hourlyElectricity } from '../miniprogram/lib/run.ts';
+import { hourlyElectricity } from '../miniprogram/lib/run.ts';
 import { monthToDate, savingsCard } from '../miniprogram/lib/savings.ts';
 import { compareWithYesterday, sameHoursWindows, summarize, type HourPoint } from '../miniprogram/lib/today.ts';
 import { assetModel, recordedAt, snapshots } from './recorded.ts';
@@ -28,21 +28,22 @@ test('the overview leads with savings and what more could be saved, then today a
     alarms: { status: 'ok', active: 5, complete: true, waiting: 3 },
   });
   assert.deepEqual(view.savings, {
-    amount: '¥8,640', detail: '少用电 7,350 kWh · 比不做措施少 14.2%',
-    measures: [{ id: 'm1', name: '冷冻水供水温度调高 1 °C', amount: '¥5,910', detail: '本月统计 20 天 · 少用电 5,020 kWh' }],
+    amount: '¥8,640', detail: '少用电 7,350 kWh，比不做措施少 14.2%',
+    measures: [{ id: 'm1', name: '冷冻水供水温度调高 1 °C', amount: '¥5,910', detail: '本月统计 20 天，少用电 5,020 kWh' }],
     hint: '',
   });
   assert.deepEqual(view.recommendation, {
-    title: '冷冻水供水 7.0 → 8.0 °C，预计每天再省 ¥210', detail: '少用电 180 kWh/天', risk: { text: '低风险', tone: 'good' },
+    title: '冷冻水供水 7.0 → 8.0 °C，预计每天再省 ¥210', detail: '少用电 180 kWh/天', risk: { text: '低风险', tone: 'good' }, empty: false,
   });
   // The web shows electricity and cooling to one decimal, efficiency to two, cost in whole yuan.
-  assert.deepEqual(view.energy.metrics.map((each) => [each.label, each.value, each.unit, each.badge?.text, each.badge?.tone]), [
-    ['空调用电', '1,691.0', 'kWh', '▲ 15.6%', 'bad'],
-    ['电费（估算）', '¥1,423', '', '▲ 30.0%', 'bad'],
-    ['供冷量', '7,657.3', 'kWh', '▲ 13.7%', 'neutral'],
-    ['综合能效', '4.53', '', '▼ 1.6%', 'bad'],
+  // 今天: two big numbers and one line that says what they mean; cooling and efficiency go to the 冷站 list.
+  assert.deepEqual(view.energy.headline.map((each) => [each.label, each.value, each.unit]), [
+    ['空调用电', '1,691', 'kWh'],
+    ['电费（估算）', '¥1,423', ''],
   ]);
-  assert.deepEqual(view.energy.metrics.map((each) => each.icon), ['zap', 'receipt', 'snowflake', 'gauge']);
+  assert.deepEqual(view.energy.summary, { text: '比昨天同时段多用 15.6%', tone: 'bad' });
+  assert.deepEqual([view.energy.cooling?.value, view.energy.cooling?.unit, view.energy.cop?.value], ['7,657', 'kWh', '4.53']);
+  assert.equal(view.energy.copNote, '能效比昨天低 1.6%，点开看每小时');
   // The same count as the red dot on 通知: the alarms happening that no one has acknowledged.
   assert.deepEqual(view.alarms, { count: '5', waiting: '3 条没人确认', happening: true });
 });
@@ -59,7 +60,7 @@ test('savings not there yet keep the top card with a dash and why, and the recom
   assert.deepEqual(view.savings, {
     amount: '—', detail: '还没有在统计的节能措施', measures: [], hint: '在电脑网页「能源分析 → 节能项目」登记措施后，这里显示省了多少。',
   });
-  assert.deepEqual(view.recommendation, { title: '还没有优化建议', detail: '在电脑网页「能源分析 → 优化建议」生成后，这里显示还能省多少。', risk: null });
+  assert.deepEqual(view.recommendation, { title: '还没有优化建议', detail: '在电脑网页「能源分析 → 优化建议」生成后，这里显示还能省多少。', risk: null, empty: true });
   assert.deepEqual(view.alarms, { count: '0', waiting: '', happening: false });
 
   // A measure in its first day needs nothing done on the web: only wait.
@@ -85,7 +86,7 @@ test('savings not there yet keep the top card with a dash and why, and the recom
 
   const unreadable = presentOverview({ savings: { status: 'error' }, recommendation: { status: 'error' }, energy: { status: 'error' }, alarms: { status: 'error' } });
   assert.deepEqual(unreadable.savings, { amount: '—', detail: '暂时读不到，下拉刷新再试', measures: [], hint: '' });
-  assert.deepEqual(unreadable.recommendation, { title: '暂时读不到，下拉刷新再试', detail: '', risk: null });
+  assert.deepEqual(unreadable.recommendation, { title: '暂时读不到，下拉刷新再试', detail: '', risk: null, empty: false });
   // Unreadable alarms do not show the red icon of alarms happening.
   assert.deepEqual(unreadable.alarms, { count: '—', waiting: '', happening: false });
 });
@@ -97,7 +98,8 @@ test('missing data says so: no tariff hides the cost, an unreadable section says
     energy: { status: 'ok', today: { electricityKWh: null, coolingKWh: 12, cop: null, costCNY: null }, change: { electricity: null, cooling: null, cop: null, cost: null } },
     alarms: { status: 'ok', active: 100, complete: false, waiting: 40 },
   });
-  assert.deepEqual(view.energy.metrics.map((each) => [each.label, each.value]), [['空调用电', '—'], ['供冷量', '12.0'], ['综合能效', '—']]);
+  assert.deepEqual(view.energy.headline.map((each) => [each.label, each.value]), [['空调用电', '—']]);
+  assert.deepEqual([view.energy.summary, view.energy.cooling?.value, view.energy.cop?.value, view.energy.copNote], [null, '12', '—', '']);
   // Only the first page of alarms was read.
   assert.deepEqual(view.alarms, { count: '100+', waiting: '至少 40 条没人确认', happening: true });
   assert.equal(presentOverview({ savings: { status: 'error' }, recommendation: { status: 'error' }, energy: { status: 'error' }, alarms: { status: 'error' } }).energy.state, 'error');
@@ -110,7 +112,7 @@ test('a Site with no electricity readings says so, instead of reporting a failur
     energy: { status: 'empty' },
     alarms: { status: 'ok', active: 0, complete: true, waiting: 0 },
   });
-  assert.deepEqual(view.energy, { state: 'empty', metrics: [], note: '这个站点今天和昨天都没有用电读数。' });
+  assert.deepEqual(view.energy, { state: 'empty', headline: [], summary: null, cooling: null, cop: null, copNote: '', note: '这个站点今天和昨天都没有用电读数。' });
 });
 
 test('loadOverview fetches all four energy queries and savings/measures concurrently in Stage 1, triggers savings/summary without waiting for cooling/plant, and matches exact calculations', async () => {
@@ -216,7 +218,6 @@ test('loadOverview fetches all four energy queries and savings/measures concurre
   });
   assert.deepEqual(result.charts, {
     electricity: hourlyElectricity(inRange(elec72h, windows.today.from, windows.today.to), inRange(elec72h, windows.yesterday.from, windows.yesterday.to), start, now),
-    cop: hourlyCop(inRange(elec72h, windows.today.from, windows.today.to), inRange(cool72h, windows.today.from, windows.today.to), start, now),
   });
   assert.deepEqual(result.inputs.savings, {
     status: 'ok',

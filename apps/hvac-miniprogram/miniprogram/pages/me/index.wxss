@@ -1,48 +1,125 @@
+.title-row {
+  padding-left: 4px;
+}
+
 .person {
   display: flex;
   align-items: center;
   gap: 14px;
+  padding: 14px 16px;
 }
 
 .avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 26px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 20px;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #a5a5ab, #8a8a8e);
+  color: #ffffff;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 52px;
+  line-height: 56px;
   text-align: center;
 }
 
 .person-text {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
 .person-name {
-  font-size: 17px;
+  font-size: 22px;
+  line-height: 28px;
   font-weight: 600;
 }
 
+/* 设置式的一行：彩色方块图标、名字、右边灰色的值和箭头。分隔线从文字开始。 */
+.set-row {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-top: 0;
+}
+
+.set-row {
+  position: relative;
+}
+
+.set-row + .set-row::before,
+picker + .set-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 0;
+  height: 0.5px;
+  background: var(--divider);
+}
+
+.set-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.set-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.set-blue { background: #007aff; }
+.set-green { background: #34c759; }
+.set-indigo { background: #5856d6; }
+.set-wechat { background: #07c160; }
+
+.set-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+}
+
+.set-label-stack {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+}
+
+.set-value {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  color: var(--muted-foreground);
+}
+
+.chev {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -6px;
+}
+
+.group-foot {
+  margin-top: -6px;
+  padding: 0 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
 .sign-out {
-  color: var(--destructive-text);
+  color: var(--destructive) !important;
 }
 
 .hint {
   text-align: center;
-}
-
-.row-main {
-  padding: 8px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* A margin, not the button's gap, so WeChat's loading spinner keeps its own spacing. */
-.sign-out-icon {
-  margin-right: 8px;
 }

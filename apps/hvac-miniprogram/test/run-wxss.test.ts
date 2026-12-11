@@ -21,7 +21,7 @@ test('pages/run control buttons explicitly override WeChat style v2 default butt
   const css = readFileSync(runWxssPath, 'utf8');
 
   // Every <button> tag in run/index.wxml must carry one of these guarded button classes.
-  const buttonClasses = ['ctrl-mode-link', 'banner-close', 'ctrl-solo-btn', 'ctrl-search-clear', 'ctrl-row-btn', 'sheet-btn', 'stepper-btn'];
+  const buttonClasses = ['banner-close', 'sheet-btn', 'stepper-btn'];
   for (const match of wxml.matchAll(/<button[^>]*class="([^"]+)"/g)) {
     const classNames = match[1].split(/\s+/);
     assert.ok(
@@ -40,7 +40,5 @@ test('pages/run control buttons explicitly override WeChat style v2 default butt
     assert.ok(css.includes(`${selector}::after`), `${selector}::after must suppress default hairline border`);
   }
 
-  assert.match(css, /button\.ctrl-row-btn\[disabled\]/, 'ctrl-row-btn disabled state must override default green text');
-  assert.match(css, /button\.ctrl-solo-btn\[disabled\]/, 'ctrl-solo-btn disabled state must override default green text');
   assert.match(css, /button\.stepper-btn\[disabled\]/, 'stepper-btn disabled state must override default green text');
 });

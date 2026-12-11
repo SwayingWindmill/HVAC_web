@@ -1,14 +1,34 @@
+<import src="../../templates/skeleton.wxml" />
 <view class="screen with-tab-bar">
-  <view wx:if="{{loading}}" class="state">正在读取…</view>
+  <view class="title-row" style="padding-top: {{navTop}}px">
+    <text class="large-title">告警</text>
+    <text wx:if="{{siteName}}" class="caption title-site">{{siteName}}</text>
+  </view>
+  <block wx:if="{{loading}}"><template is="skeleton-detail" /></block>
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <view wx:elif="{{failed}}" class="state">{{failed}}</view>
   <block wx:else>
     <view wx:if="{{refreshError}}" class="stale-banner" role="status">{{refreshError}}</view>
+    <!-- 主角：最急的一条放大；没有告警时一个大勾。 -->
+    <view wx:if="{{focus}}" class="card focus pressable" data-id="{{focus.alarmId}}" bindtap="open" aria-role="link" aria-label="最急的一条：{{focus.severity}}，{{focus.title}}">
+      <image class="focus-symbol" src="/assets/severity/hero-{{focus.level}}.svg" aria-hidden="true" />
+      <view class="focus-main">
+        <text class="focus-eyebrow focus-{{focus.level}}">{{focus.severity}}{{focus.status ? '，' + focus.status.label : ''}}</text>
+        <text class="focus-title">{{focus.title}}</text>
+        <text wx:if="{{focus.when}}" class="caption">{{focus.when}}</text>
+      </view>
+      <text class="focus-go">处理</text>
+    </view>
+    <view wx:elif="{{calm && !unacknowledgedOnly}}" class="calm">
+      <image class="calm-symbol" src="/assets/icon/circle-check-fill.svg" aria-hidden="true" />
+      <text class="calm-title">现在没有告警</text>
+      <text class="caption">有新的紧急告警会推送到微信</text>
+    </view>
+
     <view class="filter-bar">
-      <text class="caption">{{siteName}} · 告警</text>
-      <label class="filter">
+      <label class="filter hit">
         <text>只看没确认的</text>
-        <switch checked="{{unacknowledgedOnly}}" color="#3f5bd9" bindchange="toggleUnacknowledged" />
+        <switch checked="{{unacknowledgedOnly}}" color="#34c759" bindchange="toggleUnacknowledged" />
       </label>
     </view>
 
@@ -27,7 +47,7 @@
                 <view class="badge severity-badge sev-{{item.level}}"><image class="severity-shape" src="/assets/severity/{{item.level}}.svg" aria-hidden="true" /><text>{{item.severity}}</text></view>
                 <text class="alarm-title">{{item.title}}</text>
               </view>
-              <text class="caption">{{item.when}}{{item.count ? ' · ' + item.count : ''}}</text>
+              <text class="caption">{{item.when}}{{item.count ? '，' + item.count : ''}}</text>
             </view>
             <text wx:if="{{item.status}}" class="status status-{{item.status.tone}}">{{item.status.label}}</text>
           </view>
@@ -37,12 +57,15 @@
 
     <text wx:if="{{partial}}" class="caption">正在发生的告警太多，这里只列出了前面的一部分，完整的在网页「告警」里看。</text>
 
-    <view wx:if="{{reminder}}" class="card card-pad reminder" aria-label="微信提醒">
-      <view class="reminder-main">
-        <view class="card-title titled"><image class="title-icon" src="/assets/icon/bell-ring.svg" aria-hidden="true" /><text>微信提醒</text></view>
-        <text class="caption">{{reminder.text}}</text>
+    <block wx:if="{{reminder}}">
+      <view class="list-head"><text>微信提醒</text></view>
+      <view class="card list" aria-label="微信提醒">
+        <view class="list-row">
+          <view class="list-icon list-icon-red"><image src="/assets/icon/bell-ring-white.svg" aria-hidden="true" /></view>
+          <view class="list-main"><text>重要告警推送到微信</text><text class="caption">{{reminder.text}}</text></view>
+          <button wx:if="{{reminder.canAdd}}" class="row-action" loading="{{addingReminder}}" disabled="{{addingReminder}}" bindtap="addReminder">多收一条</button>
+        </view>
       </view>
-      <button wx:if="{{reminder.canAdd}}" class="reminder-add" size="mini" loading="{{addingReminder}}" disabled="{{addingReminder}}" bindtap="addReminder">多收一条</button>
-    </view>
+    </block>
   </block>
 </view>

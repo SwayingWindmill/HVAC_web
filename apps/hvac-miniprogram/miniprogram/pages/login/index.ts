@@ -15,13 +15,19 @@ Page({
     error: '',
     weChatError: '',
     busy: false,
+    showPassword: false,
     /** The button showing it is busy. */
     busyButton: '' as '' | 'password' | 'wechat',
   },
 
   onUsername(event: WechatMiniprogram.Input) { this.setData({ username: event.detail.value, error: '', weChatError: '' }); },
   onPassword(event: WechatMiniprogram.Input) { this.setData({ password: event.detail.value, error: '', weChatError: '' }); },
-  onCode(event: WechatMiniprogram.Input) { this.setData({ code: event.detail.value, error: '' }); },
+  onCode(event: WechatMiniprogram.Input) {
+    const code = event.detail.value;
+    this.setData({ code, error: '' });
+    if (/^\d{6}$/.test(code)) this.completeTotp();
+  },
+  togglePassword() { this.setData({ showPassword: !this.data.showPassword }); },
 
   async signIn() {
     const { username, password, busy } = this.data;

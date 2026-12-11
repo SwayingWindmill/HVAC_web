@@ -12,19 +12,19 @@
   "window": {
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f7f8",
+    "backgroundColor": "#ffffff",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
     "custom": true,
-    "color": "#71717a",
-    "selectedColor": "#3f5bd9",
+    "color": "#8a8a8e",
+    "selectedColor": "#007aff",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/overview/index", "text": "总览" },
       { "pagePath": "pages/run/index", "text": "运行" },
-      { "pagePath": "pages/notifications/index", "text": "通知" },
+      { "pagePath": "pages/notifications/index", "text": "告警" },
       { "pagePath": "pages/me/index", "text": "我的" }
     ]
   },

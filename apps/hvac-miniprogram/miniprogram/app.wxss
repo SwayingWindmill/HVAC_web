@@ -1,48 +1,43 @@
 /*
- * 泉来禾 HVAC 设计系统的浅色令牌（apps/hvac-web/src/global.css），小程序只做浅色。
- * 尺寸用 px：设计稿按 390 宽画，和网页的规范一致。
+ * 小程序的浅色令牌，照 iOS 系统色和分组背景（第十四轮「原生清爽」）：白底浅灰块、系统蓝做主色、
+ * 绿=省下的钱、橙=告警、红=故障。尺寸用 px：设计稿按 390 宽画。
  */
 page {
-  --background: #f7f7f8;
-  --foreground: #18181b;
+  --background: #ffffff;
+  /* 白底上的浅灰块：卡片、读数格（第十四轮风格一）。 */
+  --fill: #f2f2f7;
+  --foreground: #000000;
   --card: #ffffff;
-  --primary: #3f5bd9;
-  --primary-hover: #3550c7;
-  --primary-soft: #eef1fd;
-  --primary-line: #c9d2f7;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #3f3f46;
-  --muted: #f7f7f9;
-  --muted-foreground: #71717a;
-  --subtle-foreground: #a1a1aa;
-  --border: #e7e7ea;
-  --divider: #f0f0f2;
-  --input: #dedee3;
-  --destructive: #d92d20;
-  --destructive-soft: #fdeceb;
-  --destructive-text: #b42318;
-  --success: #1f9d55;
-  --success-soft: #e8f6ee;
-  --success-text: #18794e;
-  --warning-soft: #fef3e2;
-  --warning-text: #b45309;
-  --severity-critical: #d92d20;
-  --severity-major: #ea580c;
-  --severity-minor: #d97706;
-  --severity-warning: #0284c7;
-  --severity-info: #71717a;
-  /* Soft badges for severities without a soft token above (#677). */
-  --severity-major-soft: #ffedd5;
-  --severity-major-text: #9a3412;
-  --severity-minor-soft: #fef9c3;
-  --severity-minor-text: #854d0e;
-  --severity-warning-soft: #e0f2fe;
-  --severity-warning-text: #075985;
+  --primary: #007aff;
+  --primary-hover: #0062cc;
+  --primary-soft: #e5f1ff;
+  --primary-line: #b3d7ff;
+  --secondary: #ebebf0;
+  --secondary-foreground: #3c3c43;
+  --muted: #f2f2f7;
+  /* 次要文字：灰卡上 4.7:1，白底 5.2:1（HIG 要 4.5:1，第二十二轮）。 */
+  --muted-foreground: #6c6c70;
+  /* 只给占位、停用：不承载要读的信息。 */
+  --subtle-foreground: #8a8a8e;
+  --border: #e5e5ea;
+  --divider: #e5e5ea;
+  --input: #d1d1d6;
+  --destructive: #ff3b30;
+  --destructive-soft: #ffebea;
+  --destructive-text: #d70015;
+  --success: #34c759;
+  --success-soft: #e8f8ec;
+  --success-text: #248a3d;
+  --warning-soft: #fff4e5;
+  --warning-text: #c93400;
+  --warning: #ff9500;
+  /* 数字用圆体（iOS 的 SF Pro Rounded），没有就退回系统字体。 */
+  --rounded: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", sans-serif;
 
   background: var(--background);
   color: var(--foreground);
-  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  font-size: 15px;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 17px;
   line-height: 22px;
   font-variant-numeric: tabular-nums;
 }
@@ -51,21 +46,59 @@ page {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px 16px 24px;
+  padding: 8px 16px 24px;
 }
 
 /* A tab page keeps its last line clear of the custom tab bar and the assistant orb rising 8px
    above it (#677). */
 .with-tab-bar {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
+/* 白底上的浅灰圆角块，不描边、不加阴影。 */
 .card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  /* The design system's first layer: border + elevation-xs. */
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  background: var(--fill);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* 数字：圆体、加粗、等宽数字。 */
+.num {
+  font-family: var(--rounded);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 大标题（iOS Large Title）和站点名。 */
+.large-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 4px 4px;
+}
+
+.large-title {
+  font-size: 34px;
+  line-height: 41px;
+  font-weight: 700;
+}
+
+/* 分组标题放在卡片外面（iOS 分组列表的 header）。 */
+.group-label {
+  padding: 0 16px;
+  margin-bottom: -4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
+/* 按下时轻轻缩小。 */
+.pressable {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.pressable:active {
+  transform: scale(0.97);
 }
 
 .card-pad {
@@ -73,7 +106,7 @@ page {
 }
 
 .card-title {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -178,16 +211,16 @@ page {
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted-foreground);
 }
 
 .unit {
   margin-left: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--subtle-foreground);
+  color: var(--muted-foreground);
 }
 
 .mono {
@@ -202,9 +235,9 @@ page {
   height: 20px;
   padding: 0 6px;
   white-space: nowrap;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 500;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .badge-good { background: var(--success-soft); color: var(--success-text); }
@@ -233,9 +266,9 @@ page {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 52px;
+  min-height: 50px;
   padding: 0 16px;
-  border-top: 1px solid var(--divider);
+  border-top: 0.5px solid var(--divider);
 }
 
 .row:first-child {
@@ -259,11 +292,11 @@ button.button-outline::after {
 }
 
 .button-primary {
-  height: 48px;
-  border-radius: 8px;
+  height: 50px;
+  border-radius: 25px;
   background: var(--primary);
   color: #ffffff;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -273,21 +306,21 @@ button.button-outline::after {
   color: #ffffff;
 }
 
+/* iOS 的灰色次要按钮（不描边）。 */
 .button-outline {
-  height: 48px;
+  height: 50px;
   box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  border-radius: 25px;
+  background: rgba(120, 120, 128, 0.12);
   color: var(--foreground);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .state {
   padding: 32px 16px;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted-foreground);
 }
 
@@ -314,9 +347,9 @@ button.button-outline::after {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  padding: 3px;
-  border-radius: 10px;
-  background: #ececef;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.12);
 }
 
 .segment {
@@ -324,17 +357,16 @@ button.button-outline::after {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 36px;
+  height: 32px;
   box-sizing: border-box;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: 7px;
+  font-size: 13px;
   color: var(--secondary-foreground);
 }
 
 .segment-on {
-  border: 1px solid var(--border);
   background: var(--card);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
   font-weight: 600;
   color: var(--foreground);
 }
@@ -347,10 +379,93 @@ button.button-outline::after {
 
 /* Non-destructive banner when background polling fails after content has loaded. */
 .stale-banner {
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: var(--warning-soft);
   color: var(--warning-text);
   font-size: 13px;
   line-height: 18px;
+}
+
+/*
+ * 小控件的点按范围扩到 44 高（HIG：点按区默认 44×44 pt）：外观不变，用一层看不见的伪元素接住手指。
+ * ::before 留给这里用，开关的滑块用 ::after。
+ */
+.hit {
+  position: relative;
+}
+
+.hit::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  left: -2px;
+  right: -2px;
+}
+
+/* 加载占位（templates/skeleton.wxml）：浅灰块，不闪烁，减少动态时也一样。 */
+.sk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.sk {
+  background: rgba(120, 120, 128, 0.12);
+  border-radius: 8px;
+}
+
+.sk-card {
+  border-radius: 18px;
+}
+
+.sk-line {
+  height: 15px;
+}
+
+.sk-big {
+  width: 140px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.sk-ring {
+  align-self: center;
+  width: 250px;
+  height: 250px;
+  box-sizing: border-box;
+  border: 28px solid rgba(120, 120, 128, 0.12);
+  border-radius: 125px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.sk-tile {
+  height: 220px;
+  border-radius: 28px;
+}
+
+.sk-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.sk-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 48px;
 }

@@ -3,7 +3,7 @@
   <view wx:elif="{{noSite}}" class="state">这个账号还看不到任何站点，请管理员在网页「系统管理」里分配站点。</view>
   <block wx:else>
     <view class="bar">
-      <text class="caption">{{siteName}} · 只读数据，不操作设备</text>
+      <text class="caption">{{siteName}}，只读数据，不操作设备</text>
       <view class="bar-actions">
         <text class="bar-action" bindtap="openHistory" aria-role="button">历史对话</text>
         <text wx:if="{{conversation}}" class="bar-action {{conversation.running ? 'bar-action-off' : ''}}" bindtap="startNew" aria-role="button" aria-disabled="{{conversation.running}}">新对话</text>

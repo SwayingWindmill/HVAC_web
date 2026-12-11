@@ -8,7 +8,8 @@ import { waitingCount } from './alarms';
 import { changeBadge, grouped, type ChangeBadge } from './format';
 import { GatewayError, type Gateway } from './gateway';
 import type { Plant } from './plant';
-import { hourlyCop, hourlyElectricity, presentPlantNow } from './run';
+import { monthProgress, type MonthProgress } from './goal';
+import { hourlyElectricity, presentPlantNow } from './run';
 import {
   EMPTY_SAVINGS_TOTALS,
   loadSavingsMeasures,
@@ -52,7 +53,7 @@ export interface OverviewInputs {
     readonly today: EnergySummary;
     readonly change: { readonly electricity: number | null; readonly cooling: number | null; readonly cop: number | null; readonly cost: number | null };
   }> | { readonly status: 'empty' };
-  /** `waiting`: the alarms happening that no one has acknowledged, the red dot on 通知. */
+  /** `waiting`: the alarms happening that no one has acknowledged, the red dot on 告警. */
   readonly alarms: Loaded<{ readonly active: number; readonly complete: boolean; readonly waiting: number }>;
 }
 
@@ -94,16 +95,17 @@ function presentSavings(input: OverviewInputs['savings']) {
     id: measure.id,
     name: measure.name,
     amount: money(measure.totals.avoidedCost),
-    detail: `本月统计 ${measure.totals.days} 天 · 少用电 ${grouped(measure.totals.avoidedKWh)} kWh`,
+    detail: `本月统计 ${measure.totals.days} 天，少用电 ${grouped(measure.totals.avoidedKWh)} kWh`,
   }));
-  const rate = saved.rate === null ? '' : ` · 比不做措施少 ${grouped(saved.rate * 100, 1)}%`;
+  const rate = saved.rate === null ? '' : `，比不做措施少 ${grouped(saved.rate * 100, 1)}%`;
   return { amount: money(saved.cost), detail: `少用电 ${grouped(saved.kWh)} kWh${rate}`, measures: rows, hint: '' };
 }
 
 function presentRecommendation(input: OverviewInputs['recommendation']) {
-  if (input.status === 'error') return { title: UNREADABLE, detail: '', risk: null };
+  if (input.status === 'error') return { title: UNREADABLE, detail: '', risk: null, empty: false };
   const latest = input.latest;
-  if (latest === null) return { title: '还没有优化建议', detail: SET_UP_RECOMMENDATION, risk: null };
+  // Nothing to do yet: the card is left out, so the first screen keeps today's figures.
+  if (latest === null) return { title: '还没有优化建议', detail: SET_UP_RECOMMENDATION, risk: null, empty: true };
   const from = grouped(latest.baseline.supplyTempC, 1);
   // The same threshold as the web: a change under 0.05 °C keeps the supply temperature.
   const action = Math.abs(latest.candidate.supplyTempC - latest.baseline.supplyTempC) >= 0.05
@@ -113,6 +115,7 @@ function presentRecommendation(input: OverviewInputs['recommendation']) {
     title: `${action}，预计每天再省 ${money(latest.expectedImpact.costSavingPerDay)}`,
     detail: `少用电 ${grouped(latest.expectedImpact.energySavingKWhPerDay)} kWh/天`,
     risk: RISK[latest.risk.level] as ChangeBadge | null,
+    empty: false,
   };
 }
 
@@ -127,18 +130,37 @@ function presentAlarms(input: OverviewInputs['alarms']) {
   return { count, waiting: `${input.complete ? '' : '至少 '}${input.waiting} 条没人确认`, happening };
 }
 
+/** The change from yesterday in words: 少用 / 多用 for electricity, 高 / 低 for efficiency. */
+function changeWords(change: number | null, more: string, less: string, sense: 'less-is-better' | 'more-is-better') {
+  const badge = changeBadge(change, sense);
+  if (badge === null || change === null) return null;
+  if (badge.text === '持平') return { text: `跟昨天同时段持平`, tone: 'neutral' as const };
+  return { text: `${change > 0 ? more : less} ${Math.abs(Math.round(change * 1000) / 10).toFixed(1)}%`, tone: badge.tone };
+}
+
+/**
+ * 今天 (照「健康」的图表卡): two big numbers, one line that says what they mean, then the chart.
+ * Cooling and efficiency go to the 冷站 list below, one row each.
+ */
 function presentEnergy(input: OverviewInputs['energy']) {
-  if (input.status === 'error') return { state: 'error' as const, metrics: [] as Metric[], note: '今天的用能暂时读不到，下拉刷新再试。' };
-  if (input.status === 'empty') return { state: 'empty' as const, metrics: [] as Metric[], note: '这个站点今天和昨天都没有用电读数。' };
+  const none = { headline: [] as Metric[], summary: null, cooling: null, cop: null, copNote: '' };
+  if (input.status === 'error') return { state: 'error' as const, ...none, note: '今天的用能暂时读不到，下拉刷新再试。' };
+  if (input.status === 'empty') return { state: 'empty' as const, ...none, note: '这个站点今天和昨天都没有用电读数。' };
   const { today, change } = input;
-  const metrics: Metric[] = [
-    { label: '空调用电', icon: 'zap', value: grouped(today.electricityKWh, 1), unit: today.electricityKWh === null ? '' : 'kWh', badge: changeBadge(change.electricity, 'less-is-better') },
-    // A Site without a tariff has no cost to show, as on the web.
-    ...(today.costCNY === null ? [] : [{ label: '电费（估算）', icon: 'receipt', value: money(today.costCNY), unit: '', badge: changeBadge(change.cost, 'less-is-better') }]),
-    { label: '供冷量', icon: 'snowflake', value: grouped(today.coolingKWh, 1), unit: today.coolingKWh === null ? '' : 'kWh', badge: changeBadge(change.cooling, 'neutral') },
-    { label: '综合能效', icon: 'gauge', value: grouped(today.cop, 2), unit: '', badge: changeBadge(change.cop, 'more-is-better') },
-  ];
-  return { state: 'ok' as const, metrics, note: '' };
+  const electricity: Metric = { label: '空调用电', icon: 'zap', value: grouped(today.electricityKWh, 0), unit: today.electricityKWh === null ? '' : 'kWh', badge: changeBadge(change.electricity, 'less-is-better') };
+  // A Site without a tariff has no cost to show, as on the web.
+  const cost: Metric | null = today.costCNY === null ? null : { label: '电费（估算）', icon: 'receipt', value: money(today.costCNY), unit: '', badge: changeBadge(change.cost, 'less-is-better') };
+  const used = changeWords(change.electricity, '比昨天同时段多用', '比昨天同时段少用', 'less-is-better');
+  const efficiency = changeWords(change.cop, '能效比昨天高', '能效比昨天低', 'more-is-better');
+  return {
+    state: 'ok' as const,
+    headline: cost === null ? [electricity] : [electricity, cost],
+    summary: used,
+    cooling: { label: '供冷量', icon: 'snowflake', value: grouped(today.coolingKWh, 0), unit: today.coolingKWh === null ? '' : 'kWh', badge: changeBadge(change.cooling, 'neutral') } as Metric,
+    cop: { label: '综合能效', icon: 'gauge', value: grouped(today.cop, 2), unit: '', badge: changeBadge(change.cop, 'more-is-better') } as Metric,
+    copNote: efficiency === null || efficiency.tone === 'neutral' ? '' : `${efficiency.text}，点开看每小时`,
+    note: '',
+  };
 }
 
 export function presentOverview(inputs: OverviewInputs) {
@@ -152,7 +174,6 @@ export function presentOverview(inputs: OverviewInputs) {
 
 export interface OverviewCharts {
   readonly electricity: ReturnType<typeof hourlyElectricity>;
-  readonly cop: ReturnType<typeof hourlyCop>;
 }
 
 export interface OverviewDeps<S extends SiteScope = SiteScope> {
@@ -187,7 +208,6 @@ function presentEnergySnapshot(
     energy: { status: 'ok', today, change: compareWithYesterday(today, yesterday) },
     charts: {
       electricity: hourlyElectricity(todayElectricity, yesterdayElectricity, start, now, yesterdayStart),
-      cop: hourlyCop(todayElectricity, todayCooling, start, now),
     },
   };
 }
@@ -196,6 +216,8 @@ interface EnergyAndSavingsLoad {
   readonly energy: OverviewInputs['energy'];
   readonly charts: OverviewCharts | null;
   readonly totalsResult: PromiseSettledResult<SavingsTotals>;
+  /** The start of the Site's day today, when known: where the month ring's today tick sits. */
+  readonly start: string | null;
 }
 
 async function loadBoundedEnergyAndSavings(
@@ -257,7 +279,7 @@ async function loadBoundedEnergyAndSavings(
       ));
     }
   }
-  return { energy, charts, totalsResult };
+  return { energy, charts, totalsResult, start: bounds.todayStart };
 }
 
 async function loadFallbackEnergyAndSavings(
@@ -282,11 +304,12 @@ async function loadFallbackEnergyAndSavings(
     return presentEnergySnapshot(todayElectricity, todayCooling, yesterdayElectricity, yesterdayCooling, start, now);
   });
 
-  const [energyResult, totalsResult] = await Promise.allSettled([energyPromise, totalsPromise]);
+  const [energyResult, totalsResult, startResult] = await Promise.allSettled([energyPromise, totalsPromise, startPromise]);
+  const start = startResult.status === 'fulfilled' ? startResult.value : null;
   if (energyResult.status === 'fulfilled') {
-    return { ...energyResult.value, totalsResult };
+    return { ...energyResult.value, totalsResult, start };
   }
-  return { energy: { status: 'error' }, charts: null, totalsResult };
+  return { energy: { status: 'error' }, charts: null, totalsResult, start };
 }
 
 /** Loads overview owners concurrently while slicing yesterday up to now for exact partial-hour parity. */
@@ -305,7 +328,7 @@ export async function loadOverview<S extends SiteScope>(deps: OverviewDeps<S>, s
     Promise.allSettled([measuresPromise, recommendationPromise, alarmsPromise, plantPromise]),
   ]);
 
-  const { energy, charts, totalsResult } = energyAndSavings;
+  const { energy, charts, totalsResult, start } = energyAndSavings;
   const savings: OverviewInputs['savings'] = totalsResult.status === 'fulfilled' && measuresResult.status === 'fulfilled'
     ? { status: 'ok', card: savingsCard(totalsResult.value, measuresResult.value) }
     : { status: 'error' };
@@ -323,6 +346,7 @@ export async function loadOverview<S extends SiteScope>(deps: OverviewDeps<S>, s
     inputs,
     waiting,
     charts,
+    month: (start === null ? null : monthProgress(start, totalsResult.status === 'fulfilled' ? totalsResult.value.days : 0)) as MonthProgress | null,
     plant: plant.status === 'fulfilled'
       ? { failed: false, now: presentPlantNow(plant.value) }
       : { failed: true, now: null },

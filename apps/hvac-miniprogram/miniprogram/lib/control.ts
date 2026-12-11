@@ -1139,7 +1139,7 @@ export function presentAutoControlLease(
       tone: 'neutral',
       badge: '影子跟跑中',
       headline: '策略仅模拟评估，不下发控制',
-      detail: `租约有效期至 ${expiryClock} · ${supplyBounds}`,
+      detail: `租约有效期至 ${expiryClock}，${supplyBounds}`,
     };
   }
 
@@ -1154,7 +1154,7 @@ export function presentAutoControlLease(
     tone: 'good',
     badge: 'AI 自动托管中',
     headline: '站点处于自动闭环控制',
-    detail: `有效期至 ${expiryClock} · ${bounds.join(' · ')}`,
+    detail: `有效期至 ${expiryClock}，${bounds.join('，')}`,
   };
 }
 

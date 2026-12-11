@@ -4,7 +4,10 @@ import { currentSite, siteById, siteSelectionVersion } from '../../lib/site';
 import { loadPlant } from '../../lib/plant-load';
 import { whileShown } from '../../lib/refresh';
 import { presentPlantNow } from '../../lib/run';
-import { loadOverview, presentOverview, type OverviewCharts } from '../../lib/overview';
+import { navTop } from '../../lib/chrome';
+import { presentGoalRing, readGoal, type GoalRing, type MonthProgress } from '../../lib/goal';
+import { askForGoal, phoneStorage } from '../../lib/goal-store';
+import { loadOverview, presentOverview, type OverviewCharts, type OverviewInputs } from '../../lib/overview';
 import { selectTab, showAttention } from '../../lib/tab';
 
 const refresher = whileShown(60_000);
@@ -17,10 +20,16 @@ registerSignOutHandler(() => {
 
 const siteName = async (id: string) => (await siteById(id))?.displayName ?? null;
 
+const savedCost = (inputs: OverviewInputs) => (inputs.savings.status === 'ok' ? inputs.savings.card.saved?.cost ?? null : null);
+
 const clock = (now: Date) => `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
 Page({
   data: {
+    navTop: navTop(),
+    siteId: '',
+    goal: null as number | null,
+    ring: null as GoalRing | null,
     siteName: '',
     updatedAt: '',
     loading: true,
@@ -54,6 +63,14 @@ Page({
 
   openRun() {
     wx.switchTab({ url: '/pages/run/index' });
+  },
+
+  async editGoal() {
+    if (!this.data.siteId) return;
+    const goal = await askForGoal(this.data.siteId, this.data.goal);
+    if (goal === undefined) return;
+    this.setData({ goal });
+    this.refresh();
   },
 
   openSites() {
@@ -104,9 +121,12 @@ Page({
         lastSiteId = site.id;
         this.setData({ loading: true, noSite: false, failed: false, refreshError: '', siteName: site.displayName, updatedAt: '', view: null, plant: { failed: false, now: null }, charts: null, daily: null, dailySiteId: '' });
       }
-      const { inputs, plant, waiting, charts } = await loadOverview({ gateway, loadPlant }, site, new Date());
+      const { inputs, plant, waiting, charts, month } = await loadOverview({ gateway, loadPlant }, site, new Date());
       if (waiting !== null) showAttention(this, waiting);
-      this.setData({ siteName: site.displayName, updatedAt: clock(new Date()), loading: false, noSite: false, failed: false, refreshError: '', view: presentOverview(inputs), plant, charts });
+      const view = presentOverview(inputs);
+      const goal = readGoal(phoneStorage, site.id);
+      const ring = presentGoalRing(savedCost(inputs), view.savings.detail, month as MonthProgress | null, goal);
+      this.setData({ siteId: site.id, goal, ring, siteName: site.displayName, updatedAt: clock(new Date()), loading: false, noSite: false, failed: false, refreshError: '', view, plant, charts });
     } catch {
       // Keep the previously loaded view intact during background polling failures so operators don't lose context.
       if (this.data.view !== null) {

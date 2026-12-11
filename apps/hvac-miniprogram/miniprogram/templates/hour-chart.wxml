@@ -1,30 +1,30 @@
 <!-- Today's 24 hours as bars (lib/run.ts hourBars); styles in styles/hour-chart.wxss. -->
 <template name="hour-chart">
   <view class="chart-body">
-    <view class="chart-scale mono" aria-hidden="true">
-      <text wx:for="{{scale}}" wx:key="*this">{{item}}</text>
-    </view>
     <view class="chart-bars">
       <view wx:for="{{bars}}" wx:key="hour" class="bar bar-{{item.state}}" style="{{item.state === 'value' ? 'height: ' + item.height + '%' : ''}}" />
     </view>
-    <view />
+    <view class="chart-scale" aria-hidden="true">
+      <text wx:for="{{scale}}" wx:key="*this">{{item}}</text>
+    </view>
     <view class="chart-hours"><text>0 点</text><text>6</text><text>12</text><text>18</text><text>23</text></view>
+    <view />
   </view>
 </template>
 
-<!-- The same bars, each with a line at yesterday's same hour (lib/run.ts hourlyElectricity). -->
+<!-- The same bars, each over a grey bar for yesterday's same hour (lib/run.ts hourlyElectricity). -->
 <template name="hour-compare-chart">
   <view class="chart-body">
-    <view class="chart-scale mono" aria-hidden="true">
-      <text wx:for="{{scale}}" wx:key="*this">{{item}}</text>
-    </view>
     <view class="chart-bars">
       <view wx:for="{{bars}}" wx:key="hour" class="bar-slot">
+        <view wx:if="{{item.mark >= 0}}" class="bar-ghost" style="height: {{item.mark}}%" />
         <view class="bar bar-{{item.state}}" style="{{item.state === 'value' ? 'height: ' + item.height + '%' : ''}}" />
-        <view wx:if="{{item.mark >= 0}}" class="bar-mark" style="bottom: {{item.mark}}%" />
       </view>
     </view>
-    <view />
+    <view class="chart-scale" aria-hidden="true">
+      <text wx:for="{{scale}}" wx:key="*this">{{item}}</text>
+    </view>
     <view class="chart-hours"><text>0 点</text><text>6</text><text>12</text><text>18</text><text>23</text></view>
+    <view />
   </view>
 </template>

@@ -91,6 +91,8 @@ export interface SiteControlRowView {
   readonly hint: string;
   readonly inlineSetting: SiteControlSettingSummary | null;
   readonly primaryAction: SiteControlPrimaryAction;
+  /** 一键启停 for an asset that starts and stops as a sequence (a 机组): start when idle, stop when running. */
+  readonly sequenceAction: SiteControlGroupAction | null;
 }
 
 export interface SiteControlSoloCardView extends SiteControlRowView {
@@ -190,7 +192,7 @@ function resolveSpaceLabel(spaceId: string | null, spacesById: ReadonlyMap<strin
     if (cursor.displayName) chain.unshift(cursor.displayName);
     cursor = cursor.parentSpaceId ? spacesById.get(cursor.parentSpaceId) : undefined;
   }
-  return chain.join(' · ');
+  return chain.join('，');
 }
 
 /**
@@ -475,14 +477,14 @@ function readingMetricText(reading: PlantReading | null, shortLabel: string): st
 
 function compactSpaceLabel(spaceLabel: string): string {
   if (!spaceLabel) return '';
-  const parts = spaceLabel.split(' · ');
+  const parts = spaceLabel.split('，');
   return parts[parts.length - 1] ?? spaceLabel;
 }
 
 function buildLeadSubtitle(target: SiteControlTarget, device: PlantDevice | undefined, blockedReason: string): string {
   if (blockedReason) return blockedReason;
   if (!device) return '暂未绑定采集状态';
-  if (device.connection === 'OFFLINE') return '设备离线 · 检查供电与通信';
+  if (device.connection === 'OFFLINE') return '设备离线，检查供电与通信';
   if (device.connection === 'SLEEPING') return '设备休眠中';
 
   const parts: string[] = [];
@@ -512,11 +514,11 @@ function buildLeadSubtitle(target: SiteControlTarget, device: PlantDevice | unde
     if (parts.length >= 2) break;
   }
 
-  if (parts.length > 0) return parts.join(' · ');
+  if (parts.length > 0) return parts.join('，');
   if (device.runState === 'FAULT') return device.faultCode ? `故障代码 ${device.faultCode}` : '设备故障报警';
   if (device.runState === 'RUNNING') return '运行中';
   if (device.runState === 'STOPPED') return '待机就绪';
-  return '在线 · 无运行态读数';
+  return '在线，无运行态读数';
 }
 
 function hasBlockingGuard(
@@ -538,7 +540,7 @@ function hasBlockingGuard(
   if (lock) {
     const modeLabel = lock.lockMode === 'MAINTENANCE_LOCK' ? '维保挂牌' : '手动锁定';
     const by = lock.updatedByName ? `${lock.updatedByName} 锁定` : modeLabel;
-    return { blocked: true, locked: true, text: lock.reason ? `${by} · ${lock.reason}` : by };
+    return { blocked: true, locked: true, text: lock.reason ? `${by}，${lock.reason}` : by };
   }
   const safetyLock = (controlState.devicePriorityLocks ?? []).find((item) => {
     if (!target.telemetryDeviceIds.includes(item.deviceId) || item.lockedPriority !== 'SAFETY_INTERLOCK') return false;
@@ -703,6 +705,38 @@ function buildSettingSummary(options: {
     draftText,
     disabled: disabledReason.length > 0,
     disabledReason,
+  };
+}
+
+function buildSequenceAction(options: {
+  readonly target: SiteControlTarget;
+  readonly guardInfo: { readonly blocked: boolean; readonly locked: boolean; readonly text: string };
+  readonly running: boolean;
+  readonly controlState: SiteControlState | null;
+  readonly openCommands: readonly CommandRecord[];
+  readonly canExecuteHighRisk: boolean;
+  readonly runStateByDeviceId: ReadonlyMap<string, string>;
+  readonly nameByDeviceId: ReadonlyMap<string, string>;
+}): SiteControlGroupAction | null {
+  const { target, guardInfo, running, controlState, openCommands, canExecuteHighRisk } = options;
+  const wantCap = running ? 'STOP_UNIT_SEQUENCE' : 'START_UNIT_SEQUENCE';
+  const action = target.actions.find((item) => item.capability === wantCap);
+  if (!action) return null;
+  const open = openCommands.some((cmd) => target.actions.some((item) => item.pointId === cmd.pointId));
+  let reason = '';
+  if (guardInfo.blocked) reason = guardInfo.text;
+  else if (controlState?.activeMaintenanceWindow && wantCap === 'START_UNIT_SEQUENCE') reason = '检修窗口内禁止启动';
+  else if (open) reason = '顺控指令正在执行';
+  else if (!canExecuteHighRisk) reason = '当前账号无远程启停权限';
+  else reason = evaluateInterlockReason(action, options.runStateByDeviceId, options.nameByDeviceId);
+  return {
+    label: guardInfo.locked ? '已锁定' : wantCap === 'STOP_UNIT_SEQUENCE' ? '停整组' : '起整组',
+    kind: reason ? 'disabled' : wantCap === 'STOP_UNIT_SEQUENCE' ? 'stop' : 'start',
+    assetId: target.assetId,
+    pointId: action.pointId,
+    capability: wantCap,
+    disabled: reason.length > 0,
+    disabledReason: reason,
   };
 }
 
@@ -876,6 +910,17 @@ export function presentSiteControl(input: {
       ? primaryAction.disabledReason.replace(/^联锁限制：/, '')
       : '';
 
+    const sequenceAction = buildSequenceAction({
+      target,
+      guardInfo,
+      running: isRunningNow,
+      controlState,
+      openCommands,
+      canExecuteHighRisk,
+      runStateByDeviceId,
+      nameByDeviceId,
+    });
+
     const row: SiteControlRowView = {
       assetId: target.assetId,
       primaryDeviceId: target.deviceId,
@@ -887,6 +932,7 @@ export function presentSiteControl(input: {
       hint: interlockHint,
       inlineSetting: settings[0] ?? null,
       primaryAction,
+      sequenceAction,
     };
 
     return {
@@ -1045,7 +1091,7 @@ export function presentSiteControl(input: {
       groupId,
       title: bucket.title,
       dotTone,
-      summary: summaryParts.join(' · '),
+      summary: summaryParts.join('，'),
       totalCount: bucket.items.length,
       expanded,
       unitAction,

@@ -90,7 +90,7 @@
   color: var(--muted-foreground);
 }
 
-.series-0 { background: #3f5bd9; }
+.series-0 { background: #007aff; }
 .series-1 { background: #0e9384; }
 .series-2 { background: #8b5cf6; }
 .series-3 { background: #d6409f; }

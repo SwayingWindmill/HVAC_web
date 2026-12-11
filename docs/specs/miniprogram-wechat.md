@@ -39,7 +39,7 @@
 
 模板是「监控告警通知」（模板 ID `E1fGHBeTTIC0bT2xd6Tb0S61UyvL5krxDZz12wkzkdE`，小程序代码和 `NOTIFICATION_WECHAT_ALARM_TEMPLATE_ID` 里都有）。
 
-1. **攒次数**：通知页顶部有「微信提醒」一行，写「还能收到 3 条紧急和重要告警的提醒」，旁边是微信自带的小按钮「多收一条」。
+1. **攒次数**：告警页顶部有「微信提醒」一行，写「还能收到 3 条紧急和重要告警的提醒」，旁边是微信自带的小按钮「多收一条」。
    - 点一次就弹一次微信的订阅弹窗（[wx.requestSubscribeMessage](https://developers.weixin.qq.com/miniprogram/dev/api/open-api/subscribe-message/wx.requestSubscribeMessage.html)），弹窗必须由点击直接打开。
    - 点了「允许」，小程序发 `POST /api/v1/me/wechat/reminders`（`{kind: "ALARM"}`），次数加一。点「拒绝」不加。
    - 用户在弹窗里勾过「总是保持以上选择」时，再点按钮就不再弹窗，直接加一条。
@@ -107,7 +107,7 @@
 5. 凭证无效、微信不认这台服务器：和绑定时的回答、页面文字一样。
 6. 登录记录写明是微信登录：令牌里的登录方式（`amr`）是 `wechat`，再输了验证码是 `wechat` 加 `otp`。身份服务的安全记录：没开验证码的记「微信登录成功」（`WECHAT_AUTHENTICATED`）；输了验证码的照旧记「验证码登录成功」（`MFA_AUTHENTICATED`），登录方式一栏写 `wechat` 和 `otp`。等验证码的那一步记住第一步是密码还是微信（`identity.authorization_requests.first_factor`，迁移 007）。
 7. **日常单设备/机组启停与参数调节的一线体验一致**：
-   - 有控制权限的账号在「运行 → 控制」或设备详情页，通过安全勾选与滑块确认即可直接下发日常启停、顺控和参数设定，无需输入 6 位动态口令（微信一键登录 `wechat` 会话同样允许执行日常控制）。
+   - 有控制权限的账号在「运行 → 设备」（每台设备一行带开关和设定值，机组方块一键启停整组）或设备详情页，通过安全勾选与按住 1 秒确认即可直接下发日常启停、顺控和参数设定，无需输入 6 位动态口令（微信一键登录 `wechat` 会话同样允许执行日常控制）。
    - 全站安全停机 / 紧急全断（`control-shutdown`）以及开启无人值守自动托管租约（`auto-control-lease`）属于站级高后果操作，仍强制要求输入 6 位动态口令。
 
 ## 管理员要在微信公众平台做的

@@ -34,7 +34,7 @@ import type { PlantUnit } from '../../lib/plant';
 import { loadPlant, loadPlantDevice, loadSiteAssetModel } from '../../lib/plant-load';
 import { gateway, requireSession } from '../../lib/platform';
 import { whileShown } from '../../lib/refresh';
-import { presentDevice, type DeviceToday } from '../../lib/run';
+import { presentDevice, presentDeviceHero, type DeviceToday } from '../../lib/run';
 import { currentSite, type Site } from '../../lib/site';
 
 interface ControlTargetView {
@@ -58,8 +58,13 @@ let currentTargets: DeviceControlTarget[] = [];
 let draftValues: Record<string, number> = {};
 let inputDraftText: Record<string, string> = {};
 let activePolling: { readonly cancel: () => void } | null = null;
-let slideTrackMaxX = 220;
-let latestSlideX = 0;
+// 按住确认: a high-risk command is sent only after a finger stays on the button this long.
+const HOLD_MS = 1000;
+let holdTimer: ReturnType<typeof setTimeout> | null = null;
+const stopHold = () => {
+  if (holdTimer !== null) clearTimeout(holdTimer);
+  holdTimer = null;
+};
 
 function filterVisibleDeviceActions(
   actions: readonly ActionButtonView[],
@@ -115,6 +120,7 @@ Page({
     failed: '',
     refreshError: '',
     view: null as ReturnType<typeof presentDevice> | null,
+    hero: null as ReturnType<typeof presentDeviceHero> | null,
     energyNote: '',
     hasControllablePoints: false,
     canControl: false,
@@ -125,7 +131,7 @@ Page({
     pollingNote: '',
     pendingIntent: null as PendingControlIntent | null,
     confirmChecked: false,
-    slideX: 0,
+    holding: false,
     totpCode: '',
     submitError: '',
     showMfaHint: false,
@@ -153,12 +159,15 @@ Page({
 
   onHide() {
     isVisible = false;
+    stopHold();
+    if (this.data.holding) this.setData({ holding: false });
     refresher.stop();
     stopCommandPolling();
   },
 
   onUnload() {
     isVisible = false;
+    stopHold();
     pageGeneration += 1;
     refresher.stop();
     stopCommandPolling();
@@ -270,6 +279,7 @@ Page({
         failed: '',
         refreshError: '',
         view: presentDevice(device, today),
+        hero: presentDeviceHero(device),
         energyNote: note,
         hasControllablePoints,
         canControl,
@@ -385,55 +395,37 @@ Page({
       assetName: target.assetName,
       device: currentDeviceRef,
     });
-    latestSlideX = 0;
+    stopHold();
     this.setData({
       pendingIntent: intent,
       confirmChecked: !intent.highRisk,
-      slideX: 0,
+      holding: false,
       totpCode: '',
       submitError: '',
       showMfaHint: false,
-    }, () => this.measureSlideTrack());
+    });
   },
 
-  measureSlideTrack() {
-    wx.createSelectorQuery().in(this).select('.slide-track').boundingClientRect((rect) => {
-      if (rect && typeof rect.width === 'number' && rect.width > 80) {
-        slideTrackMaxX = Math.max(120, Math.round(rect.width - 56));
-      }
-    }).exec();
-  },
-
-  onSlideChange(event: WechatMiniprogram.CustomEvent<{ x: number; source: string }>) {
-    latestSlideX = Number(event.detail?.x ?? 0);
-  },
-
-  onSlideEnd() {
-    const intent = this.data.pendingIntent;
-    if (!intent || !this.data.confirmChecked || this.data.submitting) {
-      this.resetSlideThumb();
-      return;
-    }
-    const threshold = Math.max(96, Math.round(slideTrackMaxX * 0.78));
-    if (latestSlideX >= threshold) {
+  /** Finger down on 按住: the ring fills over HOLD_MS and the command goes when it is full. */
+  holdStart() {
+    if (!this.data.pendingIntent || !this.data.confirmChecked || this.data.submitting || holdTimer !== null) return;
+    this.setData({ holding: true, submitError: '' });
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
       try {
         wx.vibrateShort({ type: 'medium' });
       } catch {
         // Ignore haptics errors on devices or simulators without vibration support.
       }
-      this.setData({ slideX: slideTrackMaxX });
       void this.confirmSubmit();
-      return;
-    }
-    this.resetSlideThumb();
+    }, HOLD_MS);
   },
 
-  resetSlideThumb() {
-    const resetFrom = latestSlideX;
-    latestSlideX = 0;
-    this.setData({ slideX: resetFrom }, () => {
-      this.setData({ slideX: 0 });
-    });
+  /** Let go early: nothing is sent and the ring empties. */
+  holdEnd() {
+    if (holdTimer === null) return;
+    stopHold();
+    this.setData({ holding: false });
   },
 
   tapSetting(event: WechatMiniprogram.TouchEvent) {
@@ -485,8 +477,8 @@ Page({
 
   toggleHighRiskConfirm() {
     if (this.data.submitting) return;
-    latestSlideX = 0;
-    this.setData({ confirmChecked: !this.data.confirmChecked, slideX: 0, submitError: '' });
+    stopHold();
+    this.setData({ confirmChecked: !this.data.confirmChecked, holding: false, submitError: '' });
   },
 
   onTotpInput(event: WechatMiniprogram.Input) {
@@ -496,11 +488,11 @@ Page({
 
   cancelConfirmation() {
     if (this.data.submitting) return;
-    latestSlideX = 0;
+    stopHold();
     this.setData({
       pendingIntent: null,
       confirmChecked: false,
-      slideX: 0,
+      holding: false,
       totpCode: '',
       submitError: '',
       showMfaHint: false,
@@ -519,8 +511,7 @@ Page({
     if (intent === null || this.data.submitting) return;
 
     if (intent.highRisk && !this.data.confirmChecked) {
-      this.setData({ submitError: '请先勾选核对确认，再提交这项关键控制操作。' });
-      this.resetSlideThumb();
+      this.setData({ submitError: '请先勾选核对确认，再提交这项关键控制操作。', holding: false });
       return;
     }
     const code = normalizeTotpCode(this.data.totpCode);
@@ -537,12 +528,12 @@ Page({
         const command = await dispatchControlCommand(gateway, intent, code || undefined);
         if (generation !== pageGeneration) return;
         const presented = presentCommandStatus(command);
-        latestSlideX = 0;
+        stopHold();
         this.setData({
           submitting: false,
           pendingIntent: null,
           confirmChecked: false,
-          slideX: 0,
+          holding: false,
           totpCode: '',
           submitError: '',
           showMfaHint: false,
@@ -595,9 +586,9 @@ Page({
         const nextIntent = mapped.kind === 'step-up' && !intent.requiresTotp
           ? { ...intent, requiresTotp: true }
           : intent;
-        this.resetSlideThumb();
         this.setData({
           submitting: false,
+          holding: false,
           pendingIntent: nextIntent,
           submitError: mapped.message,
           showMfaHint: mapped.showMfaSetupHint,

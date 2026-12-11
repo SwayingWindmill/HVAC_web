@@ -1,26 +1,114 @@
-.head {
+@import "../../styles/list.wxss";
+
+.hero {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px 4px;
+  text-align: center;
 }
 
-.head-line {
+.hero-symbol {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 12px;
+}
+
+.hero-eyebrow {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.hero-eyebrow-critical { color: var(--destructive-text); }
+.hero-eyebrow-major { color: var(--warning-text); }
+.hero-eyebrow-minor { color: #a05a00; }
+.hero-eyebrow-warning { color: var(--primary); }
+.hero-eyebrow-info { color: var(--muted-foreground); }
+
+.title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.hero-duration {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}
+
+.summary {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--secondary-foreground);
+}
+
+/* 处理进度：左边一条竖线串起圆点，做完的点是绿的。 */
+.steps {
+  padding: 14px 16px 4px;
+}
+
+.step {
   display: flex;
-  align-items: center;
+  gap: 12px;
+}
+
+.step-rail {
+  position: relative;
+  flex-shrink: 0;
+  width: 20px;
+}
+
+.step-dot {
+  width: 12px;
+  height: 12px;
+  margin: 5px 4px 0;
+  box-sizing: border-box;
+  border: 2px solid #c7c7cc;
+  border-radius: 6px;
+  background: var(--fill);
+}
+
+.step-done .step-dot {
+  border-color: #34c759;
+  background: #34c759;
+}
+
+.step-line {
+  position: absolute;
+  top: 22px;
+  bottom: 2px;
+  left: 9px;
+  width: 2px;
+  border-radius: 1px;
+  background: #d1d1d6;
+}
+
+.step-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 14px;
+}
+
+.step-head {
+  display: flex;
   justify-content: space-between;
   gap: 12px;
 }
 
-.title {
-  font-size: 19px;
-  line-height: 26px;
-  font-weight: 700;
+.step-title {
+  font-size: 17px;
+  line-height: 22px;
 }
 
-.summary {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--secondary-foreground);
+.step:not(.step-done) .step-title {
+  color: var(--muted-foreground);
 }
 
 /* Three lines until 展开: the alarm's own explanation can run long (#677). */
@@ -32,20 +120,18 @@
 }
 
 .summary-toggle {
-  align-self: flex-start;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--primary);
 }
 
 .fact-label {
-  font-size: 14px;
-  color: var(--muted-foreground);
+  font-size: 17px;
 }
 
 .fact-value {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  color: var(--muted-foreground);
 }
 
 .acknowledged {
@@ -55,7 +141,7 @@
 }
 
 .acknowledged-comment {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 22px;
 }
 
@@ -89,44 +175,9 @@
   background: var(--destructive-soft);
 }
 
-.split {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.work-order {
-  gap: 12px;
-}
-
-.work-order .badge {
-  align-self: center;
-}
-
-.work-order-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-/* Finished or cancelled: still listed, greyed like a cleared alarm. */
-.work-order-done .work-order-title {
-  color: var(--muted-foreground);
-  font-weight: 400;
-}
-
-.empty-row {
-  justify-content: flex-start;
-}
-
 /* The last card stays clear of the buttons pinned under it. */
 .with-footer {
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  padding-bottom: calc(196px + env(safe-area-inset-bottom));
 }
 
 .footer {
@@ -135,22 +186,23 @@
   right: 0;
   bottom: 0;
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 10px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--card);
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* 主按钮放最上面，次要的灰色按钮排在下面。 */
+.footer .button-primary {
+  order: -1;
 }
 
 /* Equal thirds for up to three; the acknowledgement, when there is one, a little wider. */
 button.action {
-  flex: 1;
-  min-width: 0;
-  width: auto !important;
+  width: 100% !important;
   white-space: nowrap;
-}
-
-button.action-main {
-  flex: 1.4;
 }
 
 .button-outline[disabled] {
@@ -170,7 +222,7 @@ button.action-main {
   justify-content: center;
   padding: 16px;
   box-sizing: border-box;
-  background: rgba(24, 24, 27, 0.48);
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .sheet {
@@ -205,7 +257,7 @@ button.action-main {
 }
 
 .field-label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 

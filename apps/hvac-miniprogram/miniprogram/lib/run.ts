@@ -57,7 +57,7 @@ export function withUnit(reading: PlantReading): string {
 
 /**
  * The devices the mini program shows and counts: the gateway's temperature and control modules are
- * of no use to duty staff and are left out (#677); their trouble reaches 通知 as alarms.
+ * of no use to duty staff and are left out (#677); their trouble reaches 告警 as alarms.
  */
 const unitsOf = (plant: Plant): readonly PlantUnit[] => plant.units ?? plant.devices.map(toStandaloneUnit);
 const listed = (plant: Plant) => unitsOf(plant).filter((unit) => unit.category !== 'ACQUISITION');
@@ -75,7 +75,7 @@ function deviceSummary(plant: Plant): string {
   const { total, running } = equipment(plant);
   // Running counts physical equipment units; online counts non-acquisition communication devices.
   const endpoints = plant.devices.filter((device) => device.category !== 'ACQUISITION');
-  return `${running} / ${total} 台运行 · ${endpoints.filter((device) => device.connection === 'ONLINE').length} / ${endpoints.length} 在线`;
+  return `${running} / ${total} 台运行，${endpoints.filter((device) => device.connection === 'ONLINE').length} / ${endpoints.length} 在线`;
 }
 
 function plantStatus(plant: Plant) {
@@ -102,7 +102,7 @@ function uncertaintyNote(relative: number | undefined, lowConfidence: boolean, r
   const interval = range && Number.isFinite(range.low) && Number.isFinite(range.high) && range.high > 0
     ? `${range.low.toFixed(range.digits)}–${range.high.toFixed(range.digits)}${range.unit}（${text}）`
     : `不确定度 ${text}`;
-  return `低可信 · ${interval}，温差相对探头误差偏小`;
+  return `低可信，${interval}，温差相对探头误差偏小`;
 }
 
 function copUncertaintyNote(plant: Plant): string {
@@ -191,13 +191,13 @@ function loops(plant: Plant) {
       .map(([label, key]) => ({ label, reading: received(plant, key) }))
       .filter((entry) => entry.reading !== null)
       .map((entry) => `${entry.label ? `${entry.label} ` : ''}${withUnit(entry.reading!)}`)
-      .join(' · ');
+      .join('，');
     const detailParts = [
       line(loop.detail),
       validDp ? `压差 ${withUnit(validDp)}` : '',
       branchCount > 0 ? `${branchCount} 条并联支路` : '',
     ].filter(Boolean);
-    return { name: loop.name, icon: loop.icon, headline: line(loop.headline) || '—', detail: detailParts.join(' · '), late: readings.some((reading) => !reading.current) };
+    return { name: loop.name, icon: loop.icon, headline: line(loop.headline) || '—', detail: detailParts.join('，'), late: readings.some((reading) => !reading.current) };
   });
 }
 
@@ -233,7 +233,7 @@ function presentBranchDevice(device: PlantDevice) {
     .filter((reading): reading is PlantReading => reading !== null && !neverRead(reading))
     .slice(0, 3)
     .map((reading) => `${reading.label} ${withUnit(reading)}`)
-    .join(' · ');
+    .join('，');
   return {
     deviceId: device.deviceId,
     name: device.name,
@@ -288,6 +288,45 @@ export function presentPlantNow(plant: Plant) {
   };
 }
 
+/**
+ * 运行 page's hero (照「家庭」的配件格): each chiller as a tall slider filled to its compressor
+ * load. A stopped one reads 备用; offline or faulty ones say so.
+ */
+export function presentChillers(plant: Plant) {
+  return unitsOf(plant)
+    .filter((unit) => unit.category === 'CHILLER')
+    .slice()
+    .sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+    .map((unit) => {
+      const load = unit.reading('chiller.compressor_load');
+      const percent = load !== null && !neverRead(load) && load.numeric !== null ? Math.max(0, Math.min(100, Math.round(load.numeric))) : null;
+      const running = isRunning(unit);
+      const state = unit.connection === 'OFFLINE' ? 'offline'
+        : unit.runState === 'FAULT' ? 'fault'
+          : running ? 'running' : 'standby';
+      const value = state === 'offline' ? '离线'
+        : state === 'fault' ? '故障'
+          : !running ? '备用'
+            : percent === null ? '运行' : `${percent}%`;
+      // A standby chiller says something useful (第二十二轮): its leaving chilled water.
+      const leaving = state === 'standby' ? unit.reading('chiller.leaving_chilled_water_temperature') : null;
+      const detail = leaving !== null && !neverRead(leaving) && leaving.display !== '—' ? `出水 ${withUnit(leaving)}` : '';
+      return { deviceId: unit.deviceId, unitId: unit.unitId, name: unit.name, state, value, detail, fill: state === 'running' ? (percent ?? 100) : 0 };
+    });
+}
+
+/** The chips above the sliders: the plant in a word, then indoor and outdoor temperatures. */
+export function presentPlantChips(plant: Plant) {
+  const status = plantStatus(plant);
+  const indoor = received(plant, 'zone.temperature');
+  const outdoor = received(plant, 'weather.ambient_dry_bulb_temperature');
+  return [
+    ...(status === null ? [] : [{ key: 'plant', label: status.tone === 'fault' ? '有故障' : status.tone === 'running' ? '冷站正常' : '冷站停机', value: '', tone: status.tone }]),
+    ...(indoor === null ? [] : [{ key: 'indoor', label: '室内', value: withUnit(indoor), tone: 'neutral' as StatusTone }]),
+    ...(outdoor === null ? [] : [{ key: 'outdoor', label: '室外', value: withUnit(outdoor), tone: 'neutral' as StatusTone }]),
+  ];
+}
+
 const HOUR_MS = 3_600_000;
 
 export type BarState = 'value' | 'idle' | 'missing' | 'later';
@@ -334,13 +373,18 @@ function hourBars(start: string, now: Date, valueAt: (hour: number) => number | 
 export function hourlyCop(electricity: readonly DayPoint[], cooling: readonly DayPoint[], start: string, now: Date) {
   const electricityAt = byHour(electricity, Date.parse(start));
   const coolingAt = byHour(cooling, Date.parse(start));
-  const { best, bars, scale, gaps } = hourBars(start, now, (hour) => {
+  const copAt = (hour: number) => {
     const used = electricityAt.get(hour);
     const cooled = coolingAt.get(hour);
     if (used === undefined || cooled === undefined) return undefined;
     return evaluatePlantCop(cooled, used).cop ?? 'idle';
-  }, (max) => Math.max(1, Math.ceil(max)));
-  return { bars, scale, gaps, peak: best === null ? '' : `今天最高 ${grouped(best.value, 2)}（${best.hour} 点）` };
+  };
+  const { best, bars, scale, gaps } = hourBars(start, now, copAt, (max) => Math.max(1, Math.ceil(max)));
+  // The chart card's two figures (第二十二轮): the last hour that cooled, and today's best hour.
+  const latestHour = bars.map((bar) => bar.hour).reverse().find((hour) => typeof copAt(hour) === 'number');
+  const latest = latestHour === undefined ? null : { value: grouped(copAt(latestHour) as number, 2), hour: `${latestHour} 点` };
+  const top = best === null ? null : { value: grouped(best.value, 2), hour: `${best.hour} 点` };
+  return { bars, scale, gaps, latest, best: top, peak: best === null ? '' : `今天最高 ${grouped(best.value, 2)}（${best.hour} 点）` };
 }
 
 /**
@@ -374,6 +418,7 @@ function deviceEnergy(today: DeviceToday) {
   return {
     total: grouped(sum(today.device)),
     share: site > 0 ? `占全站 ${Math.round((sum(today.device) / site) * 100)}%` : '',
+    sharePercent: site > 0 ? `${Math.round((sum(today.device) / site) * 100)}` : '',
     bars,
     scale,
     gaps,
@@ -445,7 +490,7 @@ function leadReading(device: PlantDevice): PlantReading | null {
   return null;
 }
 
-function deviceRow(device: PlantDevice) {
+function deviceRow(device: PlantUnit) {
   const lead = leadReading(device);
   const hasRole = lead !== null || LEAD_KEYS[device.category].filter((key) => !key.startsWith('valve.') && !key.startsWith('vfd.')).length > 0;
   // A device without a role has no one reading to lead with, so its row counts its readings instead.
@@ -465,11 +510,12 @@ function deviceRow(device: PlantDevice) {
   const showValue = hasRole && !silent;
   return {
     deviceId: device.deviceId,
+    unitId: device.unitId,
     name: device.name,
     status: (silent || !EQUIPMENT_CATEGORIES.has(device.category)) && status.label === '在线' ? null : status,
     value: showValue ? (lead === null ? '—' : figure(lead)) : '',
     unit: showValue ? (lead?.unit ?? '') : '',
-    detail: [...facts, ...notes].join(' · '),
+    detail: [...facts, ...notes].join('，'),
   };
 }
 
@@ -492,10 +538,10 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
     for (const branch of plant.branches) {
       for (const device of branch.devices) branchedIds.add(device.unitId);
       const caption = branch.equipmentCount > 0
-        ? `${branch.devices.length} 台 · ${branch.runningCount} 台运行`
+        ? `${branch.devices.length} 台，${branch.runningCount} 台运行`
         : `${branch.devices.length} 台设备`;
       rawGroups.push({
-        title: `${branch.loopLabel} · 支路 ${branch.branchCode}`,
+        title: `${branch.loopLabel}，支路 ${branch.branchCode}`,
         caption,
         devices: branch.devices,
       });
@@ -505,7 +551,7 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
     if (unbranchedEquip.length > 0) {
       rawGroups.push({
         title: '冷站主设备',
-        caption: `${unbranchedEquip.length} 台 · ${unbranchedEquip.filter(isRunning).length} 台运行`,
+        caption: `${unbranchedEquip.length} 台，${unbranchedEquip.filter(isRunning).length} 台运行`,
         devices: unbranchedEquip,
       });
     }
@@ -513,7 +559,7 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
       const offline = unbranchedOthers.filter((device) => device.connection === 'OFFLINE').length;
       rawGroups.push({
         title: '计量和环境',
-        caption: `${unbranchedOthers.length} 台 · ${offline === 0 ? '全部在线' : `${offline} 台离线`}`,
+        caption: `${unbranchedOthers.length} 台，${offline === 0 ? '全部在线' : `${offline} 台离线`}`,
         devices: unbranchedOthers,
       });
     }
@@ -522,8 +568,8 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
     const others = devices.filter((device) => !EQUIPMENT_CATEGORIES.has(device.category));
     const offline = others.filter((device) => device.connection === 'OFFLINE').length;
     rawGroups.push(
-      { title: '冷站主设备', caption: `${equipmentDevices.length} 台 · ${equipmentDevices.filter(isRunning).length} 台运行`, devices: equipmentDevices },
-      { title: '计量和环境', caption: `${others.length} 台 · ${offline === 0 ? '全部在线' : `${offline} 台离线`}`, devices: others },
+      { title: '冷站主设备', caption: `${equipmentDevices.length} 台，${equipmentDevices.filter(isRunning).length} 台运行`, devices: equipmentDevices },
+      { title: '计量和环境', caption: `${others.length} 台，${offline === 0 ? '全部在线' : `${offline} 台离线`}`, devices: others },
     );
   }
   const groups = rawGroups
@@ -533,6 +579,21 @@ export function presentDevices(plant: Plant, filter: DeviceFilter) {
     filters: FILTERS.map((each) => ({ key: each.key, label: each.label, count: devices.filter(each.keeps).length })),
     groups,
     empty: groups.length > 0 ? '' : filter === 'attention' ? '没有需要关注的设备。' : `没有${label}的设备。`,
+  };
+}
+
+/**
+ * 设备详情's hero (照「家庭」的配件页): the name, its state in a sentence, and for a chiller one
+ * big slider filled to its compressor load.
+ */
+export function presentDeviceHero(device: PlantDevice) {
+  const status = deviceStatus(device);
+  const load = device.category === 'CHILLER' ? device.reading('chiller.compressor_load') : null;
+  const percent = load !== null && !neverRead(load) && load.numeric !== null ? Math.max(0, Math.min(100, Math.round(load.numeric))) : null;
+  const running = device.runState === 'RUNNING' && device.connection !== 'OFFLINE';
+  return {
+    line: running && percent !== null ? `运行中，负载 ${percent}%` : status.label === '运行' ? '运行中' : status.label,
+    slider: device.category === 'CHILLER' ? { fill: running ? (percent ?? 100) : 0, tone: status.tone } : null,
   };
 }
 

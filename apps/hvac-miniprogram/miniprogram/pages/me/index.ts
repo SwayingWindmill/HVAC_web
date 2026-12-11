@@ -2,6 +2,9 @@ import { clearAssistantChoice } from '../../lib/assistant-choice';
 import { gateway, requireSession, signOutLocally, weChatLogin } from '../../lib/platform';
 import { clearPlantCache } from '../../lib/plant-load';
 import { clearSites, currentSite } from '../../lib/site';
+import { navTop } from '../../lib/chrome';
+import { goalText, readGoal } from '../../lib/goal';
+import { askForGoal, phoneStorage } from '../../lib/goal-store';
 import { clearTabBadge, selectTab } from '../../lib/tab';
 import {
   readTenantState,
@@ -17,6 +20,10 @@ interface Principal extends PrincipalTenantResponse {
 
 Page({
   data: {
+    navTop: navTop(),
+    siteId: '',
+    goal: '',
+    goalValue: null as number | null,
     name: '',
     email: '',
     siteName: '',
@@ -43,6 +50,7 @@ Page({
       name: principal.status === 'fulfilled' ? principal.value.principal.displayName : '—',
       email: principal.status === 'fulfilled' ? principal.value.principal.email : '',
       siteName: site.status === 'fulfilled' && site.value !== null ? site.value.displayName : '—',
+      ...this.goalOf(site.status === 'fulfilled' && site.value !== null ? site.value.id : ''),
       tenants: tenantState.tenants,
       activeTenantId: tenantState.activeTenantId,
       tenantName: tenantState.activeTenantName,
@@ -87,8 +95,20 @@ Page({
       tenantIndex: result.state.activeIndex,
       canSwitchTenant: result.state.canSwitch,
       siteName,
+      ...this.goalOf(siteFailed ? '' : (await currentSite().catch(() => null))?.id ?? ''),
     });
     wx.showToast({ title: siteFailed ? '组织已切换，但站点加载失败' : result.message, icon: 'none' });
+  },
+
+  goalOf(siteId: string) {
+    const goalValue = siteId ? readGoal(phoneStorage, siteId) : null;
+    return { siteId, goalValue, goal: siteId ? goalText(goalValue) : '—' };
+  },
+
+  async editGoal() {
+    if (!this.data.siteId) return;
+    const goal = await askForGoal(this.data.siteId, this.data.goalValue);
+    if (goal !== undefined) this.setData(this.goalOf(this.data.siteId));
   },
 
   openSites() {
@@ -99,7 +119,7 @@ Page({
     const { action } = this.data.wechat;
     if (action === null || this.data.changingWeChat) return;
     if (action === 'remove') {
-      const { confirm } = await wx.showModal({ title: '解除微信绑定？', content: '解除后不能再用这个微信一键登录，也收不到告警提醒。', confirmText: '解除', confirmColor: '#d92d20' });
+      const { confirm } = await wx.showModal({ title: '解除微信绑定？', content: '解除后不能再用这个微信一键登录，也收不到告警提醒。', confirmText: '解除', confirmColor: '#ff3b30' });
       if (!confirm) return;
     }
     this.setData({ changingWeChat: true });
@@ -117,7 +137,7 @@ Page({
       title: '退出当前账号？',
       content: '退出后需重新输入密码或使用微信一键登录。',
       confirmText: '退出登录',
-      confirmColor: '#d92d20',
+      confirmColor: '#ff3b30',
     });
     if (!confirm) return;
     this.setData({ signingOut: true });
