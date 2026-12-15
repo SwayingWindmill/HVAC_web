@@ -112,6 +112,7 @@ const PROTOCOL_LABELS: Readonly<Record<string, string>> = Object.freeze({
   HTTP: 'HTTP',
   COPIES: '共享通道',
   PROVISIONAL: '临时换算',
+  SIMULATED: '模拟数据源',
 });
 
 function formatProtocolLabel(raw: string): string {

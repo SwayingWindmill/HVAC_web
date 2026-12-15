@@ -26,6 +26,12 @@ const ROLLOUT_ACTION_LABELS: Readonly<Record<'UPDATE' | 'CREATE' | 'UNCHANGED' |
   SKIPPED: '已跳过',
 };
 
+function sanitizeRolloutNote(note: string): string {
+  return note
+    .replace(/按站点覆写/g, '按站点单独调整')
+    .replace(/物模型/g, '设备点位');
+}
+
 export function AlarmTemplateRolloutDialog({
   open,
   template,
@@ -78,7 +84,7 @@ export function AlarmTemplateRolloutDialog({
       ),
     onSuccess: (res) => {
       setRolloutResult(res);
-      notifySuccess(`已完成下发：同步 ${res.totalAppliedSites} 个站点，保留 ${res.totalPreservedOverrides} 处站点覆写`);
+      notifySuccess(`已完成下发：同步 ${res.totalAppliedSites} 个站点，保留 ${res.totalPreservedOverrides} 处站点单独调整`);
       void queryClient.invalidateQueries({ queryKey: alarmTemplateKeys.all });
       for (const sid of selectedSiteIds) {
         void queryClient.invalidateQueries({ queryKey: ['alarms', sid, 'rules'] });
@@ -100,7 +106,7 @@ export function AlarmTemplateRolloutDialog({
         <DialogHeader>
           <DialogTitle>多站点差异预检与受控下发 · {template.displayName}</DialogTitle>
           <DialogDescription>
-            基准版本 v{template.latestVersion} · 下发会自动保留站点个性化覆写并高亮冲突项。
+            基准版本 v{template.latestVersion} · 下发会自动保留按站点单独调整的配置并高亮冲突项。
           </DialogDescription>
         </DialogHeader>
 
@@ -140,7 +146,7 @@ export function AlarmTemplateRolloutDialog({
                 <Badge variant="outline">预计更新站点 {preview.totalChangedSites}</Badge>
                 <Badge variant="outline">
                   <ShieldCheck className="mr-1 size-3" aria-hidden="true" />
-                  自动保留站点覆写 {preview.totalPreservedOverrides} 处
+                  自动保留站点单独调整 {preview.totalPreservedOverrides} 处
                 </Badge>
                 {preview.totalConflicts > 0 ? (
                   <Badge variant="warning">
@@ -158,10 +164,10 @@ export function AlarmTemplateRolloutDialog({
                       <Badge variant="outline" className="font-mono">规则包 v{sitePrev.bundleRevision}</Badge>
                     </div>
                     <span className="text-muted-foreground tabular-nums">
-                      匹配 {sitePrev.matchedRuleCount} 条 · 更新 {sitePrev.willUpdateCount} · 保留覆写 {sitePrev.preservedOverrideCount}
+                      匹配 {sitePrev.matchedRuleCount} 条 · 更新 {sitePrev.willUpdateCount} · 保留单独调整 {sitePrev.preservedOverrideCount}
                     </span>
                   </div>
-                  {sitePrev.note ? <p className="text-muted-foreground">{sitePrev.note}</p> : null}
+                  {sitePrev.note ? <p className="text-muted-foreground">{sanitizeRolloutNote(sitePrev.note)}</p> : null}
                   {sitePrev.ruleDiffs.map((rd, idx) => (
                     <div key={`${sitePrev.siteId}-${rd.ruleId || idx}`} className="flex flex-col gap-1.5 rounded-md border bg-muted/20 p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -175,7 +181,7 @@ export function AlarmTemplateRolloutDialog({
                       ) : null}
                       {rd.preservedOverrides.length > 0 ? (
                         <div className="text-primary">
-                          已保留站点覆写：{rd.preservedOverrides.map((f) => TEMPLATE_FIELD_LABELS[f] ?? f).join('、')}
+                          已保留站点单独调整：{rd.preservedOverrides.map((f) => TEMPLATE_FIELD_LABELS[f] ?? f).join('、')}
                         </div>
                       ) : null}
                       {rd.conflicts.map((cf, cIdx) => (
@@ -184,7 +190,7 @@ export function AlarmTemplateRolloutDialog({
                           className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs"
                         >
                           <span>
-                            冲突字段「{cf.fieldLabel}」：站点覆写 <span className="font-mono font-semibold">{cf.siteValue}</span> vs 模板基线{' '}
+                            冲突字段「{cf.fieldLabel}」：站点单独调整 <span className="font-mono font-semibold">{cf.siteValue}</span> vs 模板基线{' '}
                             <span className="font-mono">{cf.templateValue}</span>
                           </span>
                           <Badge variant="warning">保留站点值</Badge>
@@ -201,7 +207,7 @@ export function AlarmTemplateRolloutDialog({
             <Alert>
               <CheckCircle2 className="size-4 text-primary" />
               <AlertDescription>
-                下发批次已完成：已同步 {rolloutResult.totalAppliedSites} 个站点（保留 {rolloutResult.totalPreservedOverrides} 处覆写），版本记录均已记入「跨站模板下发」。
+                下发批次已完成：已同步 {rolloutResult.totalAppliedSites} 个站点（保留 {rolloutResult.totalPreservedOverrides} 处单独调整），版本记录均已记入「跨站模板下发」。
               </AlertDescription>
             </Alert>
           ) : null}

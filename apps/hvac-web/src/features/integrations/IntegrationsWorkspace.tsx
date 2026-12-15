@@ -4,7 +4,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { flattenRegistryPages, useRegistryDevices } from '@/api/registry';
 import { useShellSnapshot } from '@/app/ShellRuntimeContext';
 import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
-import { PageHeader, PageMeta } from '@/blocks/page-header';
+import { PageHeader } from '@/blocks/page-header';
 import { StateCard } from '@/blocks/state/state-card';
 import { Main } from '@/components/layout/Main';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -246,7 +246,6 @@ export function IntegrationsWorkspace() {
     <Main className="gap-4">
       <PageHeader
         title="集成管理"
-        meta={siteName ? <PageMeta>{siteName}</PageMeta> : undefined}
         actions={
           <>
             <Select

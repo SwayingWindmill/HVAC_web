@@ -233,7 +233,7 @@ export function GatewayLogPullSection({
 
           {!canWrite ? (
             <p className="text-xs text-muted-foreground">
-              当前账号缺少设备写入诊断权限（`device.write`），仅可查看网关基础状态，拉取请求将被服务端拦截（403）。
+              当前账号仅有查看权限，无法执行远程抓包或诊断操作。
             </p>
           ) : null}
 
