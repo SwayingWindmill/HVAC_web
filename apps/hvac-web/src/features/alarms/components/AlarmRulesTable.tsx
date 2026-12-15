@@ -183,7 +183,23 @@ export function AlarmRulesTable({
         );
       },
     },
-    { id: 'devices', header: '设备', cell: ({ row }) => describeDevices(row.original, names) },
+    {
+      id: 'devices',
+      header: '设备',
+      cell: ({ row }) => {
+        const items = describeDevices(row.original, names).split('、');
+        return (
+          <div className="flex flex-wrap gap-x-1">
+            {items.map((item, idx) => (
+              <span key={`${idx}-${item}`} className="whitespace-nowrap">
+                {item}
+                {idx < items.length - 1 ? '、' : ''}
+              </span>
+            ))}
+          </div>
+        );
+      },
+    },
     { id: 'raise', header: '什么时候报警', cell: ({ row }) => describeRaise(row.original, names) },
     { id: 'clear', header: '什么时候恢复', cell: ({ row }) => describeCondition(row.original.clear, names) },
     {
@@ -209,7 +225,7 @@ export function AlarmRulesTable({
       id: 'actions',
       header: '操作',
       cell: ({ row }) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
           <Button
             type="button"
             variant="outline"
@@ -232,7 +248,7 @@ export function AlarmRulesTable({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 aria-label={`停用规则 ${row.original.title}`}
                 onClick={() => handleRetireRule(row.original.ruleId)}
               >
@@ -273,11 +289,11 @@ export function AlarmRulesTable({
               拓扑画布
             </Button>
           </div>
-          <Badge variant="outline" className="font-mono">
+          <span className="rounded-md bg-muted/60 px-2 py-0.5 font-mono text-xs text-muted-foreground">
             {bundleRevision > 0 ? `生效版本 v${bundleRevision}` : '未归档基线'}
-          </Badge>
+          </span>
           {bundleQuery.data ? (
-            <Badge variant="outline" className="tabular-nums">{activeRules.length} 条规则</Badge>
+            <span className="text-xs text-muted-foreground tabular-nums">{activeRules.length} 条规则</span>
           ) : null}
           <Button type="button" variant="outline" size="sm" onClick={() => setRevisionsOpen(true)}>
             <History data-icon="inline-start" className="size-3.5" aria-hidden="true" />
@@ -348,21 +364,27 @@ export function AlarmRulesTable({
           empty="这个站点还没有发布告警规则"
           getHeaderCellProps={(header) => ({
             className: header.id === 'title'
-              ? 'w-48'
+              ? 'min-w-44'
               : header.id === 'devices'
-                ? 'w-44'
-                : header.id === 'lineage'
-                  ? 'w-52'
-                  : header.id === 'severity'
-                    ? 'w-24'
-                    : header.id === 'actions'
-                      ? 'w-48'
-                      : undefined,
+                ? 'min-w-36'
+                : header.id === 'raise' || header.id === 'clear'
+                  ? 'min-w-56'
+                  : header.id === 'lineage'
+                    ? 'min-w-44'
+                    : header.id === 'severity'
+                      ? 'w-20 whitespace-nowrap'
+                      : header.id === 'actions'
+                        ? 'text-right whitespace-nowrap'
+                        : undefined,
           })}
           getCellProps={(cell) => ({
-            className: cell.column.id === 'raise' || cell.column.id === 'clear' || cell.column.id === 'devices' || cell.column.id === 'lineage'
-              ? 'whitespace-normal align-top text-muted-foreground'
-              : 'align-top',
+            className: cell.column.id === 'raise' || cell.column.id === 'clear'
+              ? 'whitespace-normal align-top text-muted-foreground tabular-nums'
+              : cell.column.id === 'devices' || cell.column.id === 'lineage'
+                ? 'whitespace-normal align-top text-muted-foreground'
+                : cell.column.id === 'actions'
+                  ? 'text-right align-top whitespace-nowrap'
+                  : 'align-top',
           })}
         />
       )}

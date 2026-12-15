@@ -14,6 +14,7 @@ import {
   type AssetsSnapshotResult,
 } from '../assets/model.ts';
 import { buildTrendPointRef } from '../operations/trends/trends-model.ts';
+import { formatDecimal } from '../../lib/operator-format.ts';
 import {
   cleanEndpointDisplayName,
   collectPointReasonCodes,
@@ -29,6 +30,19 @@ import {
 } from './governance-shared-model.ts';
 
 const HOUR_MS = 3_600_000;
+
+function formatCounterReadingValue(raw: string | undefined): string {
+  if (!raw) return '—';
+  const trimmed = raw.trim();
+  if (!trimmed) return '—';
+  const normalized = trimmed.replace(/,/g, '');
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return trimmed;
+  const numeric = Number(normalized);
+  if (!Number.isFinite(numeric)) return trimmed;
+  const dotIndex = normalized.indexOf('.');
+  const digits = dotIndex >= 0 ? normalized.length - dotIndex - 1 : 0;
+  return formatDecimal(numeric, digits);
+}
 
 export type ReconciliationHourStatus = 'VALID' | 'SUSPECT' | 'MISSING' | 'IN_PROGRESS';
 
@@ -455,7 +469,10 @@ export function buildMeterReconciliationModel(
       meterRoleLabel: METER_ROLE_LABELS[role],
       primaryCounterPoint,
       primaryReadingLabel: primaryView?.label ?? fallbackPoint?.displayName ?? '累计读数',
-      primaryReadingValue: primaryView?.state === 'PRESENT' ? primaryView.displayValue : '—',
+      primaryReadingValue:
+        primaryView?.state === 'PRESENT'
+          ? formatCounterReadingValue(primaryView.displayValue)
+          : '—',
       primaryReadingUnit,
       sampledAt: primaryView?.sampledAt ?? null,
       channelLabel: fallbackPoint ? formatSourceChannel(fallbackPoint.sourceMetadata) : '未登记通道',

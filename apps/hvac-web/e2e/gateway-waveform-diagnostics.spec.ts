@@ -33,6 +33,9 @@ test('high-frequency waveform capture workbench and gateway drawer remote diagno
   await expect(page).toHaveURL(/\/settings\/rules\?.*section=waveforms/);
   await expect(page.getByRole('region', { name: '高频波形触发规则' })).toBeVisible();
   await expect(page.getByRole('list', { name: '波形触发规则列表' })).toContainText('冷冻水供温突变监测');
+  await expect(page.getByRole('list', { name: '波形触发规则列表' })).not.toContainText('未命名点位');
+  await expect(page.getByRole('list', { name: '波形触发规则列表' })).not.toContainText('通信端点');
+  await expect(page.getByRole('list', { name: '波形回流任务列表' })).toContainText('12.30 ≥ 11.50');
 
   // 2. Create a new trigger rule
   await page.getByRole('button', { name: '新增触发规则' }).click();

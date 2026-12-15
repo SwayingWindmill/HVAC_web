@@ -318,6 +318,7 @@ export function GatewaysTab({
               <Button
                 size="sm"
                 disabled={!canWrite || !siteId}
+                title={!canWrite ? '当前账号仅有查看权限，无法登记现场网关' : undefined}
                 onClick={() => {
                   registration.reset();
                   setRegistering(true);
@@ -329,6 +330,15 @@ export function GatewaysTab({
             </>
           }
         />
+        {!canWrite ? (
+          <div className="px-5 pb-3">
+            <Alert>
+              <AlertDescription>
+                当前账号仅有查看权限，无法登记新网关、生成接入码或停用网关；如需操作请联系管理员分配写入权限。
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
         <Table aria-label="现场网关">
           <TableHeader>
             <TableRow>

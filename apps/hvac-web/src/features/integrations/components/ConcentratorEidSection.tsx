@@ -11,10 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useDataTable } from '@/hooks/use-data-table';
 import { cn } from '@/lib/utils';
-import type {
-  ConcentratorAuditItem,
-  ConcentratorEidSlot,
-} from '@/api/generated/platformGateway.gen';
+import type { ConcentratorEidSlot } from '@/api/generated/platformGateway.gen';
 import {
   applyConcentratorEidBatchFill,
   buildConcentratorEidDiff,
@@ -26,7 +23,7 @@ import {
   type ConcentratorChannelRow,
 } from '../concentrator-model';
 import type { GovernanceStatusPresentation } from '../governance-shared-model';
-import { ConcentratorAuditPanel, ConcentratorEidConfirmDialog } from './ConcentratorEidSubsections';
+import { ConcentratorEidConfirmDialog } from './ConcentratorEidSubsections';
 import { GovernanceBadge } from './GovernanceShared';
 
 type EidSlotFilter = 'ALL' | 'BOUND' | 'EMPTY' | 'CONFLICT';
@@ -70,7 +67,6 @@ interface EidTableRow {
 export interface ConcentratorEidSectionProps {
   readonly slots: readonly ConcentratorEidSlot[] | null;
   readonly channelRows: readonly ConcentratorChannelRow[];
-  readonly audits: readonly ConcentratorAuditItem[];
   readonly loading: boolean;
   readonly canWrite: boolean;
   readonly submitting: boolean;
@@ -86,7 +82,6 @@ export interface ConcentratorEidSectionProps {
 export function ConcentratorEidSection({
   slots,
   channelRows,
-  audits,
   loading,
   canWrite,
   submitting,
@@ -574,8 +569,6 @@ export function ConcentratorEidSection({
           />
         )}
       </DataTableBlock>
-
-      <ConcentratorAuditPanel loading={loading} audits={audits} />
 
       <ConcentratorEidConfirmDialog
         open={confirmOpen}
