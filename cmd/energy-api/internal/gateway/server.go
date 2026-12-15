@@ -404,8 +404,6 @@ func (h *handler) route(writer http.ResponseWriter, request *http.Request) {
 			return
 		}
 		h.SearchAudit(writer, request)
-	case publicMembersPath:
-		h.UserAdmin(writer, request)
 	case publicOwnPasswordPath:
 		h.OwnPassword(writer, request)
 	case publicMeWeChatPath:
@@ -425,8 +423,7 @@ func (h *handler) route(writer http.ResponseWriter, request *http.Request) {
 		}
 		h.Logout(writer, request, platformapi.LogoutParams{CSRFToken: request.Header.Get("X-CSRF-Token")})
 	default:
-		if strings.HasPrefix(request.URL.Path, publicMembersPrefix) {
-			h.UserAdmin(writer, request)
+		if h.dispatchIAMAdmin(writer, request) {
 			return
 		}
 		if messageID, matches := matchSessionAuditPath(request.URL.Path); matches {

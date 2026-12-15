@@ -1,5 +1,6 @@
 import { ArrowRight, Bot, Cpu, MapPin, Monitor, Moon, Sun } from 'lucide-react';
 import { useShellSnapshot } from '@/app/ShellRuntimeContext';
+import { resolvePreferredSiteId } from '@/app/shell-runtime-helpers';
 import { useAppTheme } from '@/app/ThemeGate';
 import {
   CommandDialog,
@@ -63,7 +64,7 @@ export function CommandSearch({ open, onOpenChange, onNavigate, onToggleAssistan
   const snapshot = useShellSnapshot();
   const capabilities = snapshot.principal?.authorization.capabilities;
   const visibleGroups = filterNavigationGroups(APP_NAVIGATION_CONFIG, capabilities);
-  const equipmentSiteId = currentScope?.siteId ?? snapshot.lastSiteId ?? snapshot.sites?.items?.[0]?.id;
+  const equipmentSiteId = currentScope?.siteId ?? resolvePreferredSiteId(snapshot);
 
   const go = (target: string) => {
     onNavigate(target);

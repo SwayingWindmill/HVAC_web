@@ -2760,6 +2760,77 @@
         }
       }
     },
+    "/api/v1/iam/tenant/default-site": {
+      "put": {
+        "operationId": "updateTenantDefaultSite",
+        "summary": "Set or clear the active Tenant's default Site",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/Traceparent"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantDefaultSiteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Active Tenant default Site updated.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "traceparent": {
+                "$ref": "#/components/headers/Traceparent"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentPrincipalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
         "operationId": "changeOwnPassword",
@@ -13939,6 +14010,9 @@
           "tenantId": {
             "type": "string"
           },
+          "defaultSiteId": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
           "audience": {
             "type": "string",
             "const": "iam-service"
@@ -14086,6 +14160,25 @@
         "properties": {
           "tenantId": {
             "$ref": "#/components/schemas/UUIDv7"
+          }
+        }
+      },
+      "UpdateTenantDefaultSiteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "siteId"
+        ],
+        "properties": {
+          "siteId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UUIDv7"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

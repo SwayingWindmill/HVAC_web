@@ -155,7 +155,8 @@
         "infra/connectivity/postgres/init/gateway-waveform-and-diagnostics.sql",
         "infra/registry/postgres/init/site-building-plan.sql",
         "infra/connectivity/postgres/init/gateway-shadow-cluster-and-schedule.sql",
-        "infra/registry/postgres/init/point-normal-range.sql"
+        "infra/registry/postgres/init/point-normal-range.sql",
+        "infra/registry/postgres/init/iam-tenant-default-site.sql"
       ]
     },
     {

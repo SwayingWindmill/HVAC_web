@@ -44,3 +44,17 @@ export function userAdminErrorMessage(error: unknown): string {
   if (error instanceof PlatformApiError) return MESSAGES[error.problem.code] ?? '没有保存成功，请稍后再试';
   return '没有保存成功，请检查填写的内容';
 }
+
+const DEFAULT_SITE_MESSAGES: Readonly<Record<string, string>> = {
+  IAM_ADMIN_FORBIDDEN: '只有管理员可以设置默认站点',
+  IAM_ADMIN_RESOURCE_NOT_FOUND: '未找到该站点，请刷新后再试',
+  IAM_ADMIN_REQUEST_REJECTED: '该站点当前不可设为默认站点',
+  IAM_ADMIN_REVISION_CONFLICT: '站点默认设置已被他人修改，请刷新后再试',
+};
+
+export function tenantDefaultSiteErrorMessage(error: unknown): string {
+  if (error instanceof PlatformApiError) {
+    return DEFAULT_SITE_MESSAGES[error.problem.code] ?? '没有保存成功，请稍后再试';
+  }
+  return '没有保存成功，请稍后再试';
+}

@@ -821,3 +821,44 @@ test('the header shows the most severe open subscription and returns to idle onc
   runtime.releaseRealtimeStatus('overview');
   assert.equal(runtime.current().realtime?.state, 'idle');
 });
+
+test('resolveDefaultOrFirstSiteId, resolvePreferredSiteId, and updatePrincipal enforce site resolution precedence', async () => {
+  const { resolveDefaultOrFirstSiteId, resolvePreferredSiteId } = shellRuntimeHelpers as {
+    readonly resolveDefaultOrFirstSiteId: (sites: ReadonlyArray<{ readonly id: string }> | undefined, defaultSiteId?: string) => string | undefined;
+    readonly resolvePreferredSiteId: (snapshot: ReturnType<ReturnType<typeof runtimeModule.createShellRuntime>['current']>) => string | undefined;
+  };
+  const siteA = registrySite('018f3e00-1000-7000-8000-000000000001');
+  const siteB = registrySite('01a14000-1000-7000-8000-000000000001');
+
+  assert.equal(resolveDefaultOrFirstSiteId([siteA, siteB], siteB.id), siteB.id);
+  assert.equal(resolveDefaultOrFirstSiteId([siteA, siteB], '01900000-0000-7000-8000-999999999999'), siteA.id);
+  assert.equal(resolveDefaultOrFirstSiteId(undefined, siteB.id), undefined);
+
+  const initialPrincipal = principal();
+  const withDefaultPrincipal: CurrentPrincipalResponse = {
+    ...initialPrincipal,
+    context: { ...initialPrincipal.context, defaultSiteId: siteB.id },
+  };
+  const runtime = runtimeModule.createShellRuntime(client({
+    getCurrentPrincipal: async () => okResponse(initialPrincipal),
+    listSites: async () => okResponse(siteCollection([siteA, siteB])),
+  }), environment().value);
+
+  await runtime.bootstrap('/');
+  assert.equal(resolvePreferredSiteId(runtime.current()), siteA.id);
+
+  runtime.updatePrincipal(withDefaultPrincipal);
+  assert.equal(runtime.current().principal?.context.defaultSiteId, siteB.id);
+  assert.equal(resolvePreferredSiteId(runtime.current()), siteB.id);
+
+  // Different tenant principal updates are ignored cleanly.
+  runtime.updatePrincipal({
+    ...withDefaultPrincipal,
+    context: { ...withDefaultPrincipal.context, tenantId: '01900000-0000-7000-8000-000000000002', defaultSiteId: siteA.id },
+  });
+  assert.equal(runtime.current().principal?.context.defaultSiteId, siteB.id);
+
+  // Explicit active selection overrides defaultSiteId.
+  runtime.activateSiteScope(siteA.id);
+  assert.equal(resolvePreferredSiteId(runtime.current()), siteA.id);
+});

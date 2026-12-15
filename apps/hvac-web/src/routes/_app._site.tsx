@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { siteAssetModelEnvelopeQuery } from '@/api/site-asset-model';
 import { RouteAccessError, requireSite } from '@/app/route-access';
 import type { ShellRuntime } from '@/app/shell-runtime';
+import { resolvePreferredSiteId } from '@/app/shell-runtime-helpers';
 import { SiteRealtimeProvider } from '@/features/operations/realtime/site-realtime-context';
 
 // Global workspace entries (sidebar navigation) operate on one Registry Site at a time.
@@ -14,8 +15,7 @@ const workspaceSiteSearchSchema = z.object({
 });
 
 function defaultWorkspaceSiteId(runtime: ShellRuntime): string | undefined {
-  const snapshot = runtime.current();
-  return snapshot.protectedScope?.siteId ?? snapshot.lastSiteId ?? snapshot.sites?.items?.[0]?.id;
+  return resolvePreferredSiteId(runtime.current());
 }
 
 function SiteWorkspaceLayout() {

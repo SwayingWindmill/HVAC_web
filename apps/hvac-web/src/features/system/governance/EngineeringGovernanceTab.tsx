@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Site } from '@/api/generated/platformGateway.gen';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
+import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
 import { PanelLink } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
 import {
@@ -28,6 +29,7 @@ const GOVERNANCE_SECTIONS: readonly { readonly value: GovernanceSection; readonl
 export function EngineeringGovernanceTab({
   sites,
   selectedSiteId,
+  defaultSiteId,
   section,
   active,
   canManage,
@@ -37,6 +39,7 @@ export function EngineeringGovernanceTab({
 }: {
   readonly sites: readonly Site[];
   readonly selectedSiteId: string | undefined;
+  readonly defaultSiteId?: string;
   readonly section: GovernanceSection;
   readonly active: boolean;
   readonly canManage: boolean;
@@ -44,10 +47,10 @@ export function EngineeringGovernanceTab({
   readonly onSiteChange: (siteId: string) => void;
   readonly onSectionChange: (section: GovernanceSection) => void;
 }) {
-  const site = useMemo(
-    () => sites.find((candidate) => candidate.id === selectedSiteId) ?? sites[0] ?? null,
-    [sites, selectedSiteId],
-  );
+  const site = useMemo(() => {
+    const fallbackId = resolveDefaultOrFirstSiteId(sites, defaultSiteId);
+    return sites.find((candidate) => candidate.id === (selectedSiteId ?? fallbackId)) ?? sites[0] ?? null;
+  }, [sites, selectedSiteId, defaultSiteId]);
 
   const assetModelQuery = useQuery(
     siteAssetModelQuery(site?.id ?? null, {

@@ -10,6 +10,7 @@ import { FocusHeading } from './FocusHeading';
 import { RouteAccessError } from './route-access';
 import { ShellChrome } from './ShellChrome';
 import { useShellRuntime, useShellSnapshot } from './ShellRuntimeContext';
+import { resolvePreferredSiteId } from './shell-runtime-helpers';
 
 // Route-level states: a page the principal may not open, a service that cannot be confirmed, a site
 // that is not visible, a path that does not exist. Each says what is missing and the way onward.
@@ -27,7 +28,7 @@ export function ForbiddenSurface() {
   const snapshot = useShellSnapshot();
   const roles = snapshot.principal?.principal.roles ?? [];
   const capabilities = snapshot.principal?.authorization.capabilities;
-  const preferredSiteId = snapshot.protectedScope?.siteId ?? snapshot.lastSiteId ?? snapshot.sites?.items?.[0]?.id;
+  const preferredSiteId = resolvePreferredSiteId(snapshot);
   const canOverview = canAccessNavItem({ requiredCapabilities: ['site.read'] }, capabilities) && Boolean(preferredSiteId);
   const canSystem = canAccessNavItem({ requiredCapabilities: ['site.list'] }, capabilities);
   return (
@@ -230,7 +231,7 @@ function openSearch() {
 function NotFoundContent() {
   const snapshot = useShellSnapshot();
   const capabilities = snapshot.principal?.authorization.capabilities;
-  const preferredSiteId = snapshot.protectedScope?.siteId ?? snapshot.lastSiteId;
+  const preferredSiteId = resolvePreferredSiteId(snapshot);
   const site = (preferredSiteId ? snapshot.sites?.items?.find((item) => item.id === preferredSiteId) : undefined) ?? snapshot.sites?.items?.[0];
   const links = site
     ? ([

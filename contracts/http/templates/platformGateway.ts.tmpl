@@ -967,6 +967,7 @@ export const principalContextSchema = z.object({
   initiatingPrincipal: userPrincipalSchema,
   executingServicePrincipal: servicePrincipalSchema,
   tenantId: z.string(),
+  defaultSiteId: userAdminUUIDv7.optional(),
   audience: z.literal('iam-service'),
   policyRevision: z.string(),
   delegationExpiresAt: z.string().datetime(),
@@ -996,6 +997,9 @@ export const tenantMembershipSummarySchema = z.object({
 }).strict();
 export const switchTenantRequestSchema = z.object({
   tenantId: userAdminUUIDv7,
+}).strict();
+export const updateTenantDefaultSiteRequestSchema = z.object({
+  siteId: userAdminUUIDv7.nullable(),
 }).strict();
 export const currentPrincipalResponseSchema = z.object({
   principalId: z.string(), principal: userPrincipalSchema, context: principalContextSchema, authorization: effectiveAuthorizationSchema, session: sessionViewSchema,
@@ -3310,6 +3314,7 @@ export type Capability = z.infer<typeof capabilitySchema>;
 export type EffectiveAuthorization = z.infer<typeof effectiveAuthorizationSchema>;
 export type TenantMembershipSummary = z.infer<typeof tenantMembershipSummarySchema>;
 export type SwitchTenantRequest = z.infer<typeof switchTenantRequestSchema>;
+export type UpdateTenantDefaultSiteRequest = z.infer<typeof updateTenantDefaultSiteRequestSchema>;
 export type CurrentPrincipalResponse = z.infer<typeof currentPrincipalResponseSchema>;
 export type SessionRevocationResponse = z.infer<typeof sessionRevocationResponseSchema>;
 export type AuditRecord = z.infer<typeof auditRecordSchema>;
@@ -3770,6 +3775,14 @@ export function createPlatformGatewayClient(baseUrl = '') {
       'POST',
       { tenantId },
       switchTenantRequestSchema,
+      currentPrincipalResponseSchema,
+      withCsrf(csrfToken, init),
+    ),
+    updateTenantDefaultSite: (siteId: string | null, csrfToken: string, init?: RequestInit) => mutation(
+      '__TENANT_DEFAULT_SITE_PATH__',
+      'PUT',
+      { siteId },
+      updateTenantDefaultSiteRequestSchema,
       currentPrincipalResponseSchema,
       withCsrf(csrfToken, init),
     ),

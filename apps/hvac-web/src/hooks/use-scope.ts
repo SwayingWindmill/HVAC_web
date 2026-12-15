@@ -47,7 +47,12 @@ export function useScope() {
     void router.navigate({ href: workspaceLocationForSite(targetPath, nextSiteId) });
   }, [currentScope?.siteId, location.pathname, router]);
 
-  return { currentScope, availableScopes, setScope };
+  return {
+    currentScope,
+    availableScopes,
+    defaultSiteId: snapshot.principal?.context.defaultSiteId,
+    setScope,
+  };
 }
 
 const workspaceSiteRoute = getRouteApi('/_app/_site');

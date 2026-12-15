@@ -55,6 +55,7 @@ type PrincipalContext struct {
 	InitiatingPrincipal       UserPrincipal    `json:"initiatingPrincipal"`
 	ExecutingServicePrincipal ServicePrincipal `json:"executingServicePrincipal"`
 	TenantID                  string           `json:"tenantId"`
+	DefaultSiteID             string           `json:"defaultSiteId,omitempty"`
 	Audience                  string           `json:"audience"`
 	PolicyRevision            string           `json:"policyRevision"`
 	DelegationExpiresAt       string           `json:"delegationExpiresAt"`

@@ -94,6 +94,7 @@ export interface ShellRuntime {
   switchTenant(tenantId: string, options?: SwitchTenantOptions): Promise<TenantSwitchOutcome>;
   logout(): Promise<LogoutOutcome>;
   clearLogoutError(): void;
+  updatePrincipal(principal: CurrentPrincipalResponse): void;
   purge(reason: string, beginLogin?: boolean): void;
   dispose(): void;
 }

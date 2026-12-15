@@ -7,8 +7,15 @@ export interface TenantMembership {
 }
 
 export interface PrincipalTenantResponse {
-  readonly context?: { readonly tenantId?: string };
+  readonly context?: { readonly tenantId?: string; readonly defaultSiteId?: string };
   readonly availableTenants?: readonly TenantMembership[];
+}
+
+export function readDefaultSiteId(principal: PrincipalTenantResponse): string | null {
+  const value = typeof principal.context?.defaultSiteId === 'string'
+    ? principal.context.defaultSiteId.trim()
+    : '';
+  return value || null;
 }
 
 export interface TenantState {

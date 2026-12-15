@@ -78,6 +78,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   IAM_ROLE_ASSIGNED: '分配成员角色',
   IAM_ROLE_REVOKED: '收回成员角色',
   IAM_OWN_PASSWORD_CHANGED: '修改个人密码',
+  IAM_TENANT_DEFAULT_SITE_UPDATED: '设置组织默认站点',
   IAM_ADMIN_ACCESS: '成员权限管理',
   GATEWAY_ENROLLMENT_CODE_ISSUED: '生成网关接入码',
   GATEWAY_CREDENTIAL_REVOKED: '吊销网关凭证',

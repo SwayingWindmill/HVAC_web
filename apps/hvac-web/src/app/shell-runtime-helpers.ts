@@ -555,3 +555,22 @@ export function createSessionTimers(opts: {
     },
   };
 }
+
+export function resolveDefaultOrFirstSiteId(
+  sites: ReadonlyArray<{ readonly id: string }> | undefined,
+  defaultSiteId?: string,
+): string | undefined {
+  if (!sites || sites.length === 0) return undefined;
+  if (defaultSiteId && sites.some((site) => site.id === defaultSiteId)) return defaultSiteId;
+  return sites[0]?.id;
+}
+
+export function resolvePreferredSiteId(
+  snapshot: Pick<import('./shell-runtime-types').ShellSnapshot, 'principal' | 'sites' | 'protectedScope' | 'lastSiteId'>,
+): string | undefined {
+  const sites = snapshot.sites?.items;
+  const visible = (siteId: string | undefined) => Boolean(siteId && (!sites || sites.some((site) => site.id === siteId)));
+  if (visible(snapshot.protectedScope?.siteId)) return snapshot.protectedScope?.siteId;
+  if (visible(snapshot.lastSiteId)) return snapshot.lastSiteId;
+  return resolveDefaultOrFirstSiteId(sites, snapshot.principal?.context.defaultSiteId);
+}

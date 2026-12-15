@@ -1,6 +1,6 @@
 {
   "registryVersion": 1,
-  "registryRevision": 71,
+  "registryRevision": 72,
   "routes": [
     {
       "method": "GET",
@@ -14,6 +14,20 @@
       "allowedScopeDimensions": [
         "tenant",
         "site",
+        "principal"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/iam/tenant/default-site",
+      "owner": "platform-gateway",
+      "revision": 1,
+      "rollout": {
+        "mode": "all"
+      },
+      "compatibilityMode": "native",
+      "allowedScopeDimensions": [
+        "tenant",
         "principal"
       ]
     },
