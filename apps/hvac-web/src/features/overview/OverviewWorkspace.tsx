@@ -16,7 +16,8 @@ import { activeAlarmsQuery } from "@/features/alarms/alarm-api";
 import { sortAlarmsForOperators } from "@/features/alarms/alarm-presentation";
 import { completeOnly, relativeChange, summaryCostBuckets } from "@/features/energy-analysis/consumption/model";
 import { useTodayAgainstYesterday } from "@/features/energy-analysis/consumption/query";
-import { formatClock, LiveIndicator } from "@/features/operations/realtime/device-presentation";
+import { DataFreshness } from "@/components/hvac/data-freshness";
+import { LiveIndicator } from "@/features/operations/realtime/device-presentation";
 import { equipmentStatus } from "@/features/operations/realtime/plant-model";
 import { costsByLabel, sumCosts } from "@/features/tariff/tariff-model";
 import { useRealtimePlant } from "@/features/operations/realtime/use-realtime-plant";
@@ -24,7 +25,7 @@ import { measuresQuery, summaryQuery } from "@/features/savings/query";
 import { monthToDate } from "@/features/savings/savings-model";
 import { sortWorkOrdersForOperators } from "@/features/work-orders/work-order-presentation";
 import { openWorkOrdersQuery } from "@/features/work-orders/work-order-queries";
-import { formatDecimal, getDateTimeFormatter } from "@/lib/operator-format";
+import { formatDecimal, getDateTimeFormatter, stripEndpointSuffix } from "@/lib/operator-format";
 import { AttentionPanel, attentionLoadState, buildAttentionItems, type AttentionSources } from "./AttentionPanel";
 import { monthSavings, overviewStatus } from "./overview-model";
 import { PlantNowPanel } from "./PlantNowPanel";
@@ -135,7 +136,7 @@ const TodayAgainstYesterday = memo(function TodayAgainstYesterday({ metric, onMe
       unit: "元",
       fractionDigits: 0,
       invertDelta: true,
-      ...(todayCost.unpricedKWh > 0.5 ? { caption: `另有 ${formatDecimal(todayCost.unpricedKWh, 0)} kWh 没有电价，未计入` } : {}),
+      ...(todayCost.unpricedKWh > 0.5 ? { caption: <span className="block text-balance">另有 {formatDecimal(todayCost.unpricedKWh, 0)} kWh 没有电价，未计入</span> } : {}),
     }] : []),
   ];
   return (
@@ -171,9 +172,7 @@ function OverviewLiveActions({ latestSampleAt, timeZone, onRefresh }: {
 }) {
   return (
     <>
-      {latestSampleAt ? (
-        <span className="text-xs text-muted-foreground">数据时间 <span className="font-mono">{formatClock(latestSampleAt, timeZone)}</span></span>
-      ) : null}
+      <DataFreshness observedAt={latestSampleAt} refreshIntervalMs={30_000} timeZone={timeZone} />
       <Button variant="outline" onClick={onRefresh}>
         <RefreshCw aria-hidden="true" data-icon="inline-start" />
         刷新
@@ -212,8 +211,14 @@ export function OverviewWorkspace() {
     const weekAgo = Date.now() - 7 * 86_400_000;
     return (findings.data ?? []).filter((finding) => Date.parse(finding.evaluationTo) >= weekAgo);
   }, [findings.data]);
-  const deviceName = useCallback((deviceId: string) => equipment.nameByDevice.get(deviceId) ?? "—", [equipment.nameByDevice]);
-  const assetName = useCallback((assetId: string) => equipment.nameByAsset.get(assetId) ?? "—", [equipment.nameByAsset]);
+  const deviceName = useCallback((deviceId: string) => {
+    const name = equipment.nameByDevice.get(deviceId);
+    return name ? stripEndpointSuffix(name) : "—";
+  }, [equipment.nameByDevice]);
+  const assetName = useCallback((assetId: string) => {
+    const name = equipment.nameByAsset.get(assetId);
+    return name ? stripEndpointSuffix(name) : "—";
+  }, [equipment.nameByAsset]);
 
   const sources: AttentionSources = useMemo(() => ({
     alarms: { data: canListAlarms ? activeAlarms : undefined, isPending: canListAlarms && alarms.isPending, isError: canListAlarms && alarms.isError, allowed: canListAlarms, onRetry: () => void alarms.refetch() },

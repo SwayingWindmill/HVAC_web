@@ -10,7 +10,7 @@ import type { Alarm, AlarmSeverity } from '@/features/alarms/alarm-api';
 import { ruleFor, severity, type Finding } from '@/features/diagnostics/diagnostics-model';
 import { SEVERITY as FINDING_SEVERITY } from '@/features/diagnostics/finding-presentation';
 import { PRIORITY_LABELS, STATUS_LABELS } from '@/features/work-orders/work-order-presentation';
-import { formatCompactTime, formatDecimal, personLabel, type SeverityLevel } from '@/lib/operator-format';
+import { formatCompactTime, formatDecimal, personLabel, stripEndpointSuffix, type SeverityLevel } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 
 type Kind = 'alarm' | 'finding' | 'work';
@@ -78,7 +78,7 @@ export function buildAttentionItems({ alarms, findings, workOrders }: AttentionS
       level: ALARM_LEVEL[alarm.currentSeverity],
       title: alarm.title,
       at: alarm.lastOccurredAt,
-      meta: `${alarm.deviceId ? deviceName(alarm.deviceId) : '站点'} · ${alarm.acknowledgement ? '已确认' : '未确认'}`,
+      meta: `${alarm.deviceId ? stripEndpointSuffix(deviceName(alarm.deviceId)) : '站点'} · ${alarm.acknowledgement ? '已确认' : '未确认'}`,
       to: '/operations/alarms',
       inspect: alarm.alarmId,
     })),
@@ -88,7 +88,7 @@ export function buildAttentionItems({ alarms, findings, workOrders }: AttentionS
       level: FINDING_LEVEL[severity(finding)],
       title: ruleFor(finding.findingType)?.title ?? '诊断结论',
       at: finding.evaluationTo,
-      meta: `${assetName(finding.assetId)} · ${FINDING_SEVERITY[severity(finding)].label}`,
+      meta: `${stripEndpointSuffix(assetName(finding.assetId))} · ${FINDING_SEVERITY[severity(finding)].label}`,
       value: `${formatDecimal(finding.observedValue, 1)} ${finding.valueUnit}`,
       to: '/operations/diagnostics',
       inspect: finding.id,
@@ -150,13 +150,14 @@ export function AttentionPanel({ siteId, timeZone, items, sources }: {
     findings.allowed !== false && findings.data && counts.finding === 0 ? '近 7 天无诊断结论' : null,
   ].filter((text): text is string => text !== null);
   const onward = activeTab === 'finding' ? '/operations/diagnostics' : activeTab === 'work' ? '/operations/work-center' : '/operations/alarms';
+  const onwardLabel = activeTab === 'finding' ? '故障诊断' : activeTab === 'work' ? '工单' : '告警';
 
   return (
     <Panel role="region" aria-label="需要处理" className="min-h-0 flex-1">
       <PanelHeader
         title="需要处理"
         badge={pending ? null : <PanelCount count={items.length} tone={urgent ? 'urgent' : 'neutral'} />}
-        action={<PanelLink to={onward} search={{ site: siteId }}>运维</PanelLink>}
+        action={<PanelLink to={onward} search={{ site: siteId }}>{onwardLabel}</PanelLink>}
       />
       {visibleTabs.length > 1 ? (
         <div className="px-4 pt-3 pb-1">
@@ -233,7 +234,7 @@ export function AttentionPanel({ siteId, timeZone, items, sources }: {
       {shown.length > LIMIT ? (
         <div className="mt-auto flex items-center justify-between border-t border-divider px-4 py-2.5 text-xs text-muted-foreground">
           还有 {shown.length - LIMIT} 条
-          <PanelLink to={onward} search={{ site: siteId }}>前往运维</PanelLink>
+          <PanelLink to={onward} search={{ site: siteId }}>{`前往${onwardLabel}`}</PanelLink>
         </div>
       ) : null}
     </Panel>
