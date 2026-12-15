@@ -37,7 +37,7 @@ func TestPostgresTenantDefaultSiteAdminMutationAndVisibility(t *testing.T) {
 
 	if _, err := setup.Exec(ctx, `
 INSERT INTO iam.tenants (id, code, display_name, timezone, currency, country, status, revision, created_at, updated_at)
-VALUES ($1::uuid, 'tenant-default-site-it', 'Default Site IT', 'Asia/Shanghai', 'CNY', 'CN', 'ACTIVE', 1, now(), now())
+VALUES ($1::uuid, 'tenant-default-site-it', 'Default Site IT', 'Asia/Shanghai', 'CNY', 'CN', 'ACTIVE', 1, now() - interval '1 hour', now() - interval '1 hour')
 ON CONFLICT (id) DO NOTHING
 `, defaultSiteTestTenantID); err != nil {
 		t.Fatal(err)
@@ -46,6 +46,13 @@ ON CONFLICT (id) DO NOTHING
 INSERT INTO iam.authorization_revisions (tenant_id, revision, updated_at)
 VALUES ($1::uuid, 1, now())
 ON CONFLICT (tenant_id) DO NOTHING
+`, defaultSiteTestTenantID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setup.Exec(ctx, `
+INSERT INTO iam.policies (id, tenant_id, policy_key, policy_revision, status, document, created_at, updated_at)
+VALUES ('018f1e00-2500-7000-8000-000000000072', $1::uuid, 'registry-read', 1, 'ACTIVE', '{}'::jsonb, now() - interval '1 hour', now() - interval '1 hour')
+ON CONFLICT (id) DO NOTHING
 `, defaultSiteTestTenantID); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +93,7 @@ ON CONFLICT (id) DO NOTHING
 	} {
 		if _, err := setup.Exec(ctx, `
 INSERT INTO iam.tenant_memberships (id, tenant_id, principal_id, status, valid_from, revision, created_at, updated_at)
-VALUES ($1::uuid, $2::uuid, $3::uuid, 'ACTIVE', now() - interval '1 hour', 1, now(), now())
+VALUES ($1::uuid, $2::uuid, $3::uuid, 'ACTIVE', timestamptz '2026-01-01T00:00:00Z', 1, now(), now())
 ON CONFLICT (tenant_id, principal_id) DO NOTHING
 `, membership.id, defaultSiteTestTenantID, membership.principalID); err != nil {
 			t.Fatal(err)
@@ -94,14 +101,14 @@ ON CONFLICT (tenant_id, principal_id) DO NOTHING
 	}
 	if _, err := setup.Exec(ctx, `
 INSERT INTO iam.role_bindings (id, tenant_id, principal_id, role_template_id, status, valid_from, revision, created_at, updated_at)
-VALUES ('018f1e00-2200-7000-8000-000000000072', $1::uuid, $2::uuid, $3::uuid, 'ACTIVE', now() - interval '1 hour', 1, now(), now())
+VALUES ('018f1e00-2200-7000-8000-000000000072', $1::uuid, $2::uuid, $3::uuid, 'ACTIVE', timestamptz '2026-01-01T00:00:00Z', 1, now(), now())
 ON CONFLICT (id) DO NOTHING
 `, defaultSiteTestTenantID, defaultSiteTestAdminPrincipalID, adminRoleTemplateID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := setup.Exec(ctx, `
 INSERT INTO iam.role_bindings (id, tenant_id, principal_id, site_id, role_template_id, status, valid_from, revision, created_at, updated_at)
-VALUES ('018f1e00-2200-7000-8000-000000000073', $1::uuid, $2::uuid, $3::uuid, $4::uuid, 'ACTIVE', now() - interval '1 hour', 1, now(), now())
+VALUES ('018f1e00-2200-7000-8000-000000000073', $1::uuid, $2::uuid, $3::uuid, $4::uuid, 'ACTIVE', timestamptz '2026-01-01T00:00:00Z', 1, now(), now())
 ON CONFLICT (id) DO NOTHING
 `, defaultSiteTestTenantID, defaultSiteTestViewerPrincipalID, defaultSiteTestSiteAID, viewerRoleTemplateID); err != nil {
 		t.Fatal(err)
