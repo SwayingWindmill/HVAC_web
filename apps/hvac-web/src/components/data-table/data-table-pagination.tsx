@@ -35,7 +35,10 @@ export function DataTablePagination<TData extends RowData>({
   const pageCount = Math.max(1, table.getPageCount());
   const canPreviousPage = table.getCanPreviousPage();
   const canNextPage = table.getCanNextPage();
-  const showPageSize = total > Math.min(...pageSizeOptions);
+  const effectiveOptions = pageSizeOptions.includes(pageSize)
+    ? pageSizeOptions
+    : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
+  const showPageSize = effectiveOptions.length > 0 && total > Math.min(...effectiveOptions);
   const showPager = pageCount > 1;
 
   return (
@@ -64,7 +67,7 @@ export function DataTablePagination<TData extends RowData>({
                   <SelectValue placeholder={pageSize} />
                 </SelectTrigger>
                 <SelectContent side="top"><SelectGroup>
-                  {pageSizeOptions.map((size) => (
+                  {effectiveOptions.map((size) => (
                     <SelectItem key={size} value={String(size)} className="text-xs tabular-nums">
                       {size}
                     </SelectItem>
