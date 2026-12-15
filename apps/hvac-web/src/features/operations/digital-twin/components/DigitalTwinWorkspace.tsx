@@ -115,9 +115,10 @@ export function DigitalTwinWorkspace() {
   const selectedTerminal = selected && (selected.kind === 'ahu' || selected.kind === 'fcu' || selected.kind === 'vav') ? selected : null;
   const terminalConnected = terminals.some((terminal) => terminal.equipment.state !== 'unconnected');
   const zoneTemp = present(plantReading(plant, 'zone.temperature'))
+    ?? present(plantReading(plant, 'zone.banquet_temperature'))
     ?? plant.devices
       .filter((device) => device.category === 'ZONE')
-      .flatMap((device) => device.readings)
+      .flatMap((device) => device.row.telemetryPoints.map((point) => device.reading(point.sourceKey)))
       .map((reading) => present(reading))
       .find((reading) => reading !== null && (reading.unit === 'Cel' || reading.unit === '°C'))
     ?? null;
@@ -134,7 +135,7 @@ export function DigitalTwinWorkspace() {
   } : zoneTemp ? {
     icon: LOOP_ICONS.terminal,
     label: cut ? `${cut}F 室内温度` : '室内温度',
-    caption: `${zoneTemp.display} ${zoneTemp.unit ?? '°C'}`.trim(),
+    caption: `${zoneTemp.display} ${zoneTemp.unit === 'Cel' ? '°C' : (zoneTemp.unit ?? '°C')}`.trim(),
     state: 'done',
   } : {
     icon: cut ? LOOP_ICONS.fcu : LOOP_ICONS.terminal,

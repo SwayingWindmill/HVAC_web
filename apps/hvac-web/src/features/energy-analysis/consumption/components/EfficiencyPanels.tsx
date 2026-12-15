@@ -52,14 +52,14 @@ const LAYERS: readonly Layer[] = [
 ];
 
 /** Why a layer has no figure, in the operator's words. */
-function missingReason(layer: Layer, summary: EnergySummary, breakdown: Breakdown | null | undefined): string {
-  if (!breakdown) return '暂无设备电表数据';
-  if ((breakdown.categories.find((entry) => entry.category === layer.category)?.metered ?? 0) <= 0) return '未单独计量';
+function missingReason(layer: Layer, summary: EnergySummary, breakdown: Breakdown | null | undefined): { readonly label: string; readonly detail?: string } {
+  if (!breakdown) return { label: '暂无设备电表数据' };
+  if ((breakdown.categories.find((entry) => entry.category === layer.category)?.metered ?? 0) <= 0) return { label: '未单独计量' };
   if (layer.category !== 'COOLING_TOWER' && isLayeredWindowMismatch(summary.electricityKWh, breakdown.totalKWh)) {
-    return '总电表与设备电表统计时段不一致';
+    return { label: '统计时段不一致', detail: '总电表与设备电表统计时段不一致' };
   }
-  if (summary.coolingKWh === null || summary.coolingKWh < 1) return '无供冷量读数';
-  return '读数超出合理范围';
+  if (summary.coolingKWh === null || summary.coolingKWh < 1) return { label: '无供冷量读数' };
+  return { label: '读数超出合理范围' };
 }
 
 const shown = (layer: Layer, value: number | null) => (value === null ? null : layer.key === 'towerPowerShare' ? value * 100 : value);
@@ -91,23 +91,24 @@ export function EfficiencyLayersPanel({ summary, breakdown, previousSummary, pre
             const value = shown(layer, current[layer.key]);
             const prior = before ? shown(layer, before[layer.key]) : null;
             const pointsChange = layer.lowerIsBetter && value !== null && prior !== null ? value - prior : null;
+            const reason = value === null ? missingReason(layer, summary, breakdown) : null;
             return (
-              <div key={layer.key} className="flex min-h-10 items-center gap-2.5 px-4 py-1.5">
-                <dt className="flex min-w-0 flex-1 items-center gap-2 text-xs text-secondary-foreground">
+              <div key={layer.key} className="flex min-h-10 items-center justify-between gap-2 px-4 py-1.5">
+                <dt className="flex shrink-0 items-center gap-1.5 text-xs text-secondary-foreground">
                   <span className="size-2 shrink-0 rounded-xs" style={{ background: layer.swatch }} aria-hidden="true" />
-                  <span className="truncate">{layer.label}</span>
+                  <span>{layer.label}</span>
                   <InfoTip>{layer.hint}</InfoTip>
                 </dt>
-                <dd className="flex shrink-0 items-baseline gap-2">
-                  {value === null ? (
-                    <span className="text-xs text-muted-foreground">{missingReason(layer, summary, breakdown)}</span>
+                <dd className="flex min-w-0 items-baseline justify-end gap-2">
+                  {reason ? (
+                    <span className="text-right text-xs text-muted-foreground" title={reason.detail}>{reason.label}</span>
                   ) : (
                     <span className="text-sm font-semibold tabular-nums">
-                      {formatDecimal(value, layer.digits)}
+                      {formatDecimal(value!, layer.digits)}
                       {layer.unit ? <span className="ml-1 text-xs font-medium text-subtle-foreground">{layer.unit}</span> : null}
                     </span>
                   )}
-                  <span className="w-16 text-right text-xs">
+                  <span className="w-12 shrink-0 text-right text-xs">
                     {pointsChange !== null ? (
                       <span className={cn('tabular-nums', Math.abs(pointsChange) < 0.05 ? 'text-muted-foreground' : pointsChange < 0 ? 'text-success-text' : 'text-warning-text')}>
                         {signed(formatDecimal(pointsChange, 1), pointsChange)}pt

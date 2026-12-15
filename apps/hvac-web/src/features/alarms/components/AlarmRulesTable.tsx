@@ -225,7 +225,7 @@ export function AlarmRulesTable({
       id: 'actions',
       header: '操作',
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+        <div className="flex flex-wrap items-center justify-end gap-1">
           <Button
             type="button"
             variant="outline"
@@ -364,27 +364,27 @@ export function AlarmRulesTable({
           empty="这个站点还没有发布告警规则"
           getHeaderCellProps={(header) => ({
             className: header.id === 'title'
-              ? 'min-w-44'
+              ? 'min-w-28 px-2.5'
               : header.id === 'devices'
-                ? 'min-w-36'
+                ? 'min-w-28 px-2.5'
                 : header.id === 'raise' || header.id === 'clear'
-                  ? 'min-w-56'
+                  ? 'min-w-36 px-2.5'
                   : header.id === 'lineage'
-                    ? 'min-w-44'
+                    ? 'min-w-32 px-2.5'
                     : header.id === 'severity'
-                      ? 'w-20 whitespace-nowrap'
+                      ? 'w-16 px-2.5 whitespace-nowrap'
                       : header.id === 'actions'
-                        ? 'text-right whitespace-nowrap'
+                        ? 'px-2.5 text-right whitespace-nowrap'
                         : undefined,
           })}
           getCellProps={(cell) => ({
             className: cell.column.id === 'raise' || cell.column.id === 'clear'
-              ? 'whitespace-normal align-top text-muted-foreground tabular-nums'
+              ? 'px-2.5 whitespace-normal align-top text-muted-foreground tabular-nums'
               : cell.column.id === 'devices' || cell.column.id === 'lineage'
-                ? 'whitespace-normal align-top text-muted-foreground'
+                ? 'px-2.5 whitespace-normal align-top text-muted-foreground'
                 : cell.column.id === 'actions'
-                  ? 'text-right align-top whitespace-nowrap'
-                  : 'align-top',
+                  ? 'px-2.5 text-right align-top'
+                  : 'px-2.5 align-top',
           })}
         />
       )}
