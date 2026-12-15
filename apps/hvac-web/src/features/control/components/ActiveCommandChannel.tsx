@@ -91,7 +91,7 @@ export function ActiveCommandChannel({
       </div>
 
       {count === 0 ? (
-        <p className="px-4 py-3 text-xs text-muted-foreground">没有故障，也没有等人处理的指令</p>
+        <p className="px-4 py-3 text-xs text-muted-foreground">暂无故障或待审批指令</p>
       ) : (
         <ul className="max-h-[320px] overflow-y-auto text-[13px]">
           {faults.map((fault) => (

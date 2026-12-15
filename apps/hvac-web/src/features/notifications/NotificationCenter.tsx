@@ -172,9 +172,9 @@ export function NotificationCenter() {
 
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-divider px-4 py-2.5 text-xs text-muted-foreground">
           <span>{feed.truncated ? '正在发生的告警过多，这里只列出一部分。' : ''}更早的记录在各自页面：</span>
-          <Link to="/operations/alarms" search={{ site: site.id, view: 'all' }} className="text-primary hover:underline">告警历史</Link>
-          <Link to="/operations/work-center" search={{ site: site.id, view: 'all' }} className="text-primary hover:underline">工单列表</Link>
-          <Link to="/operations/control" search={{ site: site.id }} className="text-primary hover:underline">指令记录</Link>
+          <Link to="/operations/alarms" search={{ site: site.id, view: 'all' }} className="text-primary hover:underline">告警历史 ›</Link>
+          <Link to="/operations/work-center" search={{ site: site.id, view: 'all' }} className="text-primary hover:underline">工单列表 ›</Link>
+          <Link to="/operations/control" search={{ site: site.id }} className="text-primary hover:underline">指令记录 ›</Link>
         </footer>
       </Panel>
     </Main>
@@ -195,12 +195,12 @@ function NotificationRow({ siteId, item, unread, when, onOpen }: {
         search={{ site: siteId, inspect: item.inspect }}
         onClick={onOpen}
         aria-label={`${unread ? '未读，' : ''}${SOURCE_LABEL[item.source]}：${item.title}，${when} ${item.event}`}
-        className="group grid grid-cols-[8px_10px_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset"
+        className="group flex items-start gap-3 px-4 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset"
       >
-        <span className={cn('mt-[7px] size-1.5 rounded-full', unread ? 'bg-primary' : 'bg-transparent')} aria-hidden="true" />
-        <SeverityMark level={item.level} className="mt-[5px]" />
-        <div className="min-w-0">
+        <SeverityMark level={item.level} className="mt-1 shrink-0" />
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
+            {unread ? <span className="shrink-0 rounded-sm bg-primary-soft px-1 text-micro font-medium text-primary">未读</span> : null}
             {item.mine ? <span className="shrink-0 rounded-sm bg-primary-soft px-1 text-micro font-medium text-primary">分配给当前账号</span> : null}
             <span className="shrink-0 rounded-sm border px-1 text-micro text-muted-foreground">{SOURCE_LABEL[item.source]}</span>
             <span className={cn('min-w-0 truncate text-sm', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')} title={item.title}>{item.title}</span>

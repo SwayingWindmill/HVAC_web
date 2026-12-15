@@ -34,16 +34,16 @@ type Transition = 'start' | 'block' | 'resume' | 'complete' | 'cancel' | 'reopen
 const ACTIONS: Readonly<Record<string, readonly { transition: Transition; label: string; note?: string; primary?: boolean }[]>> = {
   OPEN: [
     { transition: 'start', label: '开始处理', primary: true },
-    { transition: 'cancel', label: '作废工单', note: '作废原因' },
+    { transition: 'cancel', label: '作废工单…', note: '作废原因' },
   ],
   IN_PROGRESS: [
     { transition: 'complete', label: '完成', note: '处理结果，例如：已更换冷冻水泵变频器并验证频率可调', primary: true },
     { transition: 'block', label: '标记受阻', note: '受阻原因，例如：等待备件' },
-    { transition: 'cancel', label: '作废工单', note: '作废原因' },
+    { transition: 'cancel', label: '作废工单…', note: '作废原因' },
   ],
   BLOCKED: [
     { transition: 'resume', label: '恢复处理', primary: true },
-    { transition: 'cancel', label: '作废工单', note: '作废原因' },
+    { transition: 'cancel', label: '作废工单…', note: '作废原因' },
   ],
   COMPLETED: [{ transition: 'reopen', label: '重新打开', note: '重新打开的原因' }],
   CANCELLED: [{ transition: 'reopen', label: '重新打开', note: '重新打开的原因' }],
@@ -218,16 +218,17 @@ export function WorkOrderDetail({ workOrderId, listed }: {
                     || (action.transition === 'complete' && tasksIncomplete)
                     || (pending === action.transition && !note.trim());
                   const destructive = action.transition === 'cancel';
+                  const unassignedStart = action.transition === 'start' && !workOrder.assigneeId;
                   return (
                     <Button
                       key={action.transition}
-                      variant={action.primary || pending === action.transition ? 'default' : destructive ? 'ghost' : 'outline'}
+                      variant={(action.primary && !unassignedStart) || pending === action.transition ? 'default' : destructive ? 'ghost' : 'outline'}
                       className={cn(destructive && pending !== action.transition && 'text-destructive-text hover:text-destructive-text')}
                       disabled={busy || blocked}
-                      title={action.transition === 'start' && !workOrder.assigneeId ? '开始处理前需要先确定负责人' : undefined}
+                      title={unassignedStart ? '开始处理前需要先确定负责人' : undefined}
                       onClick={() => run(action.transition, Boolean(action.note))}
                     >
-                      {pending === action.transition ? `确认${action.label}` : action.label}
+                      {pending === action.transition ? `确认${action.label.replace(/…$/, '')}` : action.label}
                     </Button>
                   );
                 })}

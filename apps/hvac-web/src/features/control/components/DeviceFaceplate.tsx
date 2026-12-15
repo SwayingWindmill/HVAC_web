@@ -320,7 +320,11 @@ export function DeviceFaceplate({
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-sm leading-5 font-semibold">{target.assetName}</h2>
           <p className="truncate text-xs leading-[18px] text-muted-foreground">
-            {unitName} · {ASSET_ROLE_LABEL[target.assetType] ?? '受控设备'} · {activeLockLabel ?? status?.label ?? '暂无实时数据'}
+            {[
+              unitName && unitName !== target.assetName ? unitName : null,
+              ASSET_ROLE_LABEL[target.assetType] ?? '受控设备',
+              activeLockLabel ?? status?.label ?? '暂无实时数据',
+            ].filter((part): part is string => Boolean(part)).join(' · ')}
           </p>
         </div>
       </div>
