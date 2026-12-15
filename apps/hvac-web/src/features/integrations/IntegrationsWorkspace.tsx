@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { flattenRegistryPages, useRegistryDevices } from '@/api/registry';
 import { useShellSnapshot } from '@/app/ShellRuntimeContext';
+import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
 import { PageHeader, PageMeta } from '@/blocks/page-header';
 import { StateCard } from '@/blocks/state/state-card';
 import { Main } from '@/components/layout/Main';
@@ -59,7 +60,7 @@ export function IntegrationsWorkspace() {
 
   const sites = useMemo(() => snapshot.sites?.items ?? [], [snapshot.sites?.items]);
   const sitesError = snapshot.sites?.state === 'forbidden' || snapshot.sites?.state === 'unavailable';
-  const siteId = search.site ?? sites[0]?.id ?? null;
+  const siteId = search.site ?? resolveDefaultOrFirstSiteId(sites, principal.context.defaultSiteId) ?? null;
   const currentSite = sites.find((site) => site.id === siteId) ?? null;
   const siteName = currentSite?.displayName ?? '';
   const siteTenantId = currentSite?.tenantId ?? principal.context.tenantId;

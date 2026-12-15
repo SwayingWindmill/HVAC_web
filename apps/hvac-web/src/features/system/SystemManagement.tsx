@@ -1,14 +1,19 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Check, ChevronRight } from 'lucide-react';
+import { platformGatewayClient } from '@/api/platform-client';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
 import { createIdleRealtimeStatus, realtimeStatusPresentation } from '@/app/realtime-status';
+import { useShellRuntime } from '@/app/ShellRuntimeContext';
 import type { ShellSnapshot } from '@/app/shell-runtime';
 import { PageHeader } from '@/blocks/page-header';
 import { Panel, PanelHeader } from '@/blocks/panel';
 import { Main } from '@/components/layout/Main';
 import { StatusBadge, type StatusTone } from '@/components/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { notifyError, notifySuccess } from '@/lib/toast';
+import { tenantDefaultSiteErrorMessage } from './users/user-admin-api';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CAPABILITY_GROUPS, capabilityGroups } from '@/lib/capability-labels';
@@ -56,6 +61,8 @@ function timezoneLabel(timeZone: string): string {
 const clock = (value: string) => new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
 
 export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly snapshot: ShellSnapshot; readonly registerUnsavedDraft: RegisterUnsavedDraft }) {
+  const runtime = useShellRuntime();
+  const [savingDefaultSite, setSavingDefaultSite] = useState(false);
   const search = systemRouteApi.useSearch();
   const navigate = systemRouteApi.useNavigate();
   const principal = snapshot.principal!;
@@ -69,7 +76,23 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
   const realtime = realtimeStatusPresentation(snapshot.realtime ?? createIdleRealtimeStatus());
   const realtimeTone: StatusTone = realtime.code === 'CONNECTED' ? 'success' : realtime.code === 'NOT_SUBSCRIBED' ? 'neutral' : 'warning';
   const capabilities = principal.authorization.capabilities;
+  const defaultSiteId = principal.context.defaultSiteId;
+  const canManageDefaultSite = capabilities.includes('iam.admin');
   const roles = roleLabels(principal.principal.roles).join('、');
+
+  async function handleDefaultSiteChange(nextSiteId: string | null, siteName: string) {
+    if (savingDefaultSite) return;
+    setSavingDefaultSite(true);
+    try {
+      const response = await platformGatewayClient.updateTenantDefaultSite(nextSiteId, principal.session.csrfToken);
+      runtime.updatePrincipal(response.data);
+      notifySuccess(nextSiteId ? `已将「${siteName}」设为默认站点` : '已取消默认站点设置');
+    } catch (error) {
+      notifyError(tenantDefaultSiteErrorMessage(error));
+    } finally {
+      setSavingDefaultSite(false);
+    }
+  }
 
   // Each Site's registered devices, for the gateway and device counts.
   const models = useQueries({ queries: sites.map((site) => siteAssetModelQuery(site.id, { enabled: capabilities.includes('device.list') })) });
@@ -231,7 +254,10 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
                     <span className="flex items-center gap-3">
                       <Avatar name={site.displayName} />
                       <span className="flex flex-col">
-                        <span className="font-semibold">{site.displayName}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold">{site.displayName}</span>
+                          {site.id === defaultSiteId ? <Badge variant="secondary">默认</Badge> : null}
+                        </span>
                         <span className="font-mono text-xs text-muted-foreground">{site.code}</span>
                       </span>
                     </span>
@@ -242,9 +268,30 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
                   <TableCell className="text-right tabular-nums">{devicesOf(site.id) === null ? '—' : `${devicesOf(site.id)} 台`}</TableCell>
                   <TableCell><StatusBadge tone={site.status === 'ACTIVE' ? 'success' : 'neutral'}>{SITE_STATUS[site.status]}</StatusBadge></TableCell>
                   <TableCell className="pr-5 text-right">
-                    <button type="button" className="inline-flex items-center text-xs font-medium text-primary hover:underline" onClick={() => setTab('registry', site.id)}>
-                      设备与点位登记<ChevronRight className="size-3.5" aria-hidden="true" />
-                    </button>
+                    <span className="inline-flex items-center justify-end gap-3">
+                      {canManageDefaultSite && site.id === defaultSiteId ? (
+                        <button
+                          type="button"
+                          disabled={savingDefaultSite}
+                          className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50"
+                          onClick={() => { void handleDefaultSiteChange(null, site.displayName); }}
+                        >
+                          取消默认
+                        </button>
+                      ) : canManageDefaultSite && site.status === 'ACTIVE' ? (
+                        <button
+                          type="button"
+                          disabled={savingDefaultSite}
+                          className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                          onClick={() => { void handleDefaultSiteChange(site.id, site.displayName); }}
+                        >
+                          设为默认
+                        </button>
+                      ) : null}
+                      <button type="button" className="inline-flex items-center text-xs font-medium text-primary hover:underline" onClick={() => setTab('registry', site.id)}>
+                        设备与点位登记<ChevronRight className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
@@ -268,9 +315,9 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
     { key: 'overview', label: '系统概览', children: overview },
     { key: 'users', label: '用户与角色', children: users },
     { key: 'site', label: '站点与组织', children: siteTab },
-    { key: 'registry', label: '设备与点位登记', children: <RegistryAdministration capabilities={capabilities} initialSiteId={search.site} csrfToken={principal.session.csrfToken} registerUnsavedDraft={registerUnsavedDraft} /> },
+    { key: 'registry', label: '设备与点位登记', children: <RegistryAdministration capabilities={capabilities} initialSiteId={search.site} defaultSiteId={defaultSiteId} csrfToken={principal.session.csrfToken} registerUnsavedDraft={registerUnsavedDraft} /> },
     { key: 'audit', label: '操作记录', children: <AuditLog viewer={auditViewer} canRead={capabilities.includes('audit.read')} active={activeTab === 'audit'} /> },
-    { key: 'assistant', label: 'AI 助手', children: <AssistantUsage sites={sites} canRead={capabilities.includes('audit.read')} active={activeTab === 'assistant'} /> },
+    { key: 'assistant', label: 'AI 助手', children: <AssistantUsage sites={sites} defaultSiteId={defaultSiteId} canRead={capabilities.includes('audit.read')} active={activeTab === 'assistant'} /> },
     ...(canManageGovernance
       ? [{
           key: 'governance' as const,
@@ -279,6 +326,7 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
             <EngineeringGovernanceTab
               sites={sites}
               selectedSiteId={search.site}
+              defaultSiteId={defaultSiteId}
               section={governanceSection}
               active={activeTab === 'governance'}
               canManage={capabilities.includes('schedule.manage')}

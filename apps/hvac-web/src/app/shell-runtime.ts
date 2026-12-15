@@ -306,6 +306,13 @@ class BrowserShellRuntime implements ShellRuntime {
     }
   }
 
+  updatePrincipal(principal: CurrentPrincipalResponse): void {
+    if (this.disposed || this.snapshot.state !== 'READY' || !this.protectedPrincipal) return;
+    if (this.protectedPrincipal.context.tenantId !== principal.context.tenantId) return;
+    this.protectedPrincipal = principal;
+    this.publish({ ...this.snapshot, state: 'READY', principal });
+  }
+
   purge(reason: string, beginLogin = false): void {
     if (this.disposed) return;
     this.beginProtectedTransition();

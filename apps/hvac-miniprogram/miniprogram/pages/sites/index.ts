@@ -1,4 +1,4 @@
-import { listSites, rememberedSiteId, rememberSite } from '../../lib/site';
+import { defaultSiteId, listSites, rememberedSiteId, rememberSite, resolveSiteChoice } from '../../lib/site';
 import { clearTabBadge } from '../../lib/tab';
 
 Page({
@@ -11,7 +11,8 @@ Page({
   async onLoad() {
     try {
       const sites = await listSites();
-      const current = rememberedSiteId() ?? sites[0]?.id ?? null;
+      const preferredDefault = await defaultSiteId(true);
+      const current = resolveSiteChoice(sites, rememberedSiteId(), preferredDefault)?.id ?? null;
       this.setData({ loading: false, sites: sites.map((site) => ({ id: site.id, name: site.displayName, current: site.id === current })) });
     } catch {
       this.setData({ loading: false, failed: true });

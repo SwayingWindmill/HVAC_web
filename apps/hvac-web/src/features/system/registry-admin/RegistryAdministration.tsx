@@ -26,6 +26,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDiscardDialog } from '@/components/confirm-discard-dialog';
 import { cn } from '@/lib/utils';
+import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
 import { RegistryImportExportWorkbench } from './RegistryImportExportWorkbench';
 import { RegistryResourceWorkbench } from './RegistryResourceWorkbench';
 import { RegistryTemplateWorkbench } from './RegistryTemplateWorkbench';
@@ -35,6 +36,7 @@ import type { RegisterUnsavedDraft } from '../unsaved-drafts';
 interface Props {
   capabilities: readonly Capability[];
   initialSiteId?: string;
+  defaultSiteId?: string;
   csrfToken: string;
   registerUnsavedDraft: RegisterUnsavedDraft;
 }
@@ -44,7 +46,7 @@ type PendingNavigationAction =
   | { readonly kind: 'site'; readonly siteId: string }
   | { readonly kind: 'tab'; readonly key: RegistryTab };
 
-export function RegistryAdministration({ capabilities: capabilityList, initialSiteId, csrfToken, registerUnsavedDraft }: Props) {
+export function RegistryAdministration({ capabilities: capabilityList, initialSiteId, defaultSiteId, csrfToken, registerUnsavedDraft }: Props) {
   const queryClient = useQueryClient();
   const capabilities = useMemo(() => new Set(capabilityList), [capabilityList]);
   const sitesQuery = useRegistrySites(capabilities.has('site.list'));
@@ -65,10 +67,13 @@ export function RegistryAdministration({ capabilities: capabilityList, initialSi
     }
   }, [initialSiteId, sites]);
 
+  const fallbackSiteId = resolveDefaultOrFirstSiteId(sites, defaultSiteId);
   useEffect(() => {
-    if (!selectedSiteId && sites.length) setSelectedSiteId(sites[0].id);
-    if (selectedSiteId && sites.length && !sites.some((site) => site.id === selectedSiteId)) setSelectedSiteId(sites[0].id);
-  }, [selectedSiteId, sites]);
+    if (!fallbackSiteId) return;
+    if (!selectedSiteId || !sites.some((site) => site.id === selectedSiteId)) {
+      setSelectedSiteId(fallbackSiteId);
+    }
+  }, [fallbackSiteId, selectedSiteId, sites]);
 
   useEffect(() => registerUnsavedDraft({
     id: 'registry-administration-draft',

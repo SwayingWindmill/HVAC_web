@@ -23,6 +23,7 @@ const (
 	CompleteLoginPath                     = "__CALLBACK_PATH__"
 	GetCurrentPrincipalPath               = "__PRINCIPAL_PATH__"
 	SwitchTenantPath                      = "__SWITCH_TENANT_PATH__"
+	TenantDefaultSitePath                 = "__TENANT_DEFAULT_SITE_PATH__"
 	LogoutPath                            = "__LOGOUT_PATH__"
 	RevokeSessionPathTemplate             = "__REVOKE_PATH__"
 	GetSessionAuditEventPathTemplate      = "__AUDIT_PATH__"
@@ -104,6 +105,7 @@ type PrincipalContext struct {
 	InitiatingPrincipal       UserPrincipal     `json:"initiatingPrincipal"`
 	ExecutingServicePrincipal ServicePrincipal `json:"executingServicePrincipal"`
 	TenantID                  string           `json:"tenantId"`
+	DefaultSiteID             string           `json:"defaultSiteId,omitempty"`
 	Audience                  string           `json:"audience"`
 	PolicyRevision            string           `json:"policyRevision"`
 	DelegationExpiresAt       string           `json:"delegationExpiresAt"`
@@ -172,6 +174,10 @@ type TenantMembershipSummary struct {
 
 type SwitchTenantRequest struct {
 	TenantID string `json:"tenantId"`
+}
+
+type UpdateTenantDefaultSiteRequest struct {
+	SiteID *string `json:"siteId"`
 }
 
 type CurrentPrincipalResponse struct {
@@ -764,6 +770,14 @@ func (c *Client) SwitchActiveTenant(ctx context.Context, tenantID, csrfToken str
 		return nil, err
 	}
 	return doJSON[CurrentPrincipalResponse](ctx, c.httpClient, http.MethodPost, c.baseURL+SwitchTenantPath, csrfToken, body)
+}
+
+func (c *Client) UpdateTenantDefaultSite(ctx context.Context, siteID *string, csrfToken string) (*Response[CurrentPrincipalResponse], error) {
+	body, err := json.Marshal(UpdateTenantDefaultSiteRequest{SiteID: siteID})
+	if err != nil {
+		return nil, err
+	}
+	return doJSON[CurrentPrincipalResponse](ctx, c.httpClient, http.MethodPut, c.baseURL+TenantDefaultSitePath, csrfToken, body)
 }
 
 func (c *Client) Logout(ctx context.Context, csrfToken string) (*Response[struct{}], error) {

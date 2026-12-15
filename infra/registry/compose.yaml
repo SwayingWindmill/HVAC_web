@@ -116,6 +116,7 @@ services:
       - ./postgres/init/site-building-plan.sql:/docker-entrypoint-initdb.d/1050.sql:ro
       - ../connectivity/postgres/init/gateway-shadow-cluster-and-schedule.sql:/docker-entrypoint-initdb.d/1060.sql:ro
       - ./postgres/init/point-normal-range.sql:/docker-entrypoint-initdb.d/1070.sql:ro
+      - ./postgres/init/iam-tenant-default-site.sql:/docker-entrypoint-initdb.d/1080.sql:ro
     ports:
       - "127.0.0.1:${S1_POSTGRES_HOST_PORT:-55432}:5432"
     healthcheck:

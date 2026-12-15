@@ -36,6 +36,7 @@ const {
   builtInRoleKeySchema,
   capabilitySchema,
   currentPrincipalResponseSchema,
+  updateTenantDefaultSiteRequestSchema,
 } = loadTsModule('apps/hvac-web/src/api/generated/platformGateway.gen.ts');
 const { CAPABILITY_CATALOG, capabilityGroups } = loadTsModule('apps/hvac-web/src/lib/capability-labels.ts');
 const { ROLE_LABELS, ROLE_SUMMARIES } = loadTsModule('apps/hvac-web/src/lib/role-labels.ts');
@@ -120,4 +121,27 @@ test('operator capability and built-in role catalogs match generated IAM schemas
 
   assert.deepEqual(Object.keys(ROLE_LABELS).sort(), [...builtInRoleKeySchema.options].sort());
   assert.deepEqual(Array.from(ROLE_SUMMARIES as Array<{ key: string }>, (item) => item.key).sort(), [...builtInRoleKeySchema.options].sort());
+});
+
+test('generated browser contract validates optional context.defaultSiteId and UpdateTenantDefaultSiteRequest', () => {
+  const validSiteId = '01a14000-1000-7000-8000-000000000001';
+  const withDefaultSite = currentPrincipalResponseSchema.parse(principalResponse({
+    context: {
+      ...(principalResponse().context as Record<string, unknown>),
+      defaultSiteId: validSiteId,
+    },
+  }));
+  assert.equal(withDefaultSite.context.defaultSiteId, validSiteId);
+
+  assert.equal(currentPrincipalResponseSchema.safeParse(principalResponse({
+    context: {
+      ...(principalResponse().context as Record<string, unknown>),
+      defaultSiteId: 'not-a-uuidv7',
+    },
+  })).success, false);
+
+  assert.deepEqual(updateTenantDefaultSiteRequestSchema.parse({ siteId: validSiteId }), { siteId: validSiteId });
+  assert.deepEqual(updateTenantDefaultSiteRequestSchema.parse({ siteId: null }), { siteId: null });
+  assert.equal(updateTenantDefaultSiteRequestSchema.safeParse({}).success, false);
+  assert.equal(updateTenantDefaultSiteRequestSchema.safeParse({ siteId: 'invalid' }).success, false);
 });

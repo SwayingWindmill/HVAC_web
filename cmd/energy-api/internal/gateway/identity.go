@@ -974,7 +974,7 @@ func toPublicUser(value identitycontext.UserPrincipal) platformapi.UserPrincipal
 	return platformapi.UserPrincipal{Subject: value.Subject, Issuer: value.Issuer, DisplayName: value.DisplayName, Email: value.Email, Roles: append([]string{}, value.Roles...)}
 }
 func toPublicContext(value identitycontext.PrincipalContext) platformapi.PrincipalContext {
-	return platformapi.PrincipalContext{InitiatingPrincipal: toPublicUser(value.InitiatingPrincipal), ExecutingServicePrincipal: platformapi.ServicePrincipal{Service: value.ExecutingServicePrincipal.Service, SPIFFEID: value.ExecutingServicePrincipal.SPIFFEID}, TenantID: value.TenantID, Audience: value.Audience, PolicyRevision: value.PolicyRevision, DelegationExpiresAt: value.DelegationExpiresAt}
+	return platformapi.PrincipalContext{InitiatingPrincipal: toPublicUser(value.InitiatingPrincipal), ExecutingServicePrincipal: platformapi.ServicePrincipal{Service: value.ExecutingServicePrincipal.Service, SPIFFEID: value.ExecutingServicePrincipal.SPIFFEID}, TenantID: value.TenantID, DefaultSiteID: value.DefaultSiteID, Audience: value.Audience, PolicyRevision: value.PolicyRevision, DelegationExpiresAt: value.DelegationExpiresAt}
 }
 func toPublicAuthorization(value identitycontext.EffectiveAuthorization) platformapi.EffectiveAuthorization {
 	capabilities := make([]platformapi.Capability, len(value.Capabilities))

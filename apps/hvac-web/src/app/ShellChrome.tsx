@@ -13,6 +13,7 @@ import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { createIdleRealtimeStatus, realtimeStatusPresentation } from './realtime-status';
 import { useAppTheme } from './ThemeGate';
 import { useShellRuntime, useShellSnapshot } from './ShellRuntimeContext';
+import { resolvePreferredSiteId } from './shell-runtime-helpers';
 
 const LazyAssistantPanel = lazy(() =>
   import('@/features/assistant/components/AssistantPanel').then((mod) => ({ default: mod.AssistantPanel })),
@@ -100,7 +101,7 @@ export function ShellChrome({ children }: { readonly children: ReactNode }) {
       <NavigationProgress />
       <AppHeader
         siteId={activeSite?.id}
-        preferredSiteId={snapshot.lastSiteId ?? snapshot.sites?.items?.[0]?.id}
+        preferredSiteId={resolvePreferredSiteId(snapshot)}
         principalName={principal.principal.displayName}
         principalRole={principalRole}
         csrfToken={principal.session.csrfToken}

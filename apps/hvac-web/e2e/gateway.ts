@@ -3075,9 +3075,37 @@ export class Gateway {
   }
 
   // The Gateway's user administration as the identity directory and IAM decide it.
-  private userAdmin(method: string, path: string, body: Json | null): { status?: number; body: unknown } | undefined {
-    if (!path.startsWith('/api/v1/iam/members') && path !== '/api/v1/me/password') return undefined;
+  private userAdmin(method: string, path: string, body: Json | null, csrfToken?: string): { status?: number; body: unknown } | undefined {
+    if (!path.startsWith('/api/v1/iam/members') && path !== '/api/v1/me/password' && path !== '/api/v1/iam/tenant/default-site') return undefined;
     const refuse = (status: number, code: string) => ({ status, body: { type: 'about:blank', title: 'User administration refused', status, detail: code, instance: path, code, traceId: '0'.repeat(32), retryable: false } });
+    if (method === 'PUT' && path === '/api/v1/iam/tenant/default-site') {
+      const activePrincipal = this.principalOverride ?? principal;
+      const expectedCsrf = activePrincipal.session?.csrfToken ?? principal.session.csrfToken;
+      if (!csrfToken || csrfToken !== expectedCsrf) {
+        return refuse(403, 'CSRF_TOKEN_INVALID');
+      }
+      const caps = new Set<string>(activePrincipal.authorization?.capabilities ?? []);
+      if (!caps.has('iam.admin')) {
+        return refuse(403, 'IAM_ADMIN_FORBIDDEN');
+      }
+      const rawSiteId = body?.siteId;
+      if (rawSiteId === null) {
+        const { defaultSiteId: _ignored, ...restContext } = activePrincipal.context ?? {};
+        this.principalOverride = { ...activePrincipal, context: restContext };
+        return { status: 200, body: this.principalOverride };
+      }
+      if (typeof rawSiteId === 'string') {
+        const site = this.sites.find((item) => item.id === rawSiteId);
+        if (!site) return refuse(404, 'IAM_ADMIN_RESOURCE_NOT_FOUND');
+        if (site.status !== 'ACTIVE') return refuse(400, 'IAM_ADMIN_REQUEST_REJECTED');
+        this.principalOverride = {
+          ...activePrincipal,
+          context: { ...activePrincipal.context, defaultSiteId: site.id },
+        };
+        return { status: 200, body: this.principalOverride };
+      }
+      return refuse(400, 'USER_ADMIN_REQUEST_INVALID');
+    }
     const password = (value: string) => (value.length < 8 ? 'PASSWORD_TOO_SHORT' : ['password1', '12345678'].includes(value.toLowerCase()) ? 'PASSWORD_TOO_COMMON' : null);
     if (method === 'GET' && path === '/api/v1/iam/members') {
       return { body: { roles: [
@@ -3491,7 +3519,7 @@ export class Gateway {
         .slice(0, limit);
       return { body: { items } };
     }
-    const userAdmin = this.userAdmin(method, path, body);
+    const userAdmin = this.userAdmin(method, path, body, csrfToken);
     if (userAdmin) return userAdmin;
     if (method === 'GET' && path === '/api/v1/sites') return { body: { items: this.sites, hasMore: false, nextCursor: null } };
     if (method === 'GET' && path === `/api/v1/sites/${SITE_ID}`) return { body: this.sites.find((item) => item.id === SITE_ID) ?? this.sites[0] };

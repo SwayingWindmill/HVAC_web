@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AssistantRequestError } from '@/api/agent-sessions';
+import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
 import type { Site } from '@/api/generated/platformGateway.gen';
 import type { AgentUsageDay } from '@/api/generated/operationsAgentSessions.gen';
 import { Panel } from '@/blocks/panel';
@@ -53,14 +54,16 @@ function stepTotals(days: readonly AgentUsageDay[]) {
  * finished or did not, how long they took and the model usage, and each day's steps and which of
  * them failed. Figures and step names only, never a question or an answer.
  */
-export function AssistantUsage({ sites, canRead, active }: {
+export function AssistantUsage({ sites, defaultSiteId, canRead, active }: {
   readonly sites: readonly Readonly<Site>[];
+  readonly defaultSiteId?: string;
   readonly canRead: boolean;
   readonly active: boolean;
 }) {
   const [siteId, setSiteId] = useState<string | undefined>();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const site = sites.find((candidate) => candidate.id === siteId) ?? sites[0];
+  const resolvedSiteId = siteId ?? resolveDefaultOrFirstSiteId(sites, defaultSiteId);
+  const site = sites.find((candidate) => candidate.id === resolvedSiteId) ?? sites[0];
   const usage = useAssistantUsage(site, canRead && active);
   const forbidden = !canRead || (usage.error instanceof AssistantRequestError && usage.error.status === 403);
   const days = useMemo(() => [...(usage.data?.days ?? [])].reverse(), [usage.data]);

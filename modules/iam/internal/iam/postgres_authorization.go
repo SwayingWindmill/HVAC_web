@@ -117,7 +117,7 @@ ORDER BY id
 
 func loadTenantMemberships(ctx context.Context, transaction pgx.Tx) ([]TenantMembership, error) {
 	rows, err := transaction.Query(ctx, `
-SELECT m.tenant_id::text, COALESCE(t.code, ''), COALESCE(t.display_name, ''), COALESCE(t.status, ''),
+SELECT m.tenant_id::text, COALESCE(t.code, ''), COALESCE(t.display_name, ''), COALESCE(t.default_site_id::text, ''), COALESCE(t.status, ''),
        m.status, m.valid_from, m.valid_to
 FROM iam.tenant_memberships m
 LEFT JOIN iam.tenants t ON t.id = m.tenant_id
@@ -132,7 +132,7 @@ ORDER BY COALESCE(t.display_name, ''), m.tenant_id
 		var membership TenantMembership
 		var tenantStatus string
 		if err := rows.Scan(
-			&membership.TenantID, &membership.TenantCode, &membership.TenantDisplayName, &tenantStatus,
+			&membership.TenantID, &membership.TenantCode, &membership.TenantDisplayName, &membership.TenantDefaultSiteID, &tenantStatus,
 			&membership.Status, &membership.ValidFrom, &membership.ValidTo,
 		); err != nil {
 			return nil, fmt.Errorf("scan IAM tenant membership: %w", err)

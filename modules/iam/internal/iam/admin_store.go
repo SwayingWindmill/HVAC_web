@@ -128,6 +128,8 @@ func (store *PostgresAdminStore) ApplyMutation(ctx context.Context, actor AdminA
 	switch request.Operation {
 	case "tenant.update":
 		resourceID, revision, err = applyTenantUpdate(ctx, tx, actor.TenantID, request, actor.OccurredAt)
+	case "tenant.default-site.set":
+		resourceID, revision, err = applyTenantDefaultSiteSet(ctx, tx, actor.TenantID, request, actor.OccurredAt)
 	case "principal.update":
 		resourceID, revision, err = applyPrincipalUpdate(ctx, tx, request, actor.OccurredAt)
 	case "membership.upsert":
@@ -461,7 +463,7 @@ func insertAdminAudit(ctx context.Context, tx pgx.Tx, actor AdminActor, actorPri
 
 func adminResourceType(operation string) string {
 	switch operation {
-	case "tenant.update":
+	case "tenant.update", "tenant.default-site.set":
 		return "TENANT"
 	case "principal.update":
 		return "PRINCIPAL"

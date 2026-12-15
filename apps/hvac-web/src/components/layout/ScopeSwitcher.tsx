@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronsUpDown, MapPin } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import {
   Command,
   CommandEmpty,
@@ -14,7 +15,7 @@ import { useScope } from '@/hooks/use-scope';
 /** The Site the operator works in, in the top bar: every Site-scoped page reads this Site. */
 export function ScopeSwitcher() {
   const [open, setOpen] = useState(false);
-  const { currentScope, availableScopes, setScope } = useScope();
+  const { currentScope, availableScopes, defaultSiteId, setScope } = useScope();
   const label = currentScope?.name ?? (availableScopes.length === 0 ? '暂无可访问站点' : '平台范围');
 
   // Inside a single-site tenant, rendering a non-interactive label avoids a useless 1-option menu;
@@ -68,6 +69,7 @@ export function ScopeSwitcher() {
                     <MapPin className="size-3.5 text-muted-foreground" />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{scope.name}</span>
+                  {scope.siteId === defaultSiteId ? <Badge variant="secondary">默认</Badge> : null}
                   {currentScope?.id === scope.id ? <Check className="text-primary" /> : null}
                 </CommandItem>
               ))}

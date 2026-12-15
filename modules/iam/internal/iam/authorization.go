@@ -29,13 +29,14 @@ type PrincipalRecord struct {
 }
 
 type TenantMembership struct {
-	TenantID          string
-	TenantCode        string
-	TenantDisplayName string
-	TenantStatus      FactStatus
-	Status            FactStatus
-	ValidFrom         time.Time
-	ValidTo           *time.Time
+	TenantID            string
+	TenantCode          string
+	TenantDisplayName   string
+	TenantDefaultSiteID string
+	TenantStatus        FactStatus
+	Status              FactStatus
+	ValidFrom           time.Time
+	ValidTo             *time.Time
 }
 
 // AuthorizationFacts is everything IAM knows about one Principal's access in one Tenant,
