@@ -141,6 +141,8 @@ export function RegistryAdministration({ capabilities: capabilityList, initialSi
 
   const site = siteQuery.data;
   const model = modelQuery.data;
+  const gatewayCount = model ? model.devices.filter((device) => device.deviceType === 'GATEWAY').length : 0;
+  const fieldDeviceCount = model ? Math.max(0, model.counts.deviceEndpoints - gatewayCount) : 0;
   const loading = sitesQuery.isLoading || (Boolean(selectedSiteId) && (siteQuery.isLoading || modelQuery.isLoading));
   const error = mutationError ?? sitesQuery.error ?? siteQuery.error ?? modelQuery.error;
   const presentedError = error ? presentRegistryError(error) : null;
@@ -182,7 +184,15 @@ export function RegistryAdministration({ capabilities: capabilityList, initialSi
           </div>
         ) : null}
         <span className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
-          {model ? <span className="tabular-nums">{model.counts.spaces} 个空间 · {model.counts.assets} 项资产 · {model.counts.deviceEndpoints} 个设备 · {model.counts.points} 个点位</span> : null}
+          {model ? (
+            <span className="tabular-nums">
+              {model.counts.spaces} 个空间 · {model.counts.assets} 项资产 ·{' '}
+              {gatewayCount > 0
+                ? `${fieldDeviceCount} 台设备 · ${gatewayCount} 个现场网关`
+                : `${model.counts.deviceEndpoints} 台设备`}{' '}
+              · {model.counts.points} 个点位
+            </span>
+          ) : null}
           {dirty ? <span className="inline-flex h-5.5 items-center gap-1.5 rounded-md bg-warning-soft px-1.5 font-medium text-warning-text"><span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />有未保存修改</span> : null}
         </span>
       </Panel>

@@ -53,6 +53,8 @@ export function RegistryImportExportWorkbench({ site, model, capabilities, csrfT
   const [error, setError] = useState<unknown>(null);
   const [commitMessage, setCommitMessage] = useState<string | null>(null);
   const allowed = capabilities.has('registry.import');
+  const gatewayCount = model.devices.filter((device) => device.deviceType === 'GATEWAY').length;
+  const fieldDeviceCount = Math.max(0, model.counts.deviceEndpoints - gatewayCount);
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
@@ -151,6 +153,11 @@ export function RegistryImportExportWorkbench({ site, model, capabilities, csrfT
 
   return (
     <div className="space-y-4">
+      {!allowed ? (
+        <Alert>
+          <AlertDescription>当前账号仅有查看权限，无法导入站点设备与点位；导出登记数据仍可使用。</AlertDescription>
+        </Alert>
+      ) : null}
       {presentedError ? <Alert variant="destructive"><AlertTitle>{presentedError.title}</AlertTitle><AlertDescription>{presentedError.description}</AlertDescription></Alert> : null}
       {commitMessage ? <Alert><AlertTitle>导入成功</AlertTitle><AlertDescription>{commitMessage}</AlertDescription></Alert> : null}
       <div className="grid gap-4 xl:grid-cols-[1.5fr_.8fr]">
@@ -183,7 +190,14 @@ export function RegistryImportExportWorkbench({ site, model, capabilities, csrfT
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">站点</dt><dd className="font-medium">{site.displayName}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">空间</dt><dd className="font-medium">{model.counts.spaces}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">资产</dt><dd className="font-medium">{model.counts.assets}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">设备</dt><dd className="font-medium">{model.counts.deviceEndpoints}</dd></div>
+              {gatewayCount > 0 ? (
+                <>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">设备</dt><dd className="font-medium">{fieldDeviceCount}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">现场网关</dt><dd className="font-medium">{gatewayCount}</dd></div>
+                </>
+              ) : (
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">设备</dt><dd className="font-medium">{model.counts.deviceEndpoints}</dd></div>
+              )}
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">点位</dt><dd className="font-medium">{model.counts.points}</dd></div>
             </dl>
             <Button variant="outline" className="w-full" onClick={exportRegistry}><Download />导出登记数据</Button>
