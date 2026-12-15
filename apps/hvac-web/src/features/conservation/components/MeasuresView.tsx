@@ -3,8 +3,10 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Leaf, RefreshCw } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { FactTile } from '@/blocks/fact-list';
-import { MainWithAside, PageSkeleton } from '@/components/hvac/page-skeleton';
+import { PageHeader } from '@/blocks/page-header';
 import { Panel, PanelHeader } from '@/blocks/panel';
+import { MainWithAside } from '@/components/hvac/page-skeleton';
+import { Main } from '@/components/layout/Main';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -113,7 +115,11 @@ function MeasureRail({ measure, siteId, timeZone, canManage, onInspect }: {
   const untrusted = measure.status === 'IMPLEMENTED' && measure.baseline !== null && !measure.baseline.trusted;
   return (
     <Panel aria-label="选中措施">
-      <PanelHeader title={<span className="block max-w-44 truncate" title={measure.name}>{measure.name}</span>} badge={<MeasureStatusBadge measure={measure} />} />
+      <PanelHeader
+        title={<span className="block max-w-56 line-clamp-2 whitespace-normal" title={measure.name}>{measure.name}</span>}
+        badge={<MeasureStatusBadge measure={measure} />}
+        wrap
+      />
       <StepList steps={measureSteps(measure)} timeZone={timeZone} />
       {counted ? (
         <dl className="grid grid-cols-2 gap-3 border-t border-divider px-4 py-3 text-sm">
@@ -200,29 +206,30 @@ export function MeasuresView({ stage, tabs, registerButton, measures, selectedId
   );
 
   return (
-    <PageSkeleton
-      header={{
-        title: '节能',
-        description: verified ? `${site.displayName} · 本月 · ${Number(month.from.slice(5, 7))} 月 1 日至 ${Number(month.to.slice(8, 10))} 日` : site.displayName,
-        actions: <>{tabs}{registerButton}</>,
-      }}
-      main={(
-        <TabsContent value={stage} className="flex min-w-0 flex-1 flex-col gap-4">
-          {verified && list.length > 0 ? (
-            <MonthSummary
-              totals={summary.data?.totals}
-              pending={summary.isPending}
-              failed={summary.isError}
-              shares={shares}
-              lifetime={lifetime}
-              since={since ? formatTime(since, site.timezone).slice(0, 5) : null}
-            />
-          ) : null}
+    <Main>
+      <PageHeader
+        title="节能"
+        description={verified ? `${site.displayName} · 本月 · ${Number(month.from.slice(5, 7))} 月 1 日至 ${Number(month.to.slice(8, 10))} 日` : site.displayName}
+        actions={registerButton}
+      />
+      {tabs}
+      <TabsContent value={stage} className="mt-0 flex min-w-0 flex-1 flex-col gap-4">
+        {verified && list.length > 0 ? (
+          <MonthSummary
+            totals={summary.data?.totals}
+            pending={summary.isPending}
+            failed={summary.isError}
+            shares={shares}
+            lifetime={lifetime}
+            since={since ? formatTime(since, site.timezone).slice(0, 5) : null}
+          />
+        ) : null}
+        <div data-slot="page-main" className="min-w-0">
           {selected ? (
             <MainWithAside main={body} aside={<MeasureRail measure={selected} siteId={site.id} timeZone={site.timezone} canManage={canManage} onInspect={() => onInspect(selected.id)} />} />
           ) : body}
-        </TabsContent>
-      )}
-    />
+        </div>
+      </TabsContent>
+    </Main>
   );
 }

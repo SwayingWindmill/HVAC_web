@@ -33,7 +33,7 @@ export function CostPanel({ tariff, pricing, previousLabel, timeZone, onRetry }:
 }) {
   const header = (
     <PanelHeader
-      title={<span className="flex items-center gap-1.5">估算电费<InfoTip>按站点电价估算，正式电费以结算为准</InfoTip></span>}
+      title={<span className="flex items-center gap-1.5">估算电费<InfoTip>按站点电价估算，正式电费以结算为准；各时段与合计分别取整，可能存在 1 元尾差</InfoTip></span>}
       caption={tariff.data?.displayName}
     />
   );

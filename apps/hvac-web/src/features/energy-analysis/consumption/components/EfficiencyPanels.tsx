@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import {
   computeLayeredEfficiency,
   computeMeterBalance,
+  isLayeredWindowMismatch,
   METER_BALANCE_LABEL,
   type LayeredEfficiency,
   type MeterBalance,
@@ -54,6 +55,9 @@ const LAYERS: readonly Layer[] = [
 function missingReason(layer: Layer, summary: EnergySummary, breakdown: Breakdown | null | undefined): string {
   if (!breakdown) return '暂无设备电表数据';
   if ((breakdown.categories.find((entry) => entry.category === layer.category)?.metered ?? 0) <= 0) return '未单独计量';
+  if (layer.category !== 'COOLING_TOWER' && isLayeredWindowMismatch(summary.electricityKWh, breakdown.totalKWh)) {
+    return '总电表与设备电表统计时段不一致';
+  }
   if (summary.coolingKWh === null || summary.coolingKWh < 1) return '无供冷量读数';
   return '读数超出合理范围';
 }
