@@ -242,7 +242,11 @@ export function CostPanel({ caption, siteId, children, bills }: {
 }) {
   return (
     <Panel role="region" aria-label="电费构成" className="break-inside-avoid">
-      <PanelHeader title="电费构成" caption={caption} action={<PanelLink to="/energy-analysis/billing" search={{ site: siteId }}>电费结算</PanelLink>} />
+      <PanelHeader
+        title={<span className="flex items-center gap-1.5">电费构成<InfoTip>按站点分时电价估算；各时段与合计分别取整，可能存在 1 元尾差</InfoTip></span>}
+        caption={caption}
+        action={<PanelLink to="/energy-analysis/billing" search={{ site: siteId }}>电费账单</PanelLink>}
+      />
       {children}
       {bills}
     </Panel>

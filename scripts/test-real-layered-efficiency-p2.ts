@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   computeLayeredEfficiency,
   computeMeterBalance,
+  isLayeredWindowMismatch,
 } from '../apps/hvac-web/src/features/energy-analysis/consumption/layered-efficiency.ts';
 import type { Breakdown } from '../apps/hvac-web/src/features/breakdown/breakdown-model.ts';
 import type { EnergySummary } from '../apps/hvac-web/src/features/energy-analysis/consumption/model.ts';
@@ -98,6 +99,48 @@ test('computeLayeredEfficiency enforces standby, physical bounds, and unmetered 
     },
   });
   assert.equal(excessTower.towerPowerShare, null);
+});
+
+test('computeLayeredEfficiency suppresses cross-window chiller/pump metrics when meter totals diverge > 25%', () => {
+  assert.equal(isLayeredWindowMismatch(1000, 1250), false);
+  assert.equal(isLayeredWindowMismatch(1000, 1251), true);
+  assert.equal(isLayeredWindowMismatch(null, 1251), false);
+
+  const categories = [
+    { category: 'CHILLER', energyKWh: 1800, share: 0.9, metered: 1, unmetered: 0 },
+    { category: 'CHILLED_WATER_PUMP', energyKWh: 100, share: 0.05, metered: 1, unmetered: 0 },
+    { category: 'COOLING_WATER_PUMP', energyKWh: 100, share: 0.05, metered: 1, unmetered: 0 },
+    { category: 'COOLING_TOWER', energyKWh: 120, share: 0.06, metered: 1, unmetered: 0 },
+  ] as const;
+
+  const mismatched = computeLayeredEfficiency({
+    summary: makeSummary({ cop: 3.48, electricityKWh: 900, coolingKWh: 3132 }),
+    breakdown: {
+      totalKWh: 2000,
+      categories: [...categories],
+    },
+  });
+  assert.equal(mismatched.plantCop, 3.48);
+  assert.equal(mismatched.chillerCop, null);
+  assert.equal(mismatched.chilledPumpWtf, null);
+  assert.equal(mismatched.coolingPumpWtf, null);
+  assert.equal(mismatched.towerPowerShare, 0.06);
+
+  const alignedBoundary = computeLayeredEfficiency({
+    summary: makeSummary({ cop: 3.5, electricityKWh: 1000, coolingKWh: 3500 }),
+    breakdown: {
+      totalKWh: 1250,
+      categories: [
+        { category: 'CHILLER', energyKWh: 700, share: 0.56, metered: 1, unmetered: 0 },
+        { category: 'CHILLED_WATER_PUMP', energyKWh: 70, share: 0.056, metered: 1, unmetered: 0 },
+        { category: 'COOLING_WATER_PUMP', energyKWh: 70, share: 0.056, metered: 1, unmetered: 0 },
+        { category: 'COOLING_TOWER', energyKWh: 50, share: 0.04, metered: 1, unmetered: 0 },
+      ],
+    },
+  });
+  assert.equal(alignedBoundary.chillerCop, 5);
+  assert.equal(alignedBoundary.chilledPumpWtf, 50);
+  assert.equal(alignedBoundary.coolingPumpWtf, 50);
 });
 
 test('computeMeterBalance classifies NO_MAIN_METER, BALANCED, UNMETERED_GAP, and SUBMETER_EXCEEDS_MAIN', () => {
