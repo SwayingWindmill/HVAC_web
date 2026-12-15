@@ -4,6 +4,7 @@ import { EquipmentStateLegend, EquipmentTile } from '@/components/hvac/equipment
 import type { EquipmentKind } from '@/components/hvac/equipment-symbol-model';
 import { PipeReading, PlantFlowNode, PlantLoopDiagram } from '@/components/hvac/plant-flow-diagram';
 import { RangeBar } from '@/components/hvac/range-bar';
+import { stripEndpointSuffix } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import { ReadingMetric } from '../device-presentation';
 import type { HydraulicNodeView, HydraulicSchematicModel } from '../hydraulic-schematic-model';
@@ -98,6 +99,13 @@ function GroupNode({ group, layout, selectedDeviceId, onInspect, overlay }: {
   );
 }
 
+function terminalZoneLabel(node: HydraulicNodeView, index: number, total: number): { readonly display: string; readonly fullName: string } {
+  const fullName = stripEndpointSuffix(node.device.name).trim() || stripEndpointSuffix(node.device.row.device.displayName).trim();
+  const hasChinese = /[\u4e00-\u9fff]/.test(fullName);
+  const display = hasChinese ? fullName : total > 1 ? `室内温湿度 ${index + 1}` : '室内温湿度';
+  return { display, fullName };
+}
+
 function TerminalNode({ zones, indoor, selectedDeviceId, onInspect }: {
   readonly zones: readonly HydraulicNodeView[];
   readonly indoor: PlantReading | null;
@@ -112,29 +120,32 @@ function TerminalNode({ zones, indoor, selectedDeviceId, onInspect }: {
           室内
           <span className="font-mono text-secondary-foreground">{indoor?.state === 'PRESENT' ? `${indoor.display} ${indoor.unit ?? ''}` : '—'}</span>
         </span>
-      ) : shown.map((node) => (
-        <button
-          key={node.device.unitId}
-          type="button"
-          onClick={() => onInspect(node.device.deviceId)}
-          aria-pressed={selectedDeviceId === node.device.deviceId}
-          className={cn(
-            'flex cursor-pointer flex-col items-stretch gap-0.5 rounded-md px-1 py-0.5 text-left text-micro outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft',
-            selectedDeviceId === node.device.deviceId && 'bg-accent',
-          )}
-        >
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-muted-foreground" title={node.device.name}>{node.device.name}</span>
-            <span className="shrink-0 font-mono text-foreground">{node.primaryReading?.state === 'PRESENT' ? `${node.primaryReading.display} ${node.primaryReading.unit ?? ''}` : '—'}</span>
-          </span>
-          {node.secondaryReading?.state === 'PRESENT' ? (
+      ) : shown.map((node, index) => {
+        const label = terminalZoneLabel(node, index, shown.length);
+        return (
+          <button
+            key={node.device.unitId}
+            type="button"
+            onClick={() => onInspect(node.device.deviceId)}
+            aria-pressed={selectedDeviceId === node.device.deviceId}
+            className={cn(
+              'flex cursor-pointer flex-col items-stretch gap-0.5 rounded-md px-1 py-0.5 text-left text-micro outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft',
+              selectedDeviceId === node.device.deviceId && 'bg-accent',
+            )}
+          >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-subtle-foreground">{node.secondaryReading.label}</span>
-              <span className="shrink-0 font-mono text-foreground">{node.secondaryReading.display} {node.secondaryReading.unit ?? ''}</span>
+              <span className="truncate text-muted-foreground" title={label.fullName}>{label.display}</span>
+              <span className="shrink-0 font-mono text-foreground">{node.primaryReading?.state === 'PRESENT' ? `${node.primaryReading.display} ${node.primaryReading.unit ?? ''}` : '—'}</span>
             </span>
-          ) : null}
-        </button>
-      ))}
+            {node.secondaryReading?.state === 'PRESENT' ? (
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-subtle-foreground">{node.secondaryReading.label}</span>
+                <span className="shrink-0 font-mono text-foreground">{node.secondaryReading.display} {node.secondaryReading.unit ?? ''}</span>
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
     </PlantFlowNode>
   );
 }

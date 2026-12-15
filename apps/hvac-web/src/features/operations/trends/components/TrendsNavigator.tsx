@@ -88,6 +88,9 @@ export const TrendsNavigator = memo(function TrendsNavigator({
         <ChevronLeft />
       </Button>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
+          <span>拖动选区可平移或缩放时段</span>
+        </div>
         <div
           ref={trackRef}
           role="slider"

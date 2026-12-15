@@ -68,14 +68,14 @@ export function DigitalTwinWorkspace() {
   const copAgo = hourAgo(copSeries(powerSeries, coolingSeries));
   const copChange = plant.plantCop !== null && copAgo !== null ? plant.plantCop - copAgo : null;
   const figures: KpiFigure[] = [
-    { icon: Zap, label: '冷站功率', value: fixed(plant.totalPower, 1), unit: 'kW', caption: powerAgo === null ? '空调总电表' : `1 小时前 ${formatDecimal(powerAgo, 1)}` },
+    { icon: Zap, label: '冷站总功率', value: fixed(plant.totalPower, 1), unit: 'kW', caption: powerAgo === null ? '空调总电表' : `1 小时前 ${formatDecimal(powerAgo, 1)}` },
     { icon: Snowflake, label: '瞬时制冷量', value: fixed(plant.coolingCapacity, 0), unit: 'kW', lowConfidence: Boolean(plant.coolingCapacity?.lowConfidence), caption: [coolingAgo === null ? '冷量计' : `1 小时前 ${formatDecimal(coolingAgo, 0)}`, coolingUncertaintyText(plant.coolingCapacity)].filter(Boolean).join(' · ') },
     {
       icon: Gauge,
       label: '冷站 COP',
       value: plant.plantCop === null ? null : formatDecimal(plant.plantCop, 2),
       lowConfidence: plant.plantCopLowConfidence,
-      caption: copUncertaintyText(plant) ?? (copChange === null ? '制冷量 ÷ 功率' : (
+      caption: copUncertaintyText(plant) ?? (copChange === null ? '制冷量 ÷ 总功率' : (
         <><span className={cn(copChange >= 0 ? 'text-success-text' : 'text-destructive-text')}>{copChange >= 0 ? '↑' : '↓'} {formatDecimal(Math.abs(copChange), 2)}</span> 较 1 小时前</>
       )),
     },
@@ -114,6 +114,34 @@ export function DigitalTwinWorkspace() {
   const selectedChiller = selected?.kind === 'chiller' ? selected : null;
   const selectedTerminal = selected && (selected.kind === 'ahu' || selected.kind === 'fcu' || selected.kind === 'vav') ? selected : null;
   const terminalConnected = terminals.some((terminal) => terminal.equipment.state !== 'unconnected');
+  const zoneTemp = present(plantReading(plant, 'zone.temperature'))
+    ?? plant.devices
+      .filter((device) => device.category === 'ZONE')
+      .flatMap((device) => device.readings)
+      .map((reading) => present(reading))
+      .find((reading) => reading !== null && (reading.unit === 'Cel' || reading.unit === '°C'))
+    ?? null;
+  const terminalNode: LoopNode = selectedTerminal ? {
+    icon: LOOP_ICONS.fcu,
+    label: selectedTerminal.name,
+    caption: terminalConnected ? '已接入' : '未接入',
+    state: 'current',
+  } : terminalConnected ? {
+    icon: cut ? LOOP_ICONS.fcu : LOOP_ICONS.terminal,
+    label: cut ? `${cut}F 末端` : '楼宇末端',
+    caption: '已接入',
+    state: 'done',
+  } : zoneTemp ? {
+    icon: LOOP_ICONS.terminal,
+    label: cut ? `${cut}F 室内温度` : '室内温度',
+    caption: `${zoneTemp.display} ${zoneTemp.unit ?? '°C'}`.trim(),
+    state: 'done',
+  } : {
+    icon: cut ? LOOP_ICONS.fcu : LOOP_ICONS.terminal,
+    label: cut ? `${cut}F 末端` : '楼宇末端',
+    caption: '未接入',
+    state: 'idle',
+  };
   const nodes: LoopNode[] = [
     { icon: LOOP_ICONS.pump, label: '冷冻泵', caption: pumpConnected ? `${runningOf(pumps)} / ${pumps.length} 运行` : '未接入', state: pumpConnected && runningOf(pumps) > 0 ? 'done' : 'idle' },
     selectedChiller ? {
@@ -123,12 +151,7 @@ export function DigitalTwinWorkspace() {
       state: 'current',
     } : { icon: LOOP_ICONS.chiller, label: '冷水机组', caption: `${runningOf(chillers)} / ${chillers.length} 运行`, state: runningOf(chillers) > 0 ? 'done' : 'idle' },
     { icon: LOOP_ICONS.supply, label: '供水', caption: supply ? `${supply.display} °C` : '—', state: supply ? 'done' : 'idle' },
-    {
-      icon: cut ? LOOP_ICONS.fcu : LOOP_ICONS.terminal,
-      label: selectedTerminal ? selectedTerminal.name : cut ? `${cut}F 末端` : '楼宇末端',
-      caption: terminalConnected ? '已接入' : '未接入',
-      state: selectedTerminal ? 'current' : terminalConnected ? 'done' : 'idle',
-    },
+    terminalNode,
     { icon: LOOP_ICONS.return, label: '回水', caption: back ? `${back.display} °C` : '—', state: back ? 'done' : 'idle' },
   ];
   const difference = supply?.numeric != null && back?.numeric != null ? formatDecimal(back.numeric - supply.numeric, 1) : null;
@@ -173,8 +196,8 @@ export function DigitalTwinWorkspace() {
       sampledAt={plant.latestSampleAt}
       timeZone={site.timezone}
       today={{
-        electricity: today?.electricityKWh == null ? null : formatDecimal(today.electricityKWh, 0),
-        cooling: today?.coolingKWh == null ? null : formatDecimal(today.coolingKWh, 0),
+        electricity: today?.electricityKWh == null ? null : formatDecimal(today.electricityKWh, 1),
+        cooling: today?.coolingKWh == null ? null : formatDecimal(today.coolingKWh, 1),
         cop: today?.cop == null ? null : formatDecimal(today.cop, 2),
       }}
       outdoor={{ dry: fixed(plantReading(plant, 'weather.ambient_dry_bulb_temperature'), 1), wet: fixed(plantReading(plant, 'weather.ambient_wet_bulb_temperature'), 1) }}
