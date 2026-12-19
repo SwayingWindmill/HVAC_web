@@ -118,6 +118,7 @@ services:
       - ./postgres/init/point-normal-range.sql:/docker-entrypoint-initdb.d/1070.sql:ro
       - ./postgres/init/iam-tenant-default-site.sql:/docker-entrypoint-initdb.d/1080.sql:ro
       - ./postgres/init/fdd-stopped-branch-bypass-rule.sql:/docker-entrypoint-initdb.d/1090.sql:ro
+      - ./postgres/init/site-commissioning-inspections.sql:/docker-entrypoint-initdb.d/1100.sql:ro
     ports:
       - "127.0.0.1:${S1_POSTGRES_HOST_PORT:-55432}:5432"
     healthcheck:

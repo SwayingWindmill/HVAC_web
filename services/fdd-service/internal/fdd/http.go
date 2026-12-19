@@ -34,6 +34,8 @@ func NewHTTPHandler(service *Service, auth AuthConfig) (http.Handler, error) {
 	mux.HandleFunc("GET /v1/sites/{siteId}/fdd/rules/low-delta-t", guard.guard(ReadAction, false, ignoreContext(handler.handleCurrentRule)))
 	mux.HandleFunc("GET /v1/sites/{siteId}/fdd/findings", guard.guard(ReadAction, true, ignoreContext(handler.handleListFindings)))
 	mux.HandleFunc("PATCH /v1/sites/{siteId}/fdd/findings/{findingId}/links", guard.guard(WriteAction, false, ignoreContext(handler.handleLinkFinding)))
+	mux.HandleFunc("POST /v1/sites/{siteId}/commissioning/inspect", guard.guard(WriteAction, false, handler.handleInspectCommissioning))
+	mux.HandleFunc("GET /v1/sites/{siteId}/commissioning/latest", guard.guard(ReadAction, false, handler.handleLatestCommissioning))
 	return mux, nil
 }
 
@@ -210,6 +212,69 @@ func (handler *HTTPHandler) handleLinkFinding(writer http.ResponseWriter, reques
 	}
 	writer.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(writer).Encode(finding)
+}
+
+func (handler *HTTPHandler) handleInspectCommissioning(writer http.ResponseWriter, request *http.Request, site identitycontext.SiteContext) {
+	if request.PathValue("siteId") != site.SiteID {
+		writeFDDError(writer, http.StatusForbidden, "fdd_context_invalid")
+		return
+	}
+	var input struct {
+		FromUTC *time.Time `json:"fromUtc"`
+		ToUTC   *time.Time `json:"toUtc"`
+	}
+	if request.Body != nil {
+		raw, err := io.ReadAll(io.LimitReader(request.Body, maxFDDRequestBytes+1))
+		if err != nil || int64(len(raw)) > maxFDDRequestBytes {
+			writeFDDError(writer, http.StatusBadRequest, "commissioning_request_invalid")
+			return
+		}
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if err = decodeStrictFDDJSON(bytes.NewReader(raw), &input); err != nil {
+				writeFDDError(writer, http.StatusBadRequest, "commissioning_request_invalid")
+				return
+			}
+		}
+	}
+	var from, to time.Time
+	if input.FromUTC != nil {
+		from = input.FromUTC.UTC()
+	}
+	if input.ToUTC != nil {
+		to = input.ToUTC.UTC()
+	}
+	createdBy := ""
+	if uuidPattern.MatchString(site.Subject) {
+		createdBy = site.Subject
+	}
+	inspection, err := handler.service.InspectCommissioning(request.Context(), CommissioningRequest{
+		TenantID: site.TenantID, SiteID: site.SiteID, From: from, To: to, CreatedBy: createdBy,
+	})
+	if err != nil {
+		writeFDDError(writer, http.StatusUnprocessableEntity, "commissioning_inspection_rejected")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(writer).Encode(inspection)
+}
+
+func (handler *HTTPHandler) handleLatestCommissioning(writer http.ResponseWriter, request *http.Request, site identitycontext.SiteContext) {
+	if request.PathValue("siteId") != site.SiteID {
+		writeFDDError(writer, http.StatusForbidden, "fdd_context_invalid")
+		return
+	}
+	inspection, err := handler.service.LatestCommissioning(request.Context(), site.TenantID, site.SiteID)
+	if errors.Is(err, ErrCommissioningInspectionNotFound) {
+		writeFDDError(writer, http.StatusNotFound, "commissioning_inspection_not_found")
+		return
+	}
+	if err != nil {
+		writeFDDError(writer, http.StatusBadGateway, "fdd_unavailable")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(writer).Encode(inspection)
 }
 
 func decodeStrictFDDJSON(body io.Reader, target any) error {

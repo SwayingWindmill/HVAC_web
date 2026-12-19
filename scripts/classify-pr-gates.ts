@@ -484,6 +484,10 @@ for (const file of files) {
     scriptMatch(lower.includes('s4-') || lower.includes('alarm'), () => selectAlarm(file, 'Alarm automation changed', { integration: lower.includes('postgres') }));
     scriptMatch(lower.includes('s5-') || lower.includes('work-order') || lower.includes('workorder'), () => selectWorkOrder(file, 'Work Order automation changed', { integration: lower.includes('postgres') }));
     scriptMatch(lower.includes('analytics') || file === 'scripts/publish-fdd-rule-revision.mjs' || file === 'scripts/site-metric-recalc.mjs', () => selectAnalytics(file, 'analytics or metric automation changed', { integration: lower.includes('history') || lower.includes('cube') }));
+    scriptMatch(file === 'scripts/site-commissioning-doctor.ts', () => {
+      selectAnalytics(file, 'site commissioning doctor CLI changed');
+      selectWeb(file, 'site commissioning doctor CLI changed');
+    });
     scriptMatch(lower.includes('operations-agent'), () => selectOperationsAgent(file, 'Operations Agent automation changed', { integration: lower.includes('postgres') || lower.includes('migration') }));
     scriptMatch(lower.includes('concentrator') || lower.includes('mqtt-broker-acl') || lower.includes('mqtt-broker-crl'), () => selectTelemetry(file, 'Connectivity or MQTT automation changed', { integration: lower.includes('mqtt-broker-crl') }));
     // The migration freeze and convention checks run in the contracts core; their tests run in every static gate.
