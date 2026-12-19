@@ -7876,6 +7876,96 @@
         }
       }
     },
+    "/api/v1/sites/{siteId}/accounting/demand-policy": {
+      "get": {
+        "operationId": "getSiteDemandPolicy",
+        "summary": "Get a Site's two-part tariff demand control policy (returns a disabled default at revision 0 when unset)",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "platform-core-service",
+        "x-public-ingress": "platform-gateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Effective demand control policy for the Site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDemandPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "upsertSiteDemandPolicy",
+        "summary": "Create or update a Site's two-part tariff demand control policy with optimistic locking",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "platform-core-service",
+        "x-public-ingress": "platform-gateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDemandPolicyUpsertRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved demand control policy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDemandPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/sites/{siteId}/accounting/meter-ratios": {
       "get": {
         "operationId": "listSiteMeterRatioVersions",
@@ -22929,6 +23019,168 @@
             "type": "string",
             "format": "date",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      },
+      "SiteDemandPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenantId",
+          "siteId",
+          "enabled",
+          "billingMode",
+          "monthlyDemandRatePerKW",
+          "contractDemandKW",
+          "targetDemandKW",
+          "warningShare",
+          "staggerStartIntervalMinutes",
+          "note",
+          "revision",
+          "updatedBy",
+          "updatedByDisplay",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "tenantId": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "siteId": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "billingMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "MONTHLY_MAX_KW",
+              "TOU_PERIOD_MAX_KW"
+            ]
+          },
+          "monthlyDemandRatePerKW": {
+            "type": "number",
+            "minimum": 0
+          },
+          "contractDemandKW": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "targetDemandKW": {
+            "type": "number",
+            "minimum": 0
+          },
+          "warningShare": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "staggerStartIntervalMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UUIDv7"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedByDisplay": {
+            "type": "string"
+          },
+          "createdAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SiteDemandPolicyUpsertRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "billingMode",
+          "monthlyDemandRatePerKW",
+          "targetDemandKW",
+          "meta"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "billingMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "MONTHLY_MAX_KW",
+              "TOU_PERIOD_MAX_KW"
+            ]
+          },
+          "monthlyDemandRatePerKW": {
+            "type": "number",
+            "minimum": 0
+          },
+          "contractDemandKW": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "targetDemandKW": {
+            "type": "number",
+            "minimum": 0
+          },
+          "warningShare": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "staggerStartIntervalMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "meta": {
+            "$ref": "#/components/schemas/RegistryMutationMeta"
           }
         }
       },

@@ -3400,6 +3400,38 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/sites/{siteId}/accounting/demand-policy",
+      "owner": "platform-core-service",
+      "publicIngress": "platform-gateway",
+      "revision": 1,
+      "rollout": {
+        "mode": "all"
+      },
+      "compatibilityMode": "native",
+      "allowedScopeDimensions": [
+        "tenant",
+        "site",
+        "principal"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/sites/{siteId}/accounting/demand-policy",
+      "owner": "platform-core-service",
+      "publicIngress": "platform-gateway",
+      "revision": 1,
+      "rollout": {
+        "mode": "all"
+      },
+      "compatibilityMode": "native",
+      "allowedScopeDimensions": [
+        "tenant",
+        "site",
+        "principal"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/sites/{siteId}/accounting/meter-ratios",
       "owner": "platform-core-service",
       "publicIngress": "platform-gateway",

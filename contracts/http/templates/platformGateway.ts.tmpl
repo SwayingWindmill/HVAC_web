@@ -2439,6 +2439,38 @@ export const siteCalendarHolidayDeleteResultSchema = z.object({
   holidayDate: calendarDateStringSchema,
 }).strict();
 
+export const demandBillingModeSchema = z.enum(['NONE', 'MONTHLY_MAX_KW', 'TOU_PERIOD_MAX_KW']);
+
+export const siteDemandPolicySchema = z.object({
+  tenantId: uuidV7Schema,
+  siteId: uuidV7Schema,
+  enabled: z.boolean(),
+  billingMode: demandBillingModeSchema,
+  monthlyDemandRatePerKW: z.number().nonnegative(),
+  contractDemandKW: z.number().positive().nullable(),
+  targetDemandKW: z.number().nonnegative(),
+  warningShare: z.number().positive().max(1),
+  staggerStartIntervalMinutes: z.number().int().min(0).max(120),
+  note: z.string().max(1000),
+  revision: z.number().int().nonnegative(),
+  updatedBy: uuidV7Schema.nullable(),
+  updatedByDisplay: z.string(),
+  createdAt: flexInstantSchema.nullable(),
+  updatedAt: flexInstantSchema.nullable(),
+}).strict();
+
+export const siteDemandPolicyUpsertRequestSchema = z.object({
+  enabled: z.boolean(),
+  billingMode: demandBillingModeSchema,
+  monthlyDemandRatePerKW: z.number().nonnegative(),
+  contractDemandKW: z.number().positive().nullable().optional(),
+  targetDemandKW: z.number().nonnegative(),
+  warningShare: z.number().positive().max(1).optional(),
+  staggerStartIntervalMinutes: z.number().int().min(0).max(120).optional(),
+  note: z.string().max(1000).optional(),
+  meta: mutationMetaSchema,
+}).strict();
+
 export const meterRatioApplicationModeSchema = z.enum(['DEVICE_APPLIED', 'EDGE_APPLIED', 'PLATFORM_APPLIED']);
 export const meterReadingUnitSchema = z.enum(['Wh', 'kWh', 'MWh', 'GJ', 'MJ', 'RTh']);
 export const meterRatioStatusSchema = z.enum(['DRAFT', 'RELEASED', 'SUPERSEDED']);
@@ -3412,6 +3444,9 @@ export type SiteCalendarHolidayList = z.infer<typeof siteCalendarHolidayListSche
 export type SiteCalendarHolidayUpsertRequest = z.infer<typeof siteCalendarHolidayUpsertRequestSchema>;
 export type SiteCalendarHolidayDeleteResult = z.infer<typeof siteCalendarHolidayDeleteResultSchema>;
 export type SiteCalendarHolidaysParams = { year?: number };
+export type DemandBillingMode = z.infer<typeof demandBillingModeSchema>;
+export type SiteDemandPolicy = z.infer<typeof siteDemandPolicySchema>;
+export type SiteDemandPolicyUpsertRequest = z.infer<typeof siteDemandPolicyUpsertRequestSchema>;
 export type MeterRatioApplicationMode = z.infer<typeof meterRatioApplicationModeSchema>;
 export type MeterReadingUnit = z.infer<typeof meterReadingUnitSchema>;
 export type MeterRatioStatus = z.infer<typeof meterRatioStatusSchema>;
@@ -4241,6 +4276,19 @@ export function createPlatformGatewayClient(baseUrl = '') {
       body,
       meterRatioVersionRetireRequestSchema,
       meterRatioVersionSchema,
+      withCsrf(csrfToken, init),
+    ),
+    getSiteDemandPolicy: (siteId: string, init?: RequestInit) => request(
+      '__SITE_ACCOUNTING_DEMAND_POLICY_PATH__'.replace('{siteId}', encodeURIComponent(siteId)),
+      siteDemandPolicySchema,
+      { ...init, method: 'GET' },
+    ),
+    upsertSiteDemandPolicy: (siteId: string, body: SiteDemandPolicyUpsertRequest, csrfToken: string, init?: RequestInit) => mutation(
+      '__SITE_ACCOUNTING_DEMAND_POLICY_PATH__'.replace('{siteId}', encodeURIComponent(siteId)),
+      'PUT',
+      body,
+      siteDemandPolicyUpsertRequestSchema,
+      siteDemandPolicySchema,
       withCsrf(csrfToken, init),
     ),
     getSiteCounterAudit: (siteId: string, params: SiteCounterAuditParams, init?: RequestInit) => {

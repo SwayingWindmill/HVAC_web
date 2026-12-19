@@ -22,7 +22,7 @@ const (
 	DayTypeSpecialDay = "SPECIAL_DAY"
 )
 
-// Period is the part of a Tariff Version that prices energy by local time of day.
+// Period is the part of a Tariff Version that prices energy and optional demand by local time of day.
 type Period struct {
 	// Code names the period on the Tariff, such as SUPER_PEAK, PEAK, FLAT, VALLEY or DEEP_VALLEY.
 	Code             string
@@ -30,6 +30,7 @@ type Period struct {
 	StartMinute      int
 	EndMinute        int
 	EnergyRatePerKWh float64
+	DemandRatePerKW  float64
 }
 
 // FixedEnergyRate converts EnergyRatePerKWh to fixedpoint.Decimal6.
