@@ -54,6 +54,7 @@ const (
 	SiteCalendarHolidayPathTemplate          = "__SITE_ACCOUNTING_HOLIDAY_PATH__"
 	ListSiteMeterRatioVersionsPathTemplate   = "__SITE_ACCOUNTING_METER_RATIOS_PATH__"
 	RetireSiteMeterRatioVersionPathTemplate  = "__SITE_ACCOUNTING_METER_RATIO_RETIRE_PATH__"
+	SiteDemandPolicyPathTemplate             = "__SITE_ACCOUNTING_DEMAND_POLICY_PATH__"
 	GetSiteCounterAuditPathTemplate          = "__SITE_ACCOUNTING_COUNTER_AUDIT_PATH__"
 	OTAPackagesPath                          = "__OTA_PACKAGES_PATH__"
 	OTACampaignsPath                         = "__OTA_CAMPAIGNS_PATH__"
@@ -602,6 +603,42 @@ type MeterRatioVersionRetireRequest struct {
 	EffectiveTo      *string `json:"effectiveTo,omitempty"`
 	ExpectedRevision *int64  `json:"expectedRevision,omitempty"`
 	Reason           string  `json:"reason,omitempty"`
+}
+
+type RegistryMutationMeta struct {
+	ExpectedRevision int64  `json:"expectedRevision"`
+	IdempotencyKey   string `json:"idempotencyKey"`
+	Reason           string `json:"reason"`
+}
+
+type SiteDemandPolicy struct {
+	TenantID                    string   `json:"tenantId"`
+	SiteID                      string   `json:"siteId"`
+	Enabled                     bool     `json:"enabled"`
+	BillingMode                 string   `json:"billingMode"`
+	MonthlyDemandRatePerKW      float64  `json:"monthlyDemandRatePerKW"`
+	ContractDemandKW            *float64 `json:"contractDemandKW"`
+	TargetDemandKW              float64  `json:"targetDemandKW"`
+	WarningShare                float64  `json:"warningShare"`
+	StaggerStartIntervalMinutes int      `json:"staggerStartIntervalMinutes"`
+	Note                        string   `json:"note"`
+	Revision                    int64    `json:"revision"`
+	UpdatedBy                   *string  `json:"updatedBy"`
+	UpdatedByDisplay            string   `json:"updatedByDisplay"`
+	CreatedAt                   *string  `json:"createdAt"`
+	UpdatedAt                   *string  `json:"updatedAt"`
+}
+
+type SiteDemandPolicyUpsertRequest struct {
+	Enabled                     bool                 `json:"enabled"`
+	BillingMode                 string               `json:"billingMode"`
+	MonthlyDemandRatePerKW      float64              `json:"monthlyDemandRatePerKW"`
+	ContractDemandKW            *float64             `json:"contractDemandKW,omitempty"`
+	TargetDemandKW              float64              `json:"targetDemandKW"`
+	WarningShare                *float64             `json:"warningShare,omitempty"`
+	StaggerStartIntervalMinutes *int                 `json:"staggerStartIntervalMinutes,omitempty"`
+	Note                        string               `json:"note,omitempty"`
+	Meta                        RegistryMutationMeta `json:"meta"`
 }
 
 type CounterAuditSummary struct {

@@ -128,6 +128,23 @@ func matchPublicAccountingConfigRoute(method, path string) (publicAccountingConf
 			targetID:       "site:" + siteID + ":meter-ratio:" + versionID,
 			targetLabel:    "表计倍率版本",
 		}, true
+	case method == http.MethodGet && len(segments) == 4 && segments[3] == "demand-policy":
+		return publicAccountingConfigRoute{
+			template:     "/api/v1/sites/{siteId}/accounting/demand-policy",
+			siteID:       siteID,
+			internalPath: "/internal/v1/registry/sites/" + siteID + "/accounting/demand-policy",
+		}, true
+	case method == http.MethodPut && len(segments) == 4 && segments[3] == "demand-policy":
+		return publicAccountingConfigRoute{
+			template:       "/api/v1/sites/{siteId}/accounting/demand-policy",
+			siteID:         siteID,
+			internalPath:   "/internal/v1/registry/sites/" + siteID + "/accounting/demand-policy",
+			write:          true,
+			allowEmptyBody: false,
+			auditAction:    "SITE_DEMAND_POLICY_UPSERTED",
+			targetID:       "site:" + siteID + ":demand-policy",
+			targetLabel:    "站点需量控制策略",
+		}, true
 	default:
 		return publicAccountingConfigRoute{}, false
 	}
