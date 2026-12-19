@@ -5,6 +5,7 @@ import { EQUIPMENT_STATE_LABELS } from '@/components/hvac/equipment-symbol-model
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
 import { KEY_READINGS, POWER_KEY } from '../../realtime/device-presentation';
+import { tileReadings } from '../../realtime/plant-model';
 import type { DeviceDirectory as Directory, DirectoryEntry } from '../device-ledger';
 import { DeviceMark } from './DeviceMark';
 
@@ -14,8 +15,11 @@ function rowFact(entry: DirectoryEntry): { readonly text: string; readonly tone:
   if (issue) return { text: issue.label, tone: issue.kind === 'fault' ? 'fault' : 'warn' };
   const { unit } = entry;
   if (entry.kind && entry.status.state !== 'running') return { text: EQUIPMENT_STATE_LABELS[entry.status.state], tone: 'quiet' };
-  const key = POWER_KEY[unit.category] ?? KEY_READINGS[unit.category][0];
-  const reading = key ? unit.reading(key) : null;
+  const preferredKeys = [POWER_KEY[unit.category], ...KEY_READINGS[unit.category]].filter((key): key is string => Boolean(key));
+  const preferredReading = preferredKeys
+    .map((key) => unit.reading(key))
+    .find((reading) => reading !== null && reading.state === 'PRESENT');
+  const reading = preferredReading ?? tileReadings(unit, [], []).lead?.reading ?? null;
   if (reading && reading.state === 'PRESENT') return { text: reading.unit ? `${reading.display} ${reading.unit}` : reading.display, tone: 'plain' };
   return { text: entry.kind ? EQUIPMENT_STATE_LABELS[entry.status.state] : '在线', tone: 'quiet' };
 }

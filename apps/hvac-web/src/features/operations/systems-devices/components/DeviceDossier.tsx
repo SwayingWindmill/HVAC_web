@@ -13,6 +13,8 @@ import { formatTime } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import { deviceStatus, KEY_READINGS, POWER_KEY, ReadingValue } from '../../realtime/device-presentation';
 import { PLANT_CATEGORY_LABELS, tileReadings, unitPoints, type PlantReading, type PlantUnit } from '../../realtime/plant-model';
+import { buildTrendPointRef } from '../../trends/trends-catalog';
+import { MAX_TREND_POINTS } from '../../trends/trends-model';
 import { boundAssetId, deviceLocation, deviceTagTokens, type DeviceIssue, type DirectoryEntry } from '../device-ledger';
 import { DeviceMark } from './DeviceMark';
 import {
@@ -67,6 +69,15 @@ export function DeviceDossier({ entry }: { readonly entry: DirectoryEntry }) {
   const capabilities = principal.authorization.capabilities;
   const assetId = boundAssetId(device);
   const canCreate = Boolean(assetId) && capabilities.includes('work-order.create');
+  const canReadTrends = capabilities.includes('telemetry.history.read');
+  const canControl = capabilities.includes('device.list');
+  const canListAlarms = capabilities.includes('alarm.list');
+  const trendPointRefs = device.members
+    .flatMap((member) => member.row.telemetryPoints
+      .filter((point) => point.status === 'ACTIVE' && (point.pointType === 'TELEMETRY' || point.pointType === 'STATE'))
+      .map((point) => buildTrendPointRef(member.deviceId, point.pointCode)))
+    .slice(0, MAX_TREND_POINTS)
+    .join(',');
   const stateLabel = entry.kind ? EQUIPMENT_STATE_LABELS[entry.status.state] : deviceStatus(device).label;
   const stateTone = entry.kind ? STATE_TEXT[entry.status.state] : 'text-muted-foreground';
 
@@ -94,6 +105,23 @@ export function DeviceDossier({ entry }: { readonly entry: DirectoryEntry }) {
             ) : null}
           </div>
         </div>
+        {canReadTrends || canControl || canListAlarms ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-divider px-5 py-2.5">
+            {canReadTrends ? (
+              <PanelLink to="/operations/trends" search={{ site: site.id, ...(trendPointRefs ? { points: trendPointRefs } : {}) }}>
+                历史趋势
+              </PanelLink>
+            ) : null}
+            {canControl ? (
+              <PanelLink to="/operations/control" search={{ site: site.id }}>运行控制</PanelLink>
+            ) : null}
+            {canListAlarms ? (
+              <PanelLink to="/operations/alarms" search={{ site: site.id, device: device.deviceId, view: 'all' }}>
+                告警
+              </PanelLink>
+            ) : null}
+          </div>
+        ) : null}
         {entry.issues.length > 0 ? (
           <ul aria-label="需要处理" className="flex flex-col gap-2 border-t border-divider px-5 py-3">
             {entry.issues.map((issue) => (
@@ -205,21 +233,41 @@ function PointsPanel({ device }: { readonly device: PlantUnit }) {
       ) : (
         <>
           <dl className="divide-y divide-divider px-4">
-            {shown.map(({ device: member, point, problem }) => (
-              <div key={`${member.deviceId}:${point.key}`} className="flex items-center gap-3 py-2 text-sm">
-                <dt className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{point.label}</span>
-                  {merged ? <span className="truncate text-xs text-subtle-foreground">{member.row.device.displayName}</span> : null}
-                </dt>
-                <dd className="flex shrink-0 items-baseline gap-2">
-                  {problem ? <span className="text-xs font-medium text-warning-text">● {problem}</span> : null}
-                  <span className={cn('font-medium tabular-nums', problem && 'text-muted-foreground')}>
-                    {point.state === 'PRESENT' ? point.displayValue : '—'}
-                    {point.state === 'PRESENT' && point.unit ? <span className="ml-1 text-xs font-normal text-subtle-foreground">{point.unit}</span> : null}
-                  </span>
-                </dd>
-              </div>
-            ))}
+            {shown.map(({ device: member, point, problem }) => {
+              const telemetryPoint = member.row.telemetryPoints.find(
+                (candidate) => candidate.id === point.pointId || candidate.pointCode === point.key,
+              );
+              const reading = telemetryPoint ? member.reading(telemetryPoint.sourceKey) : null;
+              const ranged = reading && reading.normal && reading.state === 'PRESENT' && reading.numeric !== null
+                ? { value: reading.numeric, normal: reading.normal, unit: reading.unit }
+                : null;
+              return (
+                <div key={`${member.deviceId}:${point.key}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 text-sm">
+                  <dt className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">{point.label}</span>
+                    {merged ? <span className="truncate text-xs text-subtle-foreground">{member.row.device.displayName}</span> : null}
+                  </dt>
+                  {ranged ? (
+                    <div className="w-40 shrink-0">
+                      <RangeBar
+                        value={ranged.value}
+                        normal={ranged.normal}
+                        unit={ranged.unit}
+                        label={point.label}
+                        showValue={false}
+                      />
+                    </div>
+                  ) : null}
+                  <dd className="flex shrink-0 items-baseline gap-2">
+                    {problem ? <span className="text-xs font-medium text-warning-text">● {problem}</span> : null}
+                    <span className={cn('font-medium tabular-nums', problem && 'text-muted-foreground')}>
+                      {point.state === 'PRESENT' ? point.displayValue : '—'}
+                      {point.state === 'PRESENT' && point.unit ? <span className="ml-1 text-xs font-normal text-subtle-foreground">{point.unit}</span> : null}
+                    </span>
+                  </dd>
+                </div>
+              );
+            })}
           </dl>
           {points.length > POINTS_COLLAPSED ? (
             <button

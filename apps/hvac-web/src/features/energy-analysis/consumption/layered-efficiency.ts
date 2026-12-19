@@ -59,6 +59,29 @@ function computePumpWtf(coolingKWh: number | null, pumpKWh: number | null): numb
  * Computes plant and subsystem layered efficiency figures from period energy totals and
  * equipment category sub-meter sums, filtering out standby and implausible outliers.
  */
+export const MAX_WINDOW_ENERGY_DIVERGENCE = 0.25;
+
+/**
+ * True when both plant total electricity readings exist and diverge by more than 25%,
+ * meaning summary and breakdown cover mismatched metering windows.
+ */
+export function isLayeredWindowMismatch(
+  summaryElectricityKWh: number | null | undefined,
+  breakdownTotalKWh: number | null | undefined,
+): boolean {
+  if (
+    summaryElectricityKWh === null ||
+    summaryElectricityKWh === undefined ||
+    breakdownTotalKWh === null ||
+    breakdownTotalKWh === undefined ||
+    !Number.isFinite(summaryElectricityKWh) ||
+    !Number.isFinite(breakdownTotalKWh)
+  ) {
+    return false;
+  }
+  return Math.abs(breakdownTotalKWh - summaryElectricityKWh) / Math.max(summaryElectricityKWh, 1) > MAX_WINDOW_ENERGY_DIVERGENCE;
+}
+
 export function computeLayeredEfficiency({
   summary,
   breakdown,
@@ -81,16 +104,18 @@ export function computeLayeredEfficiency({
   const coolingPumpKWh = meteredCategoryEnergy(breakdown?.categories, 'COOLING_WATER_PUMP');
   const towerKWh = meteredCategoryEnergy(breakdown?.categories, 'COOLING_TOWER');
 
+  const windowMismatch = isLayeredWindowMismatch(summary?.electricityKWh, breakdown?.totalKWh);
+
   let chillerCop: number | null = null;
-  if (coolingKWh !== null && chillerKWh !== null && chillerKWh >= MIN_CHILLER_KWH) {
+  if (!windowMismatch && coolingKWh !== null && chillerKWh !== null && chillerKWh >= MIN_CHILLER_KWH) {
     const ratio = coolingKWh / chillerKWh;
     if (Number.isFinite(ratio) && ratio >= MIN_CHILLER_COP && ratio <= MAX_CHILLER_COP) {
       chillerCop = ratio;
     }
   }
 
-  const chilledPumpWtf = computePumpWtf(coolingKWh, chilledPumpKWh);
-  const coolingPumpWtf = computePumpWtf(coolingKWh, coolingPumpKWh);
+  const chilledPumpWtf = windowMismatch ? null : computePumpWtf(coolingKWh, chilledPumpKWh);
+  const coolingPumpWtf = windowMismatch ? null : computePumpWtf(coolingKWh, coolingPumpKWh);
 
   const plantElectricity = breakdown?.totalKWh !== null && breakdown?.totalKWh !== undefined
     ? breakdown.totalKWh

@@ -22,9 +22,9 @@ const EXECUTION_TARGETS = ['CLOUD', 'EDGE', 'CLOUD_AND_EDGE'] as const;
 const OPERATORS = ['GT', 'GTE', 'LT', 'LTE'] as const;
 const OPERATOR_LABELS: Readonly<Record<(typeof OPERATORS)[number], string>> = {
   GT: '大于 (>)',
-  GTE: '大于等于 (>=)',
+  GTE: '大于等于 (≥)',
   LT: '小于 (<)',
-  LTE: '小于等于 (<=)',
+  LTE: '小于等于 (≤)',
 };
 
 export function AlarmTemplateEditorDialog({
@@ -73,7 +73,7 @@ export function AlarmTemplateEditorDialog({
     () => (template?.boundSiteIds && template.boundSiteIds.length > 0 ? [...template.boundSiteIds] : sites.map((s) => s.id)),
   );
   const [changeNote, setChangeNote] = useState(
-    mode === 'release' ? '升级跨站协同基准版本' : '初始化设备物模型告警基准模板',
+    mode === 'release' ? '升级跨站协同基准版本' : '初始化设备点位告警基准模板',
   );
 
   const mutation = useMutation({
@@ -172,7 +172,7 @@ export function AlarmTemplateEditorDialog({
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? '新建跨站基准告警模板' : `发布模板新版本 · ${template?.displayName ?? ''}`}</DialogTitle>
           <DialogDescription>
-            统一定义冷站设备类型基准阈值、严重程度与云边执行位置；站点个性化覆写会在下发时自动保留。
+            统一定义冷站设备类型基准阈值、严重程度与云边执行位置；按站点单独调整的配置会在下发时自动保留。
           </DialogDescription>
         </DialogHeader>
 
@@ -192,7 +192,7 @@ export function AlarmTemplateEditorDialog({
                 <Input id="tmpl-dev-type" value={deviceType} onChange={(e) => setDeviceType(e.target.value)} />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="tmpl-model-code" className="font-medium">物模型编码</label>
+                <label htmlFor="tmpl-model-code" className="font-medium">设备点位模型编码</label>
                 <Input id="tmpl-model-code" value={thingModelCode} onChange={(e) => setThingModelCode(e.target.value)} />
               </div>
             </>

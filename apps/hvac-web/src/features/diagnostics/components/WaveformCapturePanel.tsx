@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, LineChart, Plus, Radio, Trash2 } from 'lucide-react';
 import { notifyError, notifySuccess } from '@/lib/toast';
+import { stripEndpointSuffix } from '@/lib/operator-format';
 import type { Device, GatewayWaveformRule, TelemetryPoint, WaveformTriggerType } from '@/api/generated/platformGateway.gen';
 import { Panel } from '@/blocks/panel';
 import { resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
@@ -26,10 +27,17 @@ import {
 } from '@/features/connectivity/gateway-remote-diagnostics-api';
 import { WaveformCaptureChartDialog } from './WaveformCaptureChartDialog';
 
-/** A point's operator name; a code the plant vocabulary cannot name is never shown raw. */
-function pointLabel(point: { readonly pointCode: string; readonly displayName?: string | null }): string {
+const WAVEFORM_POINT_LABELS: Readonly<Record<string, string>> = {
+  chw_supply_temp: '冷冻水供水温度', chw_return_temp: '冷冻水回水温度',
+  compressor_current: '压缩机电流', active_power: '有功功率',
+};
+
+/** A point's operator name; falls back cleanly to generic label instead of raw point codes. */
+function pointLabel(point: { readonly pointCode: string; readonly displayName?: string | null; readonly sourceKey?: string | null }): string {
   const label = resolveTelemetryPointLabel(point);
-  return label === point.pointCode ? '未命名点位' : label;
+  if (label !== point.pointCode) return label;
+  const suffix = point.pointCode.includes('.') ? point.pointCode.split('.').slice(1).join('.') : point.pointCode;
+  return WAVEFORM_POINT_LABELS[point.sourceKey ?? ''] ?? WAVEFORM_POINT_LABELS[suffix] ?? '监控点位';
 }
 
 function formatClock(iso: string, timeZone: string): string {
@@ -80,10 +88,11 @@ export function WaveformCapturePanel({
     }
     return map;
   }, [devices, telemetryPoints]);
-  const deviceNameByCode = useMemo(() => new Map(devices.map((d) => [d.code, d.displayName || '未命名设备'])), [devices]);
+  const deviceNameByCode = useMemo(() => new Map(devices.map((d) => [d.code, stripEndpointSuffix(d.displayName ?? '') || d.code || '监控设备'])), [devices]);
   const pointName = (code: string, point: string): string => {
-    const registered = pointsByDeviceCode.get(code)?.find((pt) => pt.pointCode === point);
-    return pointLabel({ pointCode: point, displayName: registered?.displayName });
+    const suffix = point.includes('.') ? point.split('.').slice(1).join('.') : point;
+    const registered = pointsByDeviceCode.get(code)?.find((pt) => pt.pointCode === point || pt.pointCode === suffix || pt.sourceKey === suffix);
+    return pointLabel({ pointCode: point, displayName: registered?.displayName, sourceKey: registered?.sourceKey });
   };
   const queryClient = useQueryClient();
   const [selectedGatewayId, setSelectedGatewayId] = useState(() => gateways[0]?.id ?? '');
@@ -392,7 +401,7 @@ export function WaveformCapturePanel({
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{WAVEFORM_SOURCE_LABELS[cap.triggerSource]}</Badge>
                       <Badge variant="outline">{WAVEFORM_STATUS_LABELS[cap.status]}</Badge>
-                      <span className="text-sm font-semibold">{cap.triggerReason}</span>
+                      <span className="text-sm font-semibold">{cap.triggerReason.replace(/>=/g, '≥').replace(/<=/g, '≤')}</span>
                     </div>
                     <div className="text-muted-foreground tabular-nums">
                       触发时刻 {formatClock(cap.triggeredAt, timeZone)} · 样本数 {cap.sampleCount} · {cap.sampleRateHz} Hz

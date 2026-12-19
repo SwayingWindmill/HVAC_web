@@ -7,8 +7,17 @@ import { siteAssetModelQuery } from '@/api/site-asset-model';
 import { listWorkOrders } from '@/api/work-orders';
 import { BrandMark } from '@/components/brand-mark';
 import { InfoTip } from '@/components/info-tip';
+import { CartesianGrid, ComposedChart as RechartsComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
-import { ComposedChart } from '@/components/ui/composed-chart';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  HORIZONTAL_GRID,
+  type ChartConfig,
+} from '@/components/ui/chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import type { PlantView } from '@/features/operations/realtime/plant-model';
@@ -24,6 +33,11 @@ import { FindingSeverityBadge, SEVERITY } from '../finding-presentation';
 const HOUR_MS = 3_600_000;
 const QUARTER_MS = 15 * 60_000;
 const DELTA_T_KEY = 'btu_meter.temperature_difference';
+
+const EVIDENCE_CHART_CONFIG = {
+  average: { label: '平均温差 (K)', color: 'var(--chart-1)' },
+  minimum: { label: '最低温差 (K)', color: 'var(--chart-2)' },
+} satisfies ChartConfig;
 
 const siteRoute = getRouteApi('/_app/_site');
 
@@ -88,30 +102,96 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
       ) : points.length < 2 ? (
         <ChartNote>该时段无温差记录</ChartNote>
       ) : (
-        <ComposedChart
-          data={points.map((point) => ({
-            time: clock(point.periodStart, site.timezone),
-            average: Number(point.average.toFixed(2)),
-            minimum: Number(point.minimum.toFixed(2)),
-          }))}
-          xKey="time"
-          series={[
-            { key: 'average', label: '平均温差 (K)', type: 'line', color: 'var(--chart-1)' },
-            { key: 'minimum', label: '最低温差 (K)', type: 'line', color: 'var(--chart-2)', dashed: true },
-          ]}
-          referenceLines={[
-            { y: finding.thresholdValue, label: '阈值', color: 'var(--warning)' },
-            ...(rule ? [{ y: rule.designValue, label: `设计 ${rule.designValue}` }] : []),
-            ...(marked ? [{ x: clock(marked.periodStart, site.timezone), label: '诊断', color: 'var(--foreground)' }] : []),
-          ]}
-          showGrid
-          showYAxis
-          yDomain={[0, Math.ceil(Math.max((rule?.designValue ?? 0) + 1, finding.thresholdValue + 1, ...points.map((point) => point.maximum)))]}
-          showLegend
-          yFormatter={(value) => formatDecimal(value, 1)}
-          animate={false}
-          className="h-48"
-        />
+        <ChartContainer data-slot="composed-chart" config={EVIDENCE_CHART_CONFIG} className="aspect-auto h-48 w-full">
+          <RechartsComposedChart
+            data={points.map((point) => ({
+              time: clock(point.periodStart, site.timezone),
+              average: Number(point.average.toFixed(2)),
+              minimum: Number(point.minimum.toFixed(2)),
+            }))}
+            margin={{ top: 20, right: 16, bottom: 0, left: 0 }}
+          >
+            <CartesianGrid {...HORIZONTAL_GRID} />
+            <XAxis dataKey="time" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} />
+            <YAxis
+              yAxisId="left"
+              domain={[0, Math.ceil(Math.max((rule?.designValue ?? 0) + 1, finding.thresholdValue + 1, ...points.map((point) => point.maximum)))]}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              width={44}
+              tickFormatter={(value) => formatDecimal(Number(value), 1)}
+            />
+            <ChartTooltip
+              cursor={false}
+              content={(
+                <ChartTooltipContent
+                  indicator="dot"
+                  formatter={(value, name, item) => (
+                    <div className="flex w-full items-center gap-2">
+                      <span className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: item.color }} />
+                      <span className="flex-1 text-muted-foreground">
+                        {name === 'average' ? EVIDENCE_CHART_CONFIG.average.label : EVIDENCE_CHART_CONFIG.minimum.label}
+                      </span>
+                      <span className="font-mono font-medium tabular-nums">
+                        {formatDecimal(Number(value), 1)}
+                      </span>
+                    </div>
+                  )}
+                />
+              )}
+            />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Line
+              dataKey="average"
+              yAxisId="left"
+              type="monotone"
+              stroke="var(--color-average)"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4 }}
+              isAnimationActive={false}
+              connectNulls={false}
+            />
+            <Line
+              dataKey="minimum"
+              yAxisId="left"
+              type="monotone"
+              stroke="var(--color-minimum)"
+              strokeWidth={2}
+              strokeDasharray="4 4"
+              dot={false}
+              activeDot={{ r: 4 }}
+              isAnimationActive={false}
+              connectNulls={false}
+            />
+            <ReferenceLine
+              y={finding.thresholdValue}
+              yAxisId="left"
+              stroke="var(--warning)"
+              strokeDasharray="4 4"
+              label={{ value: '阈值', position: 'insideBottomLeft', fill: 'var(--warning)', fontSize: 11 }}
+            />
+            {rule ? (
+              <ReferenceLine
+                y={rule.designValue}
+                yAxisId="left"
+                stroke="var(--muted-foreground)"
+                strokeDasharray="4 4"
+                label={{ value: `设计 ${rule.designValue}`, position: 'insideTopLeft', fill: 'var(--muted-foreground)', fontSize: 11 }}
+              />
+            ) : null}
+            {marked ? (
+              <ReferenceLine
+                x={clock(marked.periodStart, site.timezone)}
+                yAxisId="left"
+                stroke="var(--foreground)"
+                strokeDasharray="4 4"
+                label={{ value: '诊断', position: 'top', fill: 'var(--foreground)', fontSize: 11 }}
+              />
+            ) : null}
+          </RechartsComposedChart>
+        </ChartContainer>
       )}
     </section>
   );

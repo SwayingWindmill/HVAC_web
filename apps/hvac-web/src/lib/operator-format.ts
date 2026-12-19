@@ -70,6 +70,12 @@ export function formatDecimal(value: number, digits: number): string {
   return getNumberFormatter(digits).format(value);
 }
 
+/** Strip internal "通信端点" suffix appended by device registry fixtures/records. */
+export function stripEndpointSuffix(name: string): string {
+  const stripped = name.replace(/\s*通信端点$/u, '').trim();
+  return stripped || name;
+}
+
 /** Platform principals are shown relative to the viewer until IAM offers a user directory. */
 export function personLabel(principalId: string | undefined, myId: string): string {
   if (!principalId) return '—';

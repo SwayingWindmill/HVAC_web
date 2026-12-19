@@ -79,6 +79,13 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
   const defaultSiteId = principal.context.defaultSiteId;
   const canManageDefaultSite = capabilities.includes('iam.admin');
   const roles = roleLabels(principal.principal.roles).join('、');
+  const { groups, unnamed } = capabilityGroups(capabilities);
+  const groupsTotal = CAPABILITY_GROUPS.reduce((sum, group) => sum + groups.get(group)!.length, 0);
+  const rolePermissionTitle = roles ? `${roles}的权限` : '当前账号的权限';
+  const permissionSummaryCaption =
+    groupsTotal === capabilities.length && unnamed === 0
+      ? `当前登录角色 · 共 ${capabilities.length} 项权限`
+      : `当前登录角色 · 共 ${capabilities.length} 项权限（按功能合并展示为以下 ${groupsTotal} 项${unnamed ? `，另有 ${unnamed} 项未归类基础权限` : ''}）`;
 
   async function handleDefaultSiteChange(nextSiteId: string | null, siteName: string) {
     if (savingDefaultSite) return;
@@ -111,9 +118,13 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
         </Figure>
         <Figure label="授权站点" value={String(sites.length)} unit="个">{sites.map((site) => site.displayName).join('、') || '当前没有授权站点'}</Figure>
         <Figure label="现场网关" value={total(gatewaysOf) === null ? '—' : String(total(gatewaysOf))} unit="个">{integrationsLink}</Figure>
-        <Figure label="我的权限" value={String(capabilities.length)} unit="项">{roles}</Figure>
+        <Figure label="我的权限" value={String(capabilities.length)} unit="项">
+          {groupsTotal < capabilities.length
+            ? `${roles ? `${roles} · ` : ''}按功能归类为 ${groupsTotal} 项`
+            : roles}
+        </Figure>
       </Panel>
-      <div className="grid items-start gap-[18px] grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-stretch gap-4 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel aria-label="平台服务">
           <PanelHeader title="平台服务" caption={platform?.checkedAt ? `检查于 ${clock(platform.checkedAt)}` : undefined} />
           <Table aria-label="平台服务">
@@ -146,7 +157,7 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
               </TableRow>
             </TableBody>
           </Table>
-          <p className="border-t border-divider px-5 py-2.5 text-xs text-muted-foreground">现场到页面的完整数据链路见 {integrationsLink}</p>
+          <p className="mt-auto border-t border-divider px-5 py-2.5 text-xs text-muted-foreground">现场到页面的完整数据通道见 {integrationsLink}</p>
         </Panel>
         <Panel aria-label="当前登录">
           <PanelHeader title="当前登录" />
@@ -160,7 +171,12 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
             </span>
             <dl className="grid grid-cols-2 gap-x-5 gap-y-3">
               <div><dt className="text-xs text-muted-foreground">角色</dt><dd className="text-sm font-medium">{roles}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">授权能力</dt><dd className="text-sm font-medium">{capabilities.length} 项</dd></div>
+              <div>
+                <dt className="text-xs text-muted-foreground">授权能力</dt>
+                <dd className="text-sm font-medium">
+                  {capabilities.length} 项{groupsTotal < capabilities.length ? `（归类为 ${groupsTotal} 项）` : ''}
+                </dd>
+              </div>
               <div><dt className="text-xs text-muted-foreground">会话到期</dt><dd className="font-mono text-sm font-medium">{clock(principal.session.expiresAt)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">闲置自动退出</dt><dd className="text-sm font-medium">{formatDecimal(principal.session.idleTimeoutMs / 60_000, 0)} 分钟</dd></div>
             </dl>
@@ -170,7 +186,6 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
     </div>
   );
 
-  const { groups, unnamed } = capabilityGroups(capabilities);
   const selfView = (
     <div className="flex flex-col gap-[18px]">
       <Panel aria-label="用户">
@@ -203,8 +218,8 @@ export function SystemManagement({ snapshot, registerUnsavedDraft }: { readonly 
         </Table>
         <p className="border-t border-divider px-5 py-3 text-xs text-muted-foreground">提交高风险控制指令需要认证器两步验证，如尚未开通请联系管理员办理。</p>
       </Panel>
-      <Panel aria-label={`${roles} 的权限`}>
-        <PanelHeader title={`${roles} 的权限`} caption={`当前登录用户的角色${unnamed ? ` · 另有 ${unnamed} 项未命名的权限` : ''}`} />
+      <Panel aria-label={rolePermissionTitle}>
+        <PanelHeader title={rolePermissionTitle} caption={permissionSummaryCaption} />
         <div className="grid grid-cols-3 divide-x divide-divider">
           {CAPABILITY_GROUPS.map((group) => (
             <div key={group} className="flex flex-col gap-2 px-5 py-4">

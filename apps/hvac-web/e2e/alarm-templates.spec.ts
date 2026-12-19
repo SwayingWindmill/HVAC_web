@@ -24,12 +24,17 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
   await page.goto(`/settings/rules?site=${SITE_ID}&section=alarm-templates`);
   await expect(page.getByText('跨站点告警规则基准模板库')).toBeVisible();
   await expect(page.getByRole('heading', { name: '冷机供水温度骤升基准模板' })).toBeVisible();
+  await expect(page.getByText('设备 冷水机组').first()).toBeVisible();
+  await expect(page.getByText('已发布版本记录')).toBeVisible();
 
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const initialBody = await page.locator('body').innerText();
   expect(initialBody).not.toMatch(UUID_RE);
   expect(initialBody).not.toMatch(RAW_ENUM_RE);
+  expect(initialBody).not.toMatch(/\bCHILLER\b/);
+  expect(initialBody).not.toContain('物模型');
+  expect(initialBody).not.toContain('不可变');
 
   // Create a brand new template and publish v1
   await page.getByRole('button', { name: '新建基准模板' }).click();
@@ -55,12 +60,12 @@ test('alarm rule baseline templates rollout preserves overrides and single-site 
   const slopeItem = page.getByRole('listitem').filter({ hasText: 'chiller-slope-rise' });
   await slopeItem.getByRole('button', { name: '差异预检与下发' }).click();
   const rolloutDialog = page.getByRole('dialog');
-  await expect(rolloutDialog).toContainText('自动保留站点覆写 1 处');
+  await expect(rolloutDialog).toContainText('自动保留站点单独调整 1 处');
   await expect(rolloutDialog).toContainText('冲突高亮 1 项');
-  await expect(rolloutDialog).toContainText('冲突字段「触发条件」：站点覆写 2 °C / 5 分钟 vs 模板基线 3 °C / 5 分钟');
+  await expect(rolloutDialog).toContainText('冲突字段「触发条件」：站点单独调整 2 °C / 5 分钟 vs 模板基线 3 °C / 5 分钟');
   await expect(rolloutDialog).toContainText('保留站点值');
   await rolloutDialog.getByRole('button', { name: '确认受控下发' }).click();
-  await expect(rolloutDialog).toContainText('下发批次已完成：已同步 1 个站点（保留 1 处覆写）');
+  await expect(rolloutDialog).toContainText('下发批次已完成：已同步 1 个站点（保留 1 处单独调整）');
   await rolloutDialog.getByRole('button', { name: '关闭' }).first().click();
 
   // Switch to Dark mode and verify single-site rule kept override while taking new severity, then reset to template defaults

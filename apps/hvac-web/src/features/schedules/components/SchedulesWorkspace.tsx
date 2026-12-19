@@ -242,6 +242,7 @@ export function SchedulesWorkspace() {
               {canRequestException ? (
                 <Button
                   size="sm"
+                  title={!isConfigured ? '建议先配置每周规则后再申请运行例外，也可提前登记特殊日期' : undefined}
                   onClick={() => {
                     setRequestInitial(null);
                     setRequestOpen(true);
@@ -275,16 +276,21 @@ export function SchedulesWorkspace() {
                 icon={CalendarClock}
                 tone="primary"
                 title={<h2 className="text-base font-semibold">尚未配置每周规则</h2>}
-                description="写好每周哪几天、几点到几点供冷后，平台按每 15 分钟的历史读数检查停机时段内有没有开机。平台不会按计划自动启停设备。"
+                description="配置每周供冷时段后，平台按每 15 分钟历史读数检查停机时段是否存在开机记录。平台不会按计划自动启停设备。"
               >
-                {canManageSchedule ? (
-                  <Button size="sm" onClick={() => setEditorOpen(true)}>
-                    <Plus data-icon="inline-start" />
-                    配置每周规则
-                  </Button>
-                ) : (
-                  <p className="text-xs text-muted-foreground">当前账号为只读权限，请联系运维主管或管理员配置每周规则。</p>
-                )}
+                <div className="flex flex-col items-center gap-2">
+                  {canManageSchedule ? (
+                    <Button size="sm" onClick={() => setEditorOpen(true)}>
+                      <Plus data-icon="inline-start" />
+                      配置每周规则
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">当前账号为只读权限，请联系运维主管或管理员配置每周规则。</p>
+                  )}
+                  {canRequestException ? (
+                    <p className="text-xs text-muted-foreground">建议先配置每周规则；如需提前登记节假日或临时加班等特殊日期，也可点击右上角「申请运行例外」。</p>
+                  ) : null}
+                </div>
               </StateCard>
             </Panel>
           ) : (
