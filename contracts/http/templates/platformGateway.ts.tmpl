@@ -2762,7 +2762,7 @@ export const stagingDiagnosticSchema = z.object({
 
 export const stagingRecommendationDraftSchema = z.object({
   id: z.string(),
-  kind: z.enum(['CHILLER_STAGE_DOWN', 'IDLE_AUXILIARY_STOP', 'OFF_HOURS_STOP']),
+  kind: z.enum(['CHILLER_STAGE_DOWN', 'IDLE_AUXILIARY_STOP', 'OFF_HOURS_STOP', 'PRE_CLOSE_COAST_STOP']),
   confirmationMode: z.enum(['MANUAL_CONFIRM']),
   requiresSupervisorReview: z.boolean(),
   requiresTotp: z.boolean(),
@@ -2789,6 +2789,9 @@ export const stagingRecommendationDraftSchema = z.object({
   servedChillerIds: z.array(z.string()).optional(),
   interlockSafetyStatement: z.string().optional(),
   extrapolated: z.boolean().optional(),
+  coastMinutes: z.number().int().optional(),
+  projectedCloseZoneTempC: z.number().optional(),
+  zoneTempMaxC: z.number().optional(),
   rationale: z.string(),
   preconditions: z.array(z.string()),
 }).strict();
