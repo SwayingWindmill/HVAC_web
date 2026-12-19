@@ -52,6 +52,12 @@ func matchPublicFDDRoute(method, path string) (publicIntelligenceRoute, bool, bo
 	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/fdd/evaluate/bypass-mixing", "{siteId}"); ok {
 		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "fdd-evaluate-bypass-mixing", method: http.MethodPost, publicPath: "/api/v1/sites/{siteId}/fdd/evaluate/bypass-mixing"}, method == http.MethodPost, true
 	}
+	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/commissioning/inspect", "{siteId}"); ok {
+		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "commissioning-inspect", method: http.MethodPost, publicPath: "/api/v1/sites/{siteId}/commissioning/inspect"}, method == http.MethodPost, true
+	}
+	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/commissioning/latest", "{siteId}"); ok {
+		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "commissioning-latest", method: http.MethodGet, publicPath: "/api/v1/sites/{siteId}/commissioning/latest"}, method == http.MethodGet, true
+	}
 	if siteID, findingID, ok := matchFDDLinkPath(path); ok {
 		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, findingID: findingID, target: "fdd-link", method: http.MethodPatch, publicPath: "/api/v1/sites/{siteId}/fdd/findings/{findingId}/links"}, method == http.MethodPatch, true
 	}
@@ -84,6 +90,10 @@ func dispatchFDDRoute(h *handler, writer http.ResponseWriter, request *http.Requ
 		h.serveFDDEvaluation(writer, request, session, route)
 	case "fdd-evaluate-bypass-mixing":
 		h.serveFDDBypassMixingEvaluation(writer, request, session, route)
+	case "commissioning-inspect":
+		h.serveCommissioningInspect(writer, request, session, route)
+	case "commissioning-latest":
+		h.serveCommissioningLatest(writer, request, session, route)
 	case "fdd-link":
 		h.serveFDDLink(writer, request, session, route)
 	default:
@@ -291,4 +301,31 @@ func (h *handler) serveFDDBypassMixingEvaluation(writer http.ResponseWriter, req
 		return
 	}
 	h.forwardFDDEvaluation(writer, request, session, route, "/v1/fdd/evaluate/bypass-mixing", fddBypassMixingEvaluationUpstream{TenantID: session.TenantID, SiteID: route.siteID, AssetID: input.AssetID})
+}
+
+type commissioningInspectRequest struct {
+	FromUTC string `json:"fromUtc,omitempty"`
+	ToUTC   string `json:"toUtc,omitempty"`
+}
+
+func (h *handler) serveCommissioningInspect(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
+	var input commissioningInspectRequest
+	if !h.prepareFDDEvaluation(writer, request, session, route, &input, true) {
+		return
+	}
+	internalPath := "/v1/sites/" + url.PathEscape(route.siteID) + "/commissioning/inspect"
+	h.forwardFDDEvaluation(writer, request, session, route, internalPath, input)
+}
+
+func (h *handler) serveCommissioningLatest(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
+	if h.intelligence.fddBaseURL == "" {
+		writeRouteWithoutOwner(writer, request)
+		return
+	}
+	if !h.authorizeFDDSite(writer, request, session, route.siteID, "The requested commissioning inspection was not found.") {
+		return
+	}
+	internalPath := "/v1/sites/" + url.PathEscape(route.siteID) + "/commissioning/latest"
+	raw, status, err := h.executeOwner(request, session, fddOwner, h.intelligence.fddBaseURL, route.siteID, fddReadAction, http.MethodGet, internalPath, nil)
+	h.writeIntelligenceResult(writer, request, raw, status, err)
 }
