@@ -236,7 +236,7 @@ test('operators can unassign, suppress and unsuppress alarms, and review evaluat
   const evalTable = detail.getByRole('table', { name: '规则评估明细表' });
   await expect(evalTable).toContainText('已命中');
   await expect(evalTable).toContainText('触发告警');
-  await expect(evalTable).toContainText('回水温度 10.2 · 功率 372.5');
+  await expect(evalTable).toContainText('回水温度 10.2 °C · 功率 372.5 kW');
   await expect(evalTable).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-|MATCHED|PUBLISH/);
 
   await detail.getByRole('button', { name: '由我处理' }).click();

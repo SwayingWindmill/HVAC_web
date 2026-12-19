@@ -30,6 +30,7 @@ func NewHTTPHandler(service *Service, auth AuthConfig) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/fdd/evaluate/low-delta-t", guard.guard(WriteAction, false, handler.handleEvaluateLowDeltaT))
 	mux.HandleFunc("POST /v1/fdd/evaluate/meter-imbalance", guard.guard(WriteAction, false, handler.handleEvaluateMeterImbalance))
+	mux.HandleFunc("POST /v1/fdd/evaluate/bypass-mixing", guard.guard(WriteAction, false, handler.handleEvaluateBypassMixing))
 	mux.HandleFunc("GET /v1/sites/{siteId}/fdd/rules/low-delta-t", guard.guard(ReadAction, false, ignoreContext(handler.handleCurrentRule)))
 	mux.HandleFunc("GET /v1/sites/{siteId}/fdd/findings", guard.guard(ReadAction, true, ignoreContext(handler.handleListFindings)))
 	mux.HandleFunc("PATCH /v1/sites/{siteId}/fdd/findings/{findingId}/links", guard.guard(WriteAction, false, ignoreContext(handler.handleLinkFinding)))
@@ -102,6 +103,35 @@ func (handler *HTTPHandler) handleEvaluateMeterImbalance(writer http.ResponseWri
 		SiteID:   input.SiteID,
 		From:     from,
 		To:       to,
+	})
+	if err != nil {
+		writeFDDError(writer, http.StatusUnprocessableEntity, "fdd_evaluation_rejected")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(writer).Encode(result)
+}
+
+func (handler *HTTPHandler) handleEvaluateBypassMixing(writer http.ResponseWriter, request *http.Request, site identitycontext.SiteContext) {
+	var input struct {
+		TenantID string `json:"tenantId"`
+		SiteID   string `json:"siteId"`
+		AssetID  string `json:"assetId,omitempty"`
+	}
+	if err := decodeStrictFDDJSON(request.Body, &input); err != nil {
+		writeFDDError(writer, http.StatusBadRequest, "fdd_request_invalid")
+		return
+	}
+	if input.TenantID != site.TenantID || input.SiteID != site.SiteID {
+		writeFDDError(writer, http.StatusForbidden, "fdd_context_invalid")
+		return
+	}
+	result, err := handler.service.EvaluateBypassMixing(request.Context(), BypassMixingRequest{
+		TenantID: input.TenantID,
+		SiteID:   input.SiteID,
+		AssetID:  input.AssetID,
+		At:       handler.service.now().UTC(),
 	})
 	if err != nil {
 		writeFDDError(writer, http.StatusUnprocessableEntity, "fdd_evaluation_rejected")

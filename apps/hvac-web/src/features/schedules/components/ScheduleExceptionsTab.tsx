@@ -100,6 +100,7 @@ export function ScheduleExceptionsTab({
           type="single"
           size="sm"
           variant="outline"
+          spacing={1}
           value={statusFilter ?? 'ALL'}
           onValueChange={(value) => {
             const matched = STATUS_FILTERS.find((item) => item.value === value);
@@ -109,7 +110,11 @@ export function ScheduleExceptionsTab({
           aria-label="运行例外状态筛选"
         >
           {STATUS_FILTERS.map((filter) => (
-            <ToggleGroupItem key={filter.value} value={filter.value} className="text-xs">
+            <ToggleGroupItem
+              key={filter.value}
+              value={filter.value}
+              className="text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary"
+            >
               {filter.label}
             </ToggleGroupItem>
           ))}

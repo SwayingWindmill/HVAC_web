@@ -395,7 +395,7 @@ export function ControlWorkspace() {
                 onValueChange={(value) => { if (value === 'all' || value === 'abnormal') setFilterMode(value); }}
                 className={SEGMENTED}
               >
-                <ToggleGroupItem value="all" className={SEGMENT_ITEM}>全部 {groupCount}</ToggleGroupItem>
+                <ToggleGroupItem value="all" className={SEGMENT_ITEM}>{grouped.units.length > 0 ? '全部机组' : '全部设备'} {groupCount}</ToggleGroupItem>
                 <ToggleGroupItem value="abnormal" className={SEGMENT_ITEM}>异常与锁定 {abnormalUnitCount}</ToggleGroupItem>
               </ToggleGroup>
               <div className="ml-auto hidden @2xl/canvas:block"><EquipmentStateLegend /></div>

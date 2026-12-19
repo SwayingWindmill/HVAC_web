@@ -18,7 +18,7 @@ import {
   evaluateUnitSequence,
   isSingleLoopCombined,
 } from '../control-gates';
-import { controlEquipmentKind, deviceInlineReadings, unitActivePower, type ControlTarget, type PlantUnit } from '../control-model';
+import { controlEquipmentKind, deviceInlineReadings, resolveUnitPower, type ControlTarget, type PlantUnit } from '../control-model';
 import {
   DEVICE_PRIORITY_TIER_LABEL,
   formatLockRemaining,
@@ -192,7 +192,7 @@ function UnitCard({ unit, shared }: { readonly unit: PlantUnit; readonly shared:
   const device = shared.devices.get(unit.chiller.deviceId);
   const chillerStatus = device ? deviceStatus(device) : null;
   const chillerLocked = shared.locks.has(unit.chiller.assetId);
-  const power = unitActivePower(unit.powerMeterDeviceId ? shared.devices.get(unit.powerMeterDeviceId) : undefined);
+  const power = resolveUnitPower(unit, shared.devices);
   const leaving = device?.reading('chiller.leaving_chilled_water_temperature') ?? null;
   const { startSeq, stopSeq, openSeq, why, running, stopped, startOrder, stopOrder } = evaluateUnitSequence({
     unit,
@@ -227,10 +227,11 @@ function UnitCard({ unit, shared }: { readonly unit: PlantUnit; readonly shared:
         </button>
         <span className="shrink-0 text-xs text-muted-foreground">{chillerStatus?.label ?? '暂无数据'}</span>
         <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-          {power && power.numeric !== null ? (
+          {power ? (
             <span className="inline-flex items-baseline gap-1">
-              电表 <span className="font-mono font-semibold text-foreground">{formatDecimal(power.numeric, 1)} kW</span>
-              {power.lowConfidence ? <LowConfidenceBadge /> : null}
+              {power.source === 'meter' ? '电表' : '功率'}{' '}
+              <span className="font-mono font-semibold text-foreground">{formatDecimal(power.kw, 1)} kW</span>
+              {power.reading.lowConfidence ? <LowConfidenceBadge /> : null}
             </span>
           ) : '电表 暂无读数'}
         </span>
@@ -364,7 +365,7 @@ export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedP
       {nothingAbnormal ? (
         <div className="flex flex-col items-center justify-center gap-1.5 border-t border-divider px-6 py-8 text-center">
           <p className="text-sm font-semibold">当前没有异常或锁定中的机组</p>
-          <p className="text-xs text-muted-foreground">切换到「全部」查看所有受控设备</p>
+          <p className="text-xs text-muted-foreground">切换到「全部机组」查看所有受控设备</p>
         </div>
       ) : visibleUnits.length > 0 || undrawn.length > 0 ? (
         // auto-fill keeps the empty tracks, so one or two units keep a card's width instead of spanning the panel.

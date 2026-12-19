@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { InfoTip } from "@/components/info-tip";
 import { MetricTabsChartCard, type MetricTab } from "@/components/metric-tabs-chart-card";
 import { Button } from "@/components/ui/button";
+import { ComposedChart } from "@/components/ui/composed-chart";
 import { useAssistantPanel } from "@/features/assistant/assistant-panel-store";
 import type { PeriodCode, TouCost } from "@/features/tariff/tariff-model";
 import { formatDecimal } from "@/lib/operator-format";
@@ -122,13 +123,14 @@ function peakOf<T>(entries: readonly T[], value: (entry: T) => number): T | null
  * the span before marked over each bar, and the load tab, which brings its own curve. The estimated cost has
  * its own card beside the chart.
  */
-export function PeriodChart({ comparison, previousLabel, metric, onMetricChange, timeZone, load }: {
+export function PeriodChart({ comparison, previousLabel, metric, onMetricChange, timeZone, load, showTodayPrefix = false }: {
   readonly comparison: Comparison;
   readonly previousLabel: string;
   readonly metric: ConsumptionMetric;
   readonly onMetricChange: (metric: ConsumptionMetric) => void;
   readonly timeZone: string;
   readonly load: MetricTab<"load">;
+  readonly showTodayPrefix?: boolean;
 }) {
   const { current, previous, buckets } = comparison;
   const granularity = current.granularity;
@@ -150,15 +152,19 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
   // The running bucket holds partial values: drawn hatched apart from the complete ones.
   const split = (bucket: BucketComparison, key: string, value: number | null) =>
     bucket.complete ? { [key]: value } : { [`${key}Partial`]: value };
-  const data = buckets.map((bucket) => ({
-    label: bucket.label,
-    previousElectricityKWh: bucket.previousElectricityKWh,
-    previousCoolingKWh: bucket.previousCoolingKWh,
-    previousCop: bucket.previousCop === null ? null : Number(bucket.previousCop.toFixed(2)),
-    ...split(bucket, "electricityKWh", bucket.electricityKWh),
-    ...split(bucket, "coolingKWh", bucket.coolingKWh),
-    ...split(bucket, "cop", bucket.cop === null ? null : Number(bucket.cop.toFixed(2))),
-  }));
+  const data = buckets.map((bucket) => {
+    const roundedCop = bucket.cop === null ? null : Number(bucket.cop.toFixed(2));
+    return {
+      label: bucket.label,
+      previousElectricityKWh: bucket.previousElectricityKWh,
+      previousCoolingKWh: bucket.previousCoolingKWh,
+      previousCop: bucket.previousCop === null ? null : Number(bucket.previousCop.toFixed(2)),
+      copLine: roundedCop,
+      ...split(bucket, "electricityKWh", bucket.electricityKWh),
+      ...split(bucket, "coolingKWh", bucket.coolingKWh),
+      ...split(bucket, "cop", roundedCop),
+    };
+  });
 
   const electricityCaption = current.missingMeters.length > 0
     ? <Warn title={`不完整，缺 ${missingAll}`}>不完整，缺 {missing}</Warn>
@@ -171,40 +177,25 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
       ? <Warn title={current.missingMeters.length > 0 ? `缺 ${missingAll}，综合能效可能偏高` : undefined}>能效可能偏高</Warn>
       : `${previousLabel} ${previous.cop === null ? "—" : formatDecimal(previous.cop, 2)}`;
 
-  const metrics: MetricTab<EnergyMetric>[] = [
-    {
-      key: "electricityKWh", label: "空调用电", compareKey: "previousElectricityKWh", partialKey: "electricityKWhPartial",
-      value: electricity.value, unit: electricity.unit, fractionDigits: 1, invertDelta: true,
-      delta: relativeChange(current.electricityKWh, previous.electricityKWh),
-      caption: electricityCaption,
-    },
-    {
-      key: "coolingKWh", label: "供冷量", compareKey: "previousCoolingKWh", partialKey: "coolingKWhPartial",
-      value: cooling.value, unit: cooling.unit, fractionDigits: 1, neutralDelta: true,
-      delta: relativeChange(current.coolingKWh, previous.coolingKWh), caption: previousEnergy(previous.coolingKWh),
-    },
-    {
-      key: "cop", label: "综合能效", compareKey: "previousCop", partialKey: "copPartial",
-      info: "期间总供冷量 ÷ 期间总空调用电（按有配对读数的时段合计）。冷机待机、低负荷、温差不确定度过大或读数超出合理范围时不计算。",
-      value: current.cop === null ? null : formatDecimal(current.cop, 2),
-      ...(current.cop === null ? {} : { unit: "COP" }),
-      fractionDigits: 2,
-      delta: relativeChange(current.cop, previous.cop),
-      caption: copCaption,
-    },
-  ];
-  const active = metrics.find((candidate) => candidate.key === metric) ?? metrics[0];
-  const seriesKeys = [active.key, `${active.key}Partial`, COMPARE_KEY[active.key]];
+  const copLabel = showTodayPrefix ? "今日综合能效" : "综合能效";
   const numberAt = (row: Record<string, unknown>, key: string): number | null => { const value = row[key]; return typeof value === "number" ? value : null; };
-  const largest = Math.max(0, ...data.flatMap((row: Record<string, unknown>) => seriesKeys.map((key) => numberAt(row, key) ?? 0)));
-  const axis = chartUnit(active.key, largest);
-  const chartData = axis.divisor === 1 ? data : data.map((row: Record<string, unknown>) => ({
-    ...row,
-    ...Object.fromEntries(seriesKeys.flatMap((key) => { const value = numberAt(row, key); return value === null ? [] : [[key, value / axis.divisor]]; })),
-  }));
+  const activeKey: EnergyMetric = metric === "cop" ? "cop" : metric === "coolingKWh" ? "coolingKWh" : "electricityKWh";
+  const activeAxisUnit = chartUnit(
+    activeKey,
+    Math.max(
+      0,
+      ...data.flatMap((row: Record<string, unknown>) =>
+        [activeKey, `${activeKey}Partial`, COMPARE_KEY[activeKey]].map((key) => numberAt(row, key) ?? 0),
+      ),
+    ),
+  );
+  const copFacts = (() => {
+    const values = current.rows.map((row) => row.cop).filter((value): value is number => value !== null);
+    return values.length > 0 ? <Fact label="波动范围" value={`${formatDecimal(Math.min(...values), 2)} – ${formatDecimal(Math.max(...values), 2)} COP`} /> : null;
+  })();
 
-  const facts = (() => {
-    if (active.key === "electricityKWh") {
+  const makeFacts = (targetKey: EnergyMetric): ReactNode => {
+    if (targetKey === "electricityKWh") {
       const metered = current.rows.filter((row) => row.electricityKWh !== null);
       return (
         <>
@@ -213,7 +204,7 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
         </>
       );
     }
-    if (active.key === "coolingKWh") {
+    if (targetKey === "coolingKWh") {
       const metered = current.rows.filter((row) => row.coolingKWh !== null);
       const peak = peakOf(metered, (row) => row.coolingKWh ?? 0);
       return (
@@ -223,12 +214,94 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
         </>
       );
     }
-    if (active.key === "cop") {
-      const values = current.rows.map((row) => row.cop).filter((value): value is number => value !== null);
-      return values.length > 0 ? <Fact label="波动范围" value={`${formatDecimal(Math.min(...values), 2)} – ${formatDecimal(Math.max(...values), 2)} COP`} /> : null;
-    }
-    return null;
-  })();
+    return copFacts;
+  };
+
+  const renderChartHeader = (targetKey: EnergyMetric, unitText: string) => (
+    <>
+      <span className="shrink-0 font-semibold">{CHART_TITLE[granularity][targetKey]}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{unitText}</span>
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {makeFacts(targetKey)}
+        {current.crossGapElectricityKWh > 0 ? (
+          <span className="flex items-center gap-1 whitespace-nowrap text-foreground">
+            跨缺口电量 <span className="font-medium tabular-nums">{formatDecimal(current.crossGapElectricityKWh, 1)} kWh</span>
+            <InfoTip>累计读数间隔超过 1 小时的恢复电量：计入期间总量与电费，不摊入逐时或每日曲线</InfoTip>
+          </span>
+        ) : null}
+        {current.excludedIntervals > 0 ? (
+          <span className="flex items-center gap-1 whitespace-nowrap text-warning-text">
+            <TriangleAlert className="size-3.5" aria-hidden="true" />
+            缺 {current.excludedIntervals} 段数据
+            <InfoTip>电表读数可疑或无效的时段不计入合计</InfoTip>
+          </span>
+        ) : null}
+        {explained ? (
+          <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => explain(explainQuestion(explained, granularity, timeZone))}>
+            <BrandMark className="size-3.5 text-primary" />
+            分析 {explained.label}
+          </Button>
+        ) : null}
+      </span>
+    </>
+  );
+
+  const copPanel = (
+    <>
+      <div className="flex min-h-7 items-center gap-2.5 text-sm">{renderChartHeader("cop", "COP")}</div>
+      {data.length === 0 ? (
+        <div className="text-muted-foreground grid h-[340px] place-items-center text-sm">所选时段暂无计量数据</div>
+      ) : (
+        <ComposedChart
+          data={data}
+          xKey="label"
+          series={[
+            { key: "previousCop", label: previousLabel, type: "line", color: "var(--muted-foreground)", dashed: true },
+            { key: "copLine", label: copLabel, type: "line", color: "var(--chart-1)", dots: true },
+          ]}
+          showGrid
+          showYAxis
+          showLegend
+          yDomain="auto"
+          yFormatter={(value) => formatDecimal(value, 2)}
+          onPointClick={(index) => setPicked(buckets[index]?.label ?? null)}
+          animate={false}
+          className="h-[340px]"
+        />
+      )}
+    </>
+  );
+
+  const metrics: MetricTab<EnergyMetric>[] = [
+    {
+      key: "electricityKWh", label: showTodayPrefix ? "今日空调用电" : "空调用电", compareKey: "previousElectricityKWh", partialKey: "electricityKWhPartial",
+      value: electricity.value, unit: electricity.unit, fractionDigits: 1, invertDelta: true,
+      delta: relativeChange(current.electricityKWh, previous.electricityKWh),
+      caption: electricityCaption,
+    },
+    {
+      key: "coolingKWh", label: showTodayPrefix ? "今日供冷量" : "供冷量", compareKey: "previousCoolingKWh", partialKey: "coolingKWhPartial",
+      value: cooling.value, unit: cooling.unit, fractionDigits: 1, neutralDelta: true,
+      delta: relativeChange(current.coolingKWh, previous.coolingKWh), caption: previousEnergy(previous.coolingKWh),
+    },
+    {
+      key: "cop", label: copLabel, compareKey: "previousCop", partialKey: "copPartial",
+      info: "期间总供冷量 ÷ 期间总空调用电（按有配对读数的时段合计）。冷机待机、低负荷、温差不确定度过大或读数超出合理范围时不计算。",
+      value: current.cop === null ? null : formatDecimal(current.cop, 2),
+      ...(current.cop === null ? {} : { unit: "COP" }),
+      fractionDigits: 2,
+      delta: relativeChange(current.cop, previous.cop),
+      caption: copCaption,
+      panel: copPanel,
+    },
+  ];
+  const active = metrics.find((candidate) => candidate.key === metric) ?? metrics[0];
+  const seriesKeys = [active.key, `${active.key}Partial`, COMPARE_KEY[active.key]];
+  const axis = activeAxisUnit;
+  const chartData = axis.divisor === 1 ? data : data.map((row: Record<string, unknown>) => ({
+    ...row,
+    ...Object.fromEntries(seriesKeys.flatMap((key) => { const value = numberAt(row, key); return value === null ? [] : [[key, value / axis.divisor]]; })),
+  }));
 
   return (
     <MetricTabsChartCard
@@ -250,34 +323,7 @@ export function PeriodChart({ comparison, previousLabel, metric, onMetricChange,
       chartClassName="h-[340px]"
       empty="所选时段暂无计量数据"
       metrics={[...metrics, load]}
-      chartTitle={(
-        <>
-          <span className="shrink-0 font-semibold">{CHART_TITLE[granularity][active.key]}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">{axis.unit}</span>
-          <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {facts}
-            {current.crossGapElectricityKWh > 0 ? (
-              <span className="flex items-center gap-1 whitespace-nowrap text-foreground">
-                跨缺口电量 <span className="font-medium tabular-nums">{formatDecimal(current.crossGapElectricityKWh, 1)} kWh</span>
-                <InfoTip>累计读数间隔超过 1 小时的恢复电量：计入期间总量与电费，不摊入逐时或每日曲线</InfoTip>
-              </span>
-            ) : null}
-            {current.excludedIntervals > 0 ? (
-              <span className="flex items-center gap-1 whitespace-nowrap text-warning-text">
-                <TriangleAlert className="size-3.5" aria-hidden="true" />
-                缺 {current.excludedIntervals} 段数据
-                <InfoTip>电表读数可疑或无效的时段不计入合计</InfoTip>
-              </span>
-            ) : null}
-            {explained ? (
-              <Button variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => explain(explainQuestion(explained, granularity, timeZone))}>
-                <BrandMark className="size-3.5 text-primary" />
-                分析 {explained.label}
-              </Button>
-            ) : null}
-          </span>
-        </>
-      )}
+      chartTitle={renderChartHeader(active.key, axis.unit)}
     />
   );
 }

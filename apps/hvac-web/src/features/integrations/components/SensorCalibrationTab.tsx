@@ -362,7 +362,11 @@ export function SensorCalibrationTab({
             aria-label="传感器状态筛选"
           >
             {CALIBRATION_FILTERS.map((item) => (
-              <ToggleGroupItem key={item.value} value={item.value} className="text-xs">
+              <ToggleGroupItem
+                key={item.value}
+                value={item.value}
+                className="text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary"
+              >
                 {item.label}
               </ToggleGroupItem>
             ))}
@@ -404,7 +408,11 @@ export function SensorCalibrationTab({
             })}
             footer={
               filteredRows.length > 0 ? (
-                <DataTablePagination table={table} totalRows={filteredRows.length} />
+                <DataTablePagination
+                  table={table}
+                  totalRows={filteredRows.length}
+                  pageSizeOptions={[12, 24, 50]}
+                />
               ) : null
             }
           />

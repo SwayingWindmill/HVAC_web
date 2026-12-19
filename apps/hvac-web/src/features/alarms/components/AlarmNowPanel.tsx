@@ -73,7 +73,7 @@ export function AlarmNowPanel({ waiting, isPending, isError, onRetry, deviceName
                   {acknowledging === alarm.alarmId ? '确认中…' : '确认'}
                 </Button>
                 {canCreateWorkOrder ? <Button size="sm" variant="outline" aria-label={`建工单：${alarm.title}`} onClick={() => onCreateWorkOrder(alarm.alarmId)}>建工单</Button> : null}
-                <Button size="sm" variant="ghost" aria-label={`详情：${alarm.title}`} className="ml-auto text-muted-foreground" onClick={() => onOpen(alarm.alarmId)}>详情</Button>
+                <Button size="sm" variant="link" aria-label={`详情：${alarm.title}`} className="ml-auto px-1" onClick={() => onOpen(alarm.alarmId)}>详情 ›</Button>
               </div>
             </li>
           ))}
@@ -87,7 +87,7 @@ export function AlarmNowPanel({ waiting, isPending, isError, onRetry, deviceName
       {history ? (
         <div className="mt-auto flex flex-col gap-1 border-t border-divider px-4 py-3 text-xs text-muted-foreground">
           <span>
-            近 {history.days} 天 <span className="font-medium text-foreground tabular-nums">{history.raised}</span> 条
+            近 {history.days} 天新增 <span className="font-medium text-foreground tabular-nums">{history.raised}</span> 条
             {history.meanTimeToClear !== null ? <> · 平均 <span className="font-medium text-foreground">{formatSpan(history.meanTimeToClear)}</span> 恢复</> : null}
           </span>
           {history.topDevice ? (

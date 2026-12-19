@@ -482,7 +482,11 @@ export function OtaTab({
             })}
             footer={
               filteredCampaigns.length > 0 ? (
-                <DataTablePagination table={campaignTable} totalRows={filteredCampaigns.length} />
+                <DataTablePagination
+                  table={campaignTable}
+                  totalRows={filteredCampaigns.length}
+                  pageSizeOptions={[8, 16, 32]}
+                />
               ) : null
             }
           />
@@ -534,7 +538,11 @@ export function OtaTab({
             })}
             footer={
               packageRows.length > 0 ? (
-                <DataTablePagination table={packageTable} totalRows={packageRows.length} />
+                <DataTablePagination
+                  table={packageTable}
+                  totalRows={packageRows.length}
+                  pageSizeOptions={[8, 16, 32]}
+                />
               ) : null
             }
           />

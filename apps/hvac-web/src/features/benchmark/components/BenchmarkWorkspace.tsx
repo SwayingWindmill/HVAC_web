@@ -34,9 +34,9 @@ const RANKINGS: Record<RankBy, { label: string; title: string; note: string; pla
   cop: { label: '按综合能效', title: '按冷站综合能效排名', note: '综合能效越高，同样的冷量用电越少；与整体相比按电量加权的整体能效计算', place: (site) => site.rank },
   intensity: { label: '按单位面积用电', title: '按单位面积用电排名', note: '期间空调用电 ÷ 建筑面积，越低越好；没有登记建筑面积的站点不参与此排名', place: (site) => site.intensityRank },
   climate: {
-    label: '按度日修正用电',
-    title: '按度日修正用电排名',
-    note: `期间空调用电 ÷ 建筑面积 ÷ 冷却度日（日均室外温度高于 ${DEGREE_DAY_BASE_C} °C 的度数之和），越低越好；只算有气温记录的日子`,
+    label: '按气温折算用电',
+    title: '按气温折算用电排名',
+    note: `期间空调用电 ÷ 建筑面积 ÷ 累计温差（日均室外温度高于 ${DEGREE_DAY_BASE_C} °C 的度数之和），越低越好；只算有气温记录的日子`,
     place: (site) => site.climateRank,
   },
 };
@@ -171,11 +171,11 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
   const climateCell = (site: BenchmarkSite) => {
     if (!outdoor.data) return <span className="text-muted-foreground">—</span>;
     if (stationOf(site.siteId) === 'unavailable') return <span className="text-muted-foreground">气温暂不可用</span>;
-    const reason = site.degreeDays === null ? '未接入气象站' : site.floorAreaM2 === null ? '未登记建筑面积' : site.degreeDays === 0 ? '无供冷度日' : null;
+    const reason = site.degreeDays === null ? '未接入气象站' : site.floorAreaM2 === null ? '未登记建筑面积' : site.degreeDays === 0 ? `无高于 ${DEGREE_DAY_BASE_C} °C 温差` : null;
     return (
       <>
         {reason ? <span className="text-muted-foreground">{reason}</span> : formatDecimal(site.climateIntensity!, 4)}
-        {site.degreeDays !== null ? <span className="block text-xs text-muted-foreground">度日数 {formatDecimal(site.degreeDays, 1)} °C·d</span> : null}
+        {site.degreeDays !== null ? <span className="block text-xs text-muted-foreground">累计温差 {formatDecimal(site.degreeDays, 1)} °C·d</span> : null}
       </>
     );
   };
@@ -193,7 +193,7 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
   const exportCsv = () => {
     if (!result) return;
     const lines = [
-      ['站点', '气候区', '综合能效 COP', '与整体相比 %', '空调用电 kWh', '供冷量 kWh', '建筑面积 m²', '单位面积用电 kWh/m²', '度日数 °C·d', '单位度日用电 kWh/m²·°C·d', '日均用电 kWh'],
+      ['站点', '气候区', '综合能效 COP', '与整体相比 %', '空调用电 kWh', '供冷量 kWh', '建筑面积 m²', '单位面积用电 kWh/m²', '累计温差 °C·d', '气温折算用电 kWh/m²·°C·d', '日均用电 kWh'],
       ...listed.map((site) => [
         site.name, site.climateZone ? CLIMATE_ZONE_LABEL[site.climateZone] : '', site.cop?.toFixed(2) ?? '', site.copVsFleet === null ? '' : (site.copVsFleet * 100).toFixed(1),
         site.electricityKWh?.toFixed(1) ?? '', site.coolingKWh?.toFixed(1) ?? '', site.floorAreaM2 ?? '', site.intensityKWhPerM2?.toFixed(3) ?? '',
@@ -311,7 +311,7 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
                   <TableHead>与整体相比</TableHead>
                   <TableHead className="text-right">空调用电</TableHead>
                   <TableHead className="text-right">单位面积用电</TableHead>
-                  <TableHead className="text-right">单位度日用电（kWh/m²·°C·d）</TableHead>
+                  <TableHead className="text-right">气温折算用电（kWh/m²·°C·d）</TableHead>
                   <TableHead className="text-right">日均用电</TableHead>
                   <TableHead className="pr-5 text-right">供冷量</TableHead>
                 </TableRow>
@@ -342,13 +342,13 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
             </Table>
           </Panel>
 
-          <div className="grid items-start gap-[18px] grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Panel aria-label="每日综合能效">
+          <div className="grid items-stretch gap-4 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Panel aria-label="每日综合能效" className="h-full">
               <PanelHeader title="每日综合能效" caption="各站点每天的供冷量 ÷ 空调用电 · 虚线为整体" />
               {ranked.length === 0 ? (
                 <p className="px-5 py-10 text-center text-sm text-muted-foreground">所选时段暂无电量与冷量完整的站点</p>
               ) : (
-                <div className="grid grid-cols-2 gap-3 p-4">
+                <div className={cn('grid gap-3 p-4', ranked.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
                   {ranked.map((site) => {
                     const values = result.daily.map((day) => day[site.siteId]).filter((value): value is number => typeof value === 'number');
                     const config = { [site.siteId]: { label: site.name, color: colorOf(site.siteId) } } satisfies ChartConfig;
@@ -382,18 +382,18 @@ export function BenchmarkWorkspace({ snapshot }: { readonly snapshot: ShellSnaps
               )}
             </Panel>
 
-            <Panel aria-label="更多对比项">
-              <PanelHeader title={<span className="flex items-center gap-1.5">更多对比项<InfoTip>站点档案在系统管理的注册中心里维护；外部数据接入后在此对比</InfoTip></span>} />
-              <Dimension label="单位面积用电" detail={`${withArea} / ${result.sites.length} 个站点登记了建筑面积`} connected />
+            <Panel aria-label="更多对比项" className="h-full">
+              <PanelHeader title={<span className="flex items-center gap-1.5">更多对比项<InfoTip>站点档案在系统管理的站点与组织里维护；外部数据接入后在此对比</InfoTip></span>} />
+              <Dimension label="单位面积用电" detail={`${withArea} / ${result.sites.length} 个站点登记了建筑面积`} connected={withArea > 0} />
               <Dimension
                 label={
                   <span className="inline-flex items-center gap-1">
                     气温折算对比
-                    <InfoTip>{`以室外日均气温高于 ${DEGREE_DAY_BASE_C} °C 的累计温差（CDD${DEGREE_DAY_BASE_C}）标化各站制冷负荷差异，便于不同气候地区的站点横向对比`}</InfoTip>
+                    <InfoTip>{`以室外日均气温高于 ${DEGREE_DAY_BASE_C} °C 的累计温差（CDD${DEGREE_DAY_BASE_C}）折算各站制冷负荷差异，便于不同气候地区的站点横向对比`}</InfoTip>
                   </span>
                 }
                 detail={outdoor.data
-                  ? `${withStation} / ${result.sites.length} 个站点有气象站，按室外累计温差（CDD${DEGREE_DAY_BASE_C}）标化${unreadStations ? `；${unreadStations} 个站点气温暂不可用` : ''}`
+                  ? `${withStation} / ${result.sites.length} 个站点有气象站，按室外日均高于 ${DEGREE_DAY_BASE_C} °C 的累计温差折算${unreadStations ? `；${unreadStations} 个站点气温暂不可用` : ''}`
                   : '正在读取各站点的气象站'}
                 connected={outdoor.data ? withStation > 0 : null}
               />

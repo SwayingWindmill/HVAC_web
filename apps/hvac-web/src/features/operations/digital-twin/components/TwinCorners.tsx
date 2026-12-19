@@ -98,7 +98,13 @@ export function TwinKpis({ figures }: { readonly figures: readonly KpiFigure[] }
 
 // ── Beside the context card: camera, views and layers ─────────────────────────────────────────────
 
-function RailButton({ label, icon: Icon, pressed, onClick }: { readonly label: string; readonly icon: LucideIcon; readonly pressed?: boolean; readonly onClick: () => void }) {
+function RailButton({ label, tooltip, icon: Icon, pressed, onClick }: {
+  readonly label: string;
+  readonly tooltip?: string;
+  readonly icon: LucideIcon;
+  readonly pressed?: boolean;
+  readonly onClick: () => void;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -115,7 +121,7 @@ function RailButton({ label, icon: Icon, pressed, onClick }: { readonly label: s
           <Icon aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="left">{label}</TooltipContent>
+      <TooltipContent side="left">{tooltip ?? label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -130,24 +136,33 @@ export function TwinToolbar({ view, views, shell, emphasis, onCamera, onView, on
   readonly onShell: (on: boolean) => void;
   readonly onEmphasis: (on: boolean) => void;
 }) {
-  const viewButtons: Readonly<Record<CameraView, { label: string; icon: LucideIcon }>> = {
-    overview: { label: '全景', icon: Globe },
-    plant: { label: '冷站', icon: Snowflake },
-    terminal: { label: '末端楼宇', icon: Building2 },
+  const viewButtons: Readonly<Record<CameraView, { label: string; tooltip: string; icon: LucideIcon }>> = {
+    overview: { label: '全景', tooltip: '切换到全景视角', icon: Globe },
+    plant: { label: '冷站', tooltip: '聚焦冷站机房', icon: Snowflake },
+    terminal: { label: '末端楼宇', tooltip: '聚焦末端楼宇', icon: Building2 },
   };
   const divider = <span className="mx-[7px] my-0.5 h-px bg-divider" />;
   return (
     <div role="toolbar" aria-label="视图工具" aria-orientation="vertical" className={cn(FLOATING, 'pointer-events-auto flex w-9 flex-col overflow-hidden')}>
-      <RailButton label="放大" icon={Plus} onClick={() => onCamera('in')} />
-      <RailButton label="缩小" icon={Minus} onClick={() => onCamera('out')} />
-      <RailButton label="向左转" icon={RotateCcw} onClick={() => onCamera('left')} />
-      <RailButton label="向右转" icon={RotateCw} onClick={() => onCamera('right')} />
-      <RailButton label="回到默认视角" icon={Home} onClick={() => onCamera('home')} />
+      <RailButton label="放大" tooltip="放大视图" icon={Plus} onClick={() => onCamera('in')} />
+      <RailButton label="缩小" tooltip="缩小视图" icon={Minus} onClick={() => onCamera('out')} />
+      <RailButton label="向左转" tooltip="向左旋转视角" icon={RotateCcw} onClick={() => onCamera('left')} />
+      <RailButton label="向右转" tooltip="向右旋转视角" icon={RotateCw} onClick={() => onCamera('right')} />
+      <RailButton label="回到默认视角" tooltip="回到默认视角" icon={Home} onClick={() => onCamera('home')} />
       {divider}
-      {views.map((option) => <RailButton key={option} label={viewButtons[option].label} icon={viewButtons[option].icon} pressed={view === option} onClick={() => onView(option)} />)}
+      {views.map((option) => (
+        <RailButton
+          key={option}
+          label={viewButtons[option].label}
+          tooltip={viewButtons[option].tooltip}
+          icon={viewButtons[option].icon}
+          pressed={view === option}
+          onClick={() => onView(option)}
+        />
+      ))}
       {divider}
-      {shell === null ? null : <RailButton label={shell ? '隐藏外立面' : '显示外立面'} icon={Building2} pressed={shell} onClick={() => onShell(!shell)} />}
-      <RailButton label="突出管路" icon={Waypoints} pressed={emphasis} onClick={() => onEmphasis(!emphasis)} />
+      {shell === null ? null : <RailButton label={shell ? '隐藏外立面' : '显示外立面'} tooltip={shell ? '隐藏建筑外立面' : '显示建筑外立面'} icon={Building2} pressed={shell} onClick={() => onShell(!shell)} />}
+      <RailButton label="突出管路" tooltip={emphasis ? '取消突出显示管路' : '突出显示管路'} icon={Waypoints} pressed={emphasis} onClick={() => onEmphasis(!emphasis)} />
     </div>
   );
 }

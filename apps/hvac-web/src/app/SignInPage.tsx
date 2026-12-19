@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { LoginContextResponse } from '@/api/identity-sign-in';
 import { BrandMark } from '@/components/brand-mark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { SignInIllustration } from './SignInIllustration';
 
@@ -98,7 +100,7 @@ function BrandPanel() {
       <div className="flex flex-1 items-center justify-center py-6">
         <SignInIllustration className="w-full max-w-[760px]" />
       </div>
-      <h2 className="text-4xl font-semibold tracking-tight">让冷站省下每一度电</h2>
+      <p className="text-4xl font-semibold tracking-tight">让冷站省下每一度电</p>
     </div>
   );
 }
@@ -150,6 +152,7 @@ export function SignInForm({ request, onRestart }: { request: Extract<SignInRequ
   const [rememberedName] = useState(() => storedUsername(() => window.localStorage, REMEMBERED_USERNAME_KEY));
   const [initialUsername] = useState(() => storedUsername(() => window.sessionStorage, USERNAME_KEY) || storedUsername(() => window.localStorage, REMEMBERED_USERNAME_KEY));
   const [remember, setRemember] = useState(rememberedName !== '');
+  const [showPassword, setShowPassword] = useState(false);
   const totp = request.step === 'totp';
 
   useEffect(() => {
@@ -214,16 +217,28 @@ export function SignInForm({ request, onRestart }: { request: Extract<SignInRequ
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">密码</FieldLabel>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  className={INPUT}
-                  placeholder="请输入密码"
-                  autoComplete="current-password"
-                  required
-                  autoFocus={Boolean(initialUsername)}
-                />
+                <InputGroup className="h-11">
+                  <InputGroupInput
+                    id="password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    className={INPUT}
+                    placeholder="请输入密码"
+                    autoComplete="current-password"
+                    required
+                    autoFocus={Boolean(initialUsername)}
+                  />
+                  <InputGroupAddon align="inline-end" className="px-1.5">
+                    <InputGroupButton
+                      type="button"
+                      aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
               </Field>
               <Field orientation="horizontal">
                 <Checkbox id="remember" checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} />

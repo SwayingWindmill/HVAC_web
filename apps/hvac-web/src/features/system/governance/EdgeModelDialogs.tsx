@@ -272,7 +272,7 @@ export function RegisterEdgeModelDialog({
           <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => onOpenChange(false)}>取消</Button>
           <Button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-            {mutation.isPending ? '提交中...' : '保存并计算校验摘要'}
+            {mutation.isPending ? '提交中…' : '保存并计算校验摘要'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -338,7 +338,7 @@ export function ApproveEdgeModelDialog({
             模型上线审批
           </DialogTitle>
           <DialogDescription>
-            版本 {artifact?.name ?? ''}（{artifact?.version ?? ''}）仅在审批通过后才允许下发至网关网关。
+            版本 {artifact?.name ?? ''}（{artifact?.version ?? ''}）仅在审批通过后才允许下发至现场网关。
           </DialogDescription>
         </DialogHeader>
         {errorMsg ? <Alert variant="destructive"><AlertTitle>审批失败</AlertTitle><AlertDescription>{errorMsg}</AlertDescription></Alert> : null}
@@ -368,7 +368,7 @@ export function ApproveEdgeModelDialog({
           <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => onOpenChange(false)}>取消</Button>
           <Button type="button" disabled={mutation.isPending || !reason.trim()} onClick={() => mutation.mutate()}>
             {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-            {mutation.isPending ? '提交中...' : '确认提交审批'}
+            {mutation.isPending ? '提交中…' : '确认提交审批'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -457,7 +457,7 @@ export function DeployEdgeModelDialog({
             下发与热更新部署
           </DialogTitle>
           <DialogDescription>
-            向指定现场网关推送 {artifact?.name ?? ''}（{artifact?.version ?? ''}）目标配置，热替换或并行验证不影响采集链路。
+            向指定现场网关推送 {artifact?.name ?? ''}（{artifact?.version ?? ''}）目标配置，热替换或并行验证不影响数据采集。
           </DialogDescription>
         </DialogHeader>
         {errorMsg ? <Alert variant="destructive"><AlertTitle>下发受阻</AlertTitle><AlertDescription>{errorMsg}</AlertDescription></Alert> : null}
@@ -517,7 +517,7 @@ export function DeployEdgeModelDialog({
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-            {mutation.isPending ? '下发中...' : '确认下发'}
+            {mutation.isPending ? '下发中…' : '确认下发'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -584,7 +584,7 @@ export function RollbackEdgeModelDialog({
           <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => onOpenChange(false)}>取消</Button>
           <Button type="button" variant="destructive" disabled={mutation.isPending || !reason.trim()} onClick={() => mutation.mutate()}>
             {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-            {mutation.isPending ? '回退中...' : '立即执行回退'}
+            {mutation.isPending ? '回退中…' : '立即执行回退'}
           </Button>
         </DialogFooter>
       </DialogContent>

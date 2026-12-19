@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { AlertCircle, ChevronRight, Lock, PackageOpen, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/blocks/page-header';
-import { Panel } from '@/blocks/panel';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
 import { DataFreshness } from '@/components/hvac/data-freshness';
 import { PageSkeleton, type BigNumber, type PageSkeletonProps } from '@/components/hvac/page-skeleton';
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sparkline } from '@/components/ui/sparkline';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { activeAlarmsQuery, type Alarm } from '@/features/alarms/alarm-api';
+import { SEVERITY_LEVEL, sortAlarmsForOperators } from '@/features/alarms/alarm-presentation';
 import { activeLocks, siteControlStateQuery } from '@/features/control/control-state';
 import { DataGapBanner } from '@/features/data-gaps/DataGapBanner';
 import { dataGapsKeys } from '@/features/data-gaps/query';
@@ -38,7 +40,7 @@ const LazyDigitalTwin = lazy(() =>
   import('../../digital-twin/components/DigitalTwinWorkspace').then((mod) => ({ default: mod.DigitalTwinWorkspace })),
 );
 
-const VIEW_SELECTED = 'data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary';
+const VIEW_SELECTED = 'h-8 px-3 text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary';
 
 const pageRoute = getRouteApi('/_app/_site/operations/realtime');
 const siteRoute = getRouteApi('/_app/_site');
@@ -81,18 +83,47 @@ function waterNumber(supply: PlantReading | null, ret: PlantReading | null, delt
   return { key: 'chilled', label, value: `${supply!.display} / ${ret!.display}`, unit: supply!.unit, compare: extra || undefined };
 }
 
-function statusRow(issues: readonly PlantIssue[], onInspect: (deviceId: string) => void): { tone: PageStatusTone; text: React.ReactNode; action?: React.ReactNode } {
-  if (issues.length === 0) return { tone: 'normal', text: '冷站没有设备故障或水路异常' };
-  const shown = issues.slice(0, 2).map((issue) => issue.title).join('；');
-  return {
-    tone: issues[0].severity,
-    text: issues.length > 2 ? `${shown}，另有 ${issues.length - 2} 项` : shown,
-    action: (
-      <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onInspect(issues[0].deviceId)}>
-        查看设备 <ChevronRight aria-hidden="true" data-icon="inline-end" />
-      </Button>
-    ),
-  };
+function statusRow(
+  issues: readonly PlantIssue[],
+  activeAlarms: readonly Alarm[],
+  alarmsPending: boolean,
+  alarmsError: boolean,
+  siteId: string,
+  onInspect: (deviceId: string) => void,
+): { tone: PageStatusTone; text: React.ReactNode; action?: React.ReactNode } | undefined {
+  if (issues.length > 0) {
+    const shown = issues.slice(0, 2).map((issue) => issue.title).join('；');
+    return {
+      tone: issues[0].severity,
+      text: issues.length > 2 ? `${shown}，另有 ${issues.length - 2} 项` : shown,
+      action: (
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onInspect(issues[0].deviceId)}>
+          查看设备 <ChevronRight aria-hidden="true" data-icon="inline-end" />
+        </Button>
+      ),
+    };
+  }
+  if (activeAlarms.length > 0) {
+    const top = activeAlarms[0];
+    return {
+      tone: SEVERITY_LEVEL[top.currentSeverity],
+      text: activeAlarms.length > 1 ? `${top.title}（共 ${activeAlarms.length} 条活动告警）` : top.title,
+      action: (
+        <PanelLink to="/operations/alarms" search={{ site: siteId, inspect: top.alarmId }}>
+          前往告警
+        </PanelLink>
+      ),
+    };
+  }
+  if (alarmsPending) return undefined;
+  if (alarmsError) {
+    return {
+      tone: 'warning',
+      text: '活动告警暂时无法读取，仅显示冷站水路状态',
+      action: <PanelLink to="/operations/alarms" search={{ site: siteId }}>前往告警</PanelLink>,
+    };
+  }
+  return { tone: 'normal', text: '冷站没有设备故障或水路异常' };
 }
 
 type RealtimeView = 'flow' | '3d';
@@ -139,6 +170,8 @@ export function RealtimeWorkspace() {
               if (next === 'flow' || next === '3d') switchView(next);
             }}
             aria-label="视图"
+            spacing={0}
+            className="h-8"
           >
             <ToggleGroupItem value="flow" className={VIEW_SELECTED}>流程图</ToggleGroupItem>
             <ToggleGroupItem value="3d" className={VIEW_SELECTED}>三维</ToggleGroupItem>
@@ -207,6 +240,8 @@ function PlantFlowView({ header, locks }: { readonly header: PageSkeletonProps['
   const handleWindow = useCallback((window: TrendWindow) => setSearch({ window }), [setSearch]);
   const handleCloseInspector = useCallback(() => setSearch({ inspect: undefined }), [setSearch]);
   const canListAlarms = principal.authorization.capabilities.includes('alarm.list');
+  const alarms = useQuery({ ...activeAlarmsQuery(site.id), enabled: canListAlarms });
+  const activeAlarms = useMemo(() => (canListAlarms ? sortAlarmsForOperators(alarms.data?.items ?? []) : []), [alarms.data, canListAlarms]);
 
   const window = search.window ?? '6h';
   const hours = window === '24h' ? 24 : 6;
@@ -230,7 +265,7 @@ function PlantFlowView({ header, locks }: { readonly header: PageSkeletonProps['
   return (
     <PageSkeleton
       header={header}
-      status={ready ? statusRow(issues, handleInspect) : undefined}
+      status={ready ? statusRow(issues, activeAlarms, canListAlarms && alarms.isPending, canListAlarms && alarms.isError, site.id, handleInspect) : undefined}
       metrics={metrics}
       asideFrom="6xl"
       main={(
@@ -299,6 +334,7 @@ function PlantFlowView({ header, locks }: { readonly header: PageSkeletonProps['
             timeZone={site.timezone}
             assetModel={registry.data?.assetModel}
             canListAlarms={canListAlarms}
+            refreshIntervalMs={REFRESH_INTERVAL_MS}
             onInspect={handleInspect}
           />
         </>

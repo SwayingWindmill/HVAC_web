@@ -25,6 +25,10 @@ test('a finding states its measurement against the threshold and opens its cause
 
 test('running the diagnosis names the loop, and FDD reports a condition already found today as ongoing under its rule', async ({ page, gateway }) => {
   await page.goto(`/operations/diagnostics?site=${SITE_ID}`);
+  const meter = page.getByRole('region', { name: '总电表与设备电表差额' });
+  await expect(meter).toContainText('暂无记录');
+  await expect(meter).not.toContainText('正常');
+  await expect(meter).toContainText('近 7 天暂无超额记录');
   const rule = page.getByRole('region', { name: '冷冻水低温差' });
   await expect(rule).toContainText('第 1 版');
   await expect(rule.getByRole('button', { name: /最近 15 分钟温差低于 3.5 K（设计 5 K）时记为问题/ })).toBeVisible();
