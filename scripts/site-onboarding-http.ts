@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { expandSiteArchetype } from './lib/site-onboarding-archetypes.ts';
 import { buildPointSourceMetadata } from './lib/site-onboarding-control.ts';
 import {
   loadDeviceTemplateCatalog,
@@ -9,9 +10,11 @@ import {
   checkSiteFile,
   expandPoints,
   pointStatus,
+  type DeclarativeSiteProfile,
   type OnboardingDevice,
   type OnboardingPoint,
-  type OnboardingProfile,
+  type TemplateOnboardingDevice,
+  type TemplateOnboardingProfile,
 } from './site-onboarding.mjs';
 
 export interface RegistryHttpClient {
@@ -86,9 +89,9 @@ function stableEqual(left: unknown, right: unknown): boolean {
 }
 
 function hydrateDevice(
-  device: OnboardingDevice,
+  device: OnboardingDevice | TemplateOnboardingDevice,
   catalog: ReadonlyMap<string, DeviceTemplateCatalogEntry>,
-): OnboardingDevice & { type: string; sampleSeconds: number } {
+): (OnboardingDevice | TemplateOnboardingDevice) & { type: string; sampleSeconds: number } {
   const entry = device.template ? catalog.get(device.template) : undefined;
   return {
     ...device,
@@ -133,52 +136,52 @@ export interface OnboardingImportRow {
 
 /** Build Wave 1 import rows (Space, Assets, Gateway + Devices) ordered for two-wave Registry import. */
 export function buildWave1ImportRows(
-  profile: OnboardingProfile,
+  profile: DeclarativeSiteProfile,
   catalog: ReadonlyMap<string, DeviceTemplateCatalogEntry> = loadDeviceTemplateCatalog(),
 ): OnboardingImportRow[] {
+  const expanded = expandSiteArchetype(profile);
   const rows: OnboardingImportRow[] = [];
   let rowNumber = 1;
-  if (profile.space) {
+  if (expanded.space) {
     rows.push({
       rowNumber: rowNumber++,
       resourceType: 'SPACE',
-      externalId: `space:${profile.space.code}`,
+      externalId: `space:${expanded.space.code}`,
       payload: {
-        code: profile.space.code,
-        displayName: profile.space.name,
-        spaceType: profile.space.type,
+        code: expanded.space.code,
+        displayName: expanded.space.name,
+        spaceType: expanded.space.type,
         status: 'ACTIVE',
       },
     });
   }
-  for (const asset of profile.assets ?? []) {
-    const rawAsset = asset as unknown as { code: string; name?: string; type?: string };
+  for (const asset of expanded.assets ?? []) {
     rows.push({
       rowNumber: rowNumber++,
       resourceType: 'ASSET',
-      externalId: `asset:${rawAsset.code}`,
+      externalId: `asset:${asset.code}`,
       payload: {
-        code: rawAsset.code,
-        displayName: rawAsset.name ?? rawAsset.code,
-        assetType: rawAsset.type ?? 'OTHER',
+        code: asset.code,
+        displayName: asset.name ?? asset.code,
+        assetType: asset.type ?? 'OTHER',
         status: 'ACTIVE',
       },
     });
   }
-  if (profile.gateway) {
+  if (expanded.gateway) {
     rows.push({
       rowNumber: rowNumber++,
       resourceType: 'DEVICE',
-      externalId: `device:${profile.gateway.code}`,
+      externalId: `device:${expanded.gateway.code}`,
       payload: {
-        code: profile.gateway.code,
-        displayName: profile.gateway.name,
+        code: expanded.gateway.code,
+        displayName: expanded.gateway.name,
         deviceType: 'GATEWAY',
         status: 'ACTIVE',
       },
     });
   }
-  for (const rawDevice of profile.devices) {
+  for (const rawDevice of expanded.devices) {
     const device = hydrateDevice(rawDevice, catalog);
     rows.push({
       rowNumber: rowNumber++,
@@ -197,13 +200,14 @@ export function buildWave1ImportRows(
 
 /** Build Wave 2 POINT import rows after Wave 1 device targetIds are committed or resolved. */
 export function buildWave2PointImportRows(
-  profile: OnboardingProfile,
+  profile: DeclarativeSiteProfile,
   deviceIdByExternalId: ReadonlyMap<string, string>,
   catalog: ReadonlyMap<string, DeviceTemplateCatalogEntry> = loadDeviceTemplateCatalog(),
 ): OnboardingImportRow[] {
-  const hydratedDevices = profile.devices.map((device) => ({
+  const expanded = expandSiteArchetype(profile);
+  const hydratedDevices = expanded.devices.map((device) => ({
     ...hydrateDevice(device, catalog),
-    points: expandPoints(device, profile.meterPoints),
+    points: expandPoints(device, expanded.meterPoints),
   }));
   const devicesByCode = new Map(hydratedDevices.map((device) => [device.code, device]));
   const rows: OnboardingImportRow[] = [];
@@ -276,7 +280,7 @@ export interface SyncSiteResult {
 /** Onboard or update a Site via Registry HTTP endpoints (Sites + 2-wave Imports + TemplateAssignments). */
 export async function syncSiteViaRegistryApi(
   client: RegistryHttpClient,
-  profile: OnboardingProfile,
+  profile: DeclarativeSiteProfile,
   options: {
     alarmRules?: Record<string, unknown> | null;
     templateRevisions?: ReadonlyMap<string, { id: string; revisionNumber: number }>;
@@ -289,48 +293,49 @@ export async function syncSiteViaRegistryApi(
   if (problems.length > 0) {
     throw new Error(`site manifest validation failed:\n${problems.join('\n')}`);
   }
+  const expanded = expandSiteArchetype(profile);
   const catalog = options.catalog ?? loadDeviceTemplateCatalog();
   const siteList = await client.request<{ items: SiteRecord[] }>('GET', '/api/v1/sites');
-  const existing = siteList.items.find((item) => item.code === profile.site.code);
-  const wantDisplayName = profile.site.name ?? profile.site.code;
-  const wantTimezone = profile.site.timezone ?? 'Asia/Shanghai';
-  const hasBuildingPlan = Object.hasOwn(profile.site, 'buildingPlan');
+  const existing = siteList.items.find((item) => item.code === expanded.site.code);
+  const wantDisplayName = expanded.site.name ?? expanded.site.code;
+  const wantTimezone = expanded.site.timezone ?? 'Asia/Shanghai';
+  const hasBuildingPlan = Object.hasOwn(expanded.site, 'buildingPlan');
 
   let siteId = existing?.id ?? '';
   let siteAction: 'created' | 'updated' | 'unchanged' = 'unchanged';
 
   if (!existing) {
     if (options.dryRun) {
-      return { siteId: profile.site.id, siteAction: 'created', wave1Rows: 0, wave2Rows: 0, templateAssignments: 0 };
+      return { siteId: expanded.site.id, siteAction: 'created', wave1Rows: 0, wave2Rows: 0, templateAssignments: 0 };
     }
     const created = await client.request<SiteRecord>('POST', '/api/v1/sites', {
-      code: profile.site.code,
+      code: expanded.site.code,
       displayName: wantDisplayName,
       timezone: wantTimezone,
       status: 'ACTIVE',
-      ...(hasBuildingPlan ? { buildingPlan: profile.site.buildingPlan ?? null } : {}),
+      ...(hasBuildingPlan ? { buildingPlan: expanded.site.buildingPlan ?? null } : {}),
       meta: {
         expectedRevision: 0,
-        idempotencyKey: `site-create:${profile.site.code}`,
-        reason: `onboard site ${profile.site.code}`,
+        idempotencyKey: `site-create:${expanded.site.code}`,
+        reason: `onboard site ${expanded.site.code}`,
       },
     });
     siteId = created.id;
     siteAction = 'created';
   } else {
-    const planChanged = hasBuildingPlan && !stableEqual(existing.buildingPlan ?? null, profile.site.buildingPlan ?? null);
+    const planChanged = hasBuildingPlan && !stableEqual(existing.buildingPlan ?? null, expanded.site.buildingPlan ?? null);
     if (existing.displayName !== wantDisplayName || existing.timezone !== wantTimezone || planChanged) {
       if (!options.dryRun) {
         await client.request<SiteRecord>('PATCH', `/api/v1/sites/${encodeURIComponent(existing.id)}`, {
-          code: profile.site.code,
+          code: expanded.site.code,
           displayName: wantDisplayName,
           timezone: wantTimezone,
           status: 'ACTIVE',
-          ...(hasBuildingPlan ? { buildingPlan: profile.site.buildingPlan ?? null } : {}),
+          ...(hasBuildingPlan ? { buildingPlan: expanded.site.buildingPlan ?? null } : {}),
           meta: {
             expectedRevision: existing.revision,
-            idempotencyKey: `site-patch:${profile.site.code}:rev-${existing.revision}`,
-            reason: `sync site ${profile.site.code} manifest`,
+            idempotencyKey: `site-patch:${expanded.site.code}:rev-${existing.revision}`,
+            reason: `sync site ${expanded.site.code} manifest`,
           },
         });
       }
@@ -338,8 +343,8 @@ export async function syncSiteViaRegistryApi(
     }
   }
 
-  const namespace = `site-onboarding:${profile.site.code}`;
-  const wave1Rows = buildWave1ImportRows(profile, catalog);
+  const namespace = `site-onboarding:${expanded.site.code}`;
+  const wave1Rows = buildWave1ImportRows(expanded, catalog);
   const wave1Plan = await client.request<ImportPlanResponse>(
     'POST',
     `/api/v1/sites/${encodeURIComponent(siteId)}/imports/dry-run`,
@@ -360,7 +365,7 @@ export async function syncSiteViaRegistryApi(
         meta: {
           expectedRevision: 0,
           idempotencyKey: `import-w1:${wave1Plan.digest}`,
-          reason: `commit site ${profile.site.code} entities`,
+          reason: `commit site ${expanded.site.code} entities`,
         },
       },
     );
@@ -373,7 +378,7 @@ export async function syncSiteViaRegistryApi(
     }
   }
 
-  const wave2Rows = buildWave2PointImportRows(profile, deviceIds, catalog);
+  const wave2Rows = buildWave2PointImportRows(expanded, deviceIds, catalog);
   let templateAssignments = 0;
 
   if (wave2Rows.length > 0) {
@@ -395,7 +400,7 @@ export async function syncSiteViaRegistryApi(
           meta: {
             expectedRevision: 0,
             idempotencyKey: `import-w2:${wave2Plan.digest}`,
-            reason: `commit site ${profile.site.code} points`,
+            reason: `commit site ${expanded.site.code} points`,
           },
         },
       );
@@ -404,7 +409,7 @@ export async function syncSiteViaRegistryApi(
 
   if (!options.dryRun && options.templateRevisions) {
     const effectiveAt = options.now ?? new Date().toISOString();
-    for (const device of profile.devices) {
+    for (const device of expanded.devices) {
       if (!device.template) continue;
       const rev = options.templateRevisions.get(device.template);
       const targetId = deviceIds.get(`device:${device.code}`);
@@ -417,7 +422,7 @@ export async function syncSiteViaRegistryApi(
         effectiveAt,
         meta: {
           expectedRevision: 0,
-          idempotencyKey: `tpl-assign:${profile.site.code}:${device.code}:${rev.id}`,
+          idempotencyKey: `tpl-assign:${expanded.site.code}:${device.code}:${rev.id}`,
           reason: `bind device ${device.code} to template ${device.template}`,
         },
       });
@@ -432,6 +437,44 @@ export async function syncSiteViaRegistryApi(
     wave2Rows: wave2Rows.length,
     templateAssignments,
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isTemplateOnboardingProfile(value: unknown): value is TemplateOnboardingProfile {
+  if (!isRecord(value) || !isRecord(value.site)) return false;
+  if (typeof value.site.id !== 'string' || typeof value.site.code !== 'string') return false;
+  if (!Array.isArray(value.assets) || !value.assets.every((a) => isRecord(a) && typeof a.id === 'string' && typeof a.code === 'string')) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.devices)
+    || !value.devices.every(
+      (d) => isRecord(d)
+        && typeof d.id === 'string'
+        && typeof d.code === 'string'
+        && (d.points === undefined || d.points === 'meter' || Array.isArray(d.points)),
+    )
+  ) {
+    return false;
+  }
+  if (value.intelligence !== undefined && !isRecord(value.intelligence)) return false;
+  return true;
+}
+
+function parseDeclarativeSiteProfile(raw: unknown, filePath: string): DeclarativeSiteProfile {
+  if (!isRecord(raw)) {
+    throw new Error(`invalid site manifest ${filePath}: root must be a JSON object`);
+  }
+  if (Object.hasOwn(raw, 'archetype') && raw.archetype !== undefined) {
+    return { ...raw, archetype: raw.archetype };
+  }
+  if (!isTemplateOnboardingProfile(raw)) {
+    throw new Error(`invalid site manifest ${filePath}: missing valid site, assets, or devices structure`);
+  }
+  return raw;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -453,11 +496,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const released = await syncDeviceTemplatesViaApi(client);
     console.log(JSON.stringify(Object.fromEntries(released), null, 2));
   } else if (command === 'apply' && filePath) {
-    const profile = JSON.parse(readFileSync(filePath, 'utf8')) as OnboardingProfile;
+    const rawProfile = parseDeclarativeSiteProfile(JSON.parse(readFileSync(filePath, 'utf8')), filePath);
+    const profile = expandSiteArchetype(rawProfile);
     const alarmPath = profile.intelligence?.alarmRules ? join(dirname(filePath), profile.intelligence.alarmRules) : null;
     const alarmRules = alarmPath && existsSync(alarmPath) ? (JSON.parse(readFileSync(alarmPath, 'utf8')) as Record<string, unknown>) : null;
     const templateRevisions = await syncDeviceTemplatesViaApi(client);
-    const result = await syncSiteViaRegistryApi(client, profile, { alarmRules, templateRevisions, dryRun });
+    const result = await syncSiteViaRegistryApi(client, rawProfile, { alarmRules, templateRevisions, dryRun });
     console.log(JSON.stringify(result, null, 2));
   } else {
     console.error('usage: node --experimental-strip-types scripts/site-onboarding-http.ts sync-templates | apply <site.json> [--dry-run]');

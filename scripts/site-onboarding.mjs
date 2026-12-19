@@ -1,19 +1,15 @@
-// A real Site's onboarding manifest (deploy/sites/*.site.json, ADR 0028) and the two things done
-// with it. validate lists what the Site still lacks against the manifest, reading the database only
-// with one read-only SELECT; apply writes what is missing. Both cover the Site, its plant room, the
-// Gateway, every Device the Gateway names by source key, their Points, the Telemetry presence and
-// freshness policies, the energy model and load forecast, the low-delta-T diagnosis schedule and
-// the Optimization deployment and schedule. Alarm rules live in the Alarm database and keep their
-// own publisher (alarm-rules); the manifest names their file and the file check verifies every
-// device and point they read. Same tables as the simulator seed. Idempotent: a rerun with the same
-// file changes no row; names edited later in the Registry are overwritten by the file. Machines the
-// site file lists become Assets, with the meter wired to each bound to it.
+// Site onboarding manifest (deploy/sites/*.site.json, ADR 0028) validator & applier.
+// validate checks the manifest against the database with one read-only SELECT; apply writes
+// what is missing. Idempotent: a rerun with an unchanged file updates no row; edited names
+// revert to the file. Covers Site, plant room, Gateway, Devices, Points, Telemetry presence
+// and freshness policies, energy model, load forecast, low-delta-T diagnosis, Optimization,
+// and declarative plant archetypes. Alarm rules keep their own publisher (alarm-rules).
 //
 //   node scripts/site-onboarding.mjs validate deploy/sites/songyaxuan.site.json [--offline]
 //   node scripts/site-onboarding.mjs apply deploy/sites/songyaxuan.site.json
 //   node scripts/site-onboarding.mjs print deploy/sites/songyaxuan.site.json
 //
-// PHASE1_POSTGRES_CONTAINER selects the database container (default: the local environment's).
+// PHASE1_POSTGRES_CONTAINER selects the database container (default: local environment).
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -54,6 +50,7 @@ import {
   validateSiteBuildingPlan,
 } from './lib/site-building-plan.ts';
 import { tpl } from './lib/site-onboarding-templates.ts';
+import { expandSiteArchetype, validateSiteArchetype } from './lib/site-onboarding-archetypes.ts';
 import { normalRangeSqlValues, validatePointFields } from './lib/site-onboarding-points.ts';
 
 export { ASSET_RELATIONSHIP_ROLES, SEMANTIC_ROLES, SUBJECT_BINDING_LIFECYCLE };
@@ -396,6 +393,7 @@ function siteRows(profile) {
 }
 
 export function buildOnboardingSql(profile, options = {}) {
+  profile = expandSiteArchetype(profile);
   const tenant = sqlLiteral(profile.tenantId);
   const principal = sqlLiteral(options?.principalId ?? profile.tenantId);
   const { site, space, gateway } = profile;
@@ -937,6 +935,9 @@ ${scheduleUpsert({
 // What a site file must say consistently before anything is written: every device, asset and
 // point it refers to is in it. Returns the problems found, empty when there are none.
 export function checkSiteFile(profile, alarmRules = null) {
+  const archProblems = validateSiteArchetype(profile);
+  if (archProblems.length) return archProblems;
+  profile = expandSiteArchetype(profile);
   const problems = [];
   tpl.validate(profile, problems);
   const { devices } = siteRows(profile);
@@ -1077,6 +1078,7 @@ export function checkSiteFile(profile, alarmRules = null) {
 
 // One SELECT that reads what validate compares against the manifest. Read-only.
 export function siteStateQuery(profile) {
+  profile = expandSiteArchetype(profile);
   const t = sqlLiteral(profile.tenantId);
   const st = sqlLiteral(profile.site.id);
   const model = sqlLiteral(profile.intelligence?.optimization?.model ?? '');
@@ -1109,6 +1111,7 @@ ROLLBACK;`;
 // differs, which apply writes; decide, which apply leaves for a person (something the Tenant
 // shares with its other Sites, or a choice the manifest leaves open).
 export function planOnboarding(profile, state) {
+  profile = expandSiteArchetype(profile);
   const items = [];
   const add = (area, status, item, detail = '') => items.push({ area, status, item, detail });
   const { devices, points } = siteRows(profile);
@@ -1228,12 +1231,13 @@ function readState(container, profile) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [action, file, flag] = process.argv.slice(2);
   if (!['validate', 'apply', 'print'].includes(action) || !file) throw new Error('usage: node scripts/site-onboarding.mjs validate|apply|print <site file> [--offline]');
-  const profile = JSON.parse(readFileSync(file, 'utf8'));
-  const problems = checkSiteFile(profile, readAlarmRules(file, profile));
+  const rawProfile = JSON.parse(readFileSync(file, 'utf8'));
+  const problems = checkSiteFile(rawProfile, readAlarmRules(file, rawProfile));
   if (problems.length) {
     console.error(`${file} 有 ${problems.length} 处对不上，什么都没写：\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
     process.exit(1);
   }
+  const profile = expandSiteArchetype(rawProfile);
   const sql = buildOnboardingSql(profile);
   const container = process.env.PHASE1_POSTGRES_CONTAINER || localContainer('postgres');
   if (action === 'print') {
