@@ -29,12 +29,12 @@ const (
 	DefaultValveRetrofitCostCNY     = 4500.0
 	DefaultAnnualOperatingHours     = 2400.0
 	DefaultElectricityRateCNYPerKWh = 0.78
-	defaultBypassSensorAccuracyK = 0.21
-	chillerLiftPenaltyPerK       = 0.025
-	fallbackPumpShareOfLoad      = 0.025
-	fallbackPumpRatedLoadFactor  = 0.75
-	fallbackChillerCOP           = 4.0
-	maxBypassRuleParamBytes      = 4096
+	defaultBypassSensorAccuracyK    = 0.21
+	chillerLiftPenaltyPerK          = 0.025
+	fallbackPumpShareOfLoad         = 0.025
+	fallbackPumpRatedLoadFactor     = 0.75
+	fallbackChillerCOP              = 4.0
+	maxBypassRuleParamBytes         = 4096
 
 	StatusNotApplicable = "NOT_APPLICABLE"
 	statusBypass        = "BYPASS"
@@ -99,12 +99,12 @@ type bypassLoopPlan struct {
 }
 type bypassAccumulator struct {
 	allRunningMinutes, unknownChillerMinutes, validEvapMinutes, validAlphaMinutes int
-	runningSum, stoppedSum, alphaSum, spreadSum            float64
-	evapSum, supplySum, returnSum                          float64
-	chillerPowerSum, pumpPowerSum, coolingLoadSum          float64
-	chillerPowerCount, pumpPowerCount, coolingLoadCount    int
-	evidenceIDs                                            []string
-	seenEvidence                                           map[string]bool
+	runningSum, stoppedSum, alphaSum, spreadSum                                   float64
+	evapSum, supplySum, returnSum                                                 float64
+	chillerPowerSum, pumpPowerSum, coolingLoadSum                                 float64
+	chillerPowerCount, pumpPowerCount, coolingLoadCount                           int
+	evidenceIDs                                                                   []string
+	seenEvidence                                                                  map[string]bool
 }
 
 // DefaultBypassMixingParameters returns default thresholds and economic payback assumptions.
