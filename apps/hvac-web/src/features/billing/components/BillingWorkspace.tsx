@@ -321,7 +321,6 @@ export function BillingWorkspace() {
   const electricityError = electricityQuery.isError
     ? describeBillingApiError(electricityQuery.error, '读取冷站估算电费序列失败，请稍后重试')
     : null;
-  const urgentCount = attention.filter((item) => item.severity !== 'info').length;
 
   const metrics: BigNumber[] = [
     costMetric(summary, electricityQuery.isPending, electricityQuery.isError),
@@ -405,14 +404,10 @@ export function BillingWorkspace() {
                   ? { tone: 'normal' as const, text: '本月电费没有需要处理的事项' }
                   : {
                       tone: statusTone,
-                      text:
-                        urgentCount > 0
-                          ? `${urgentCount} 项需要处理：${attention
-                              .filter((item) => item.severity !== 'info')
-                              .slice(0, 2)
-                              .map((item) => item.title)
-                              .join('；')}${attention.length > urgentCount ? `；另有 ${attention.length - urgentCount} 项待办` : ''}`
-                          : `${attention.length} 项待办：${attention[0]!.title}`,
+                      text: `${attention.length} 项需要处理：${attention
+                        .slice(0, 2)
+                        .map((item) => item.title)
+                        .join('；')}${attention.length > 2 ? ` 等 ${attention.length} 项` : ''}`,
                     },
             }
           : {})}

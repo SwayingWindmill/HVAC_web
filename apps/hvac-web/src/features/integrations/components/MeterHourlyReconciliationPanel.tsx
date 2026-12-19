@@ -47,10 +47,10 @@ const HOUR_STATUS_LABEL: Readonly<Record<ReconciliationHourStatus, string>> = {
 };
 
 const STRIP_CELL_CLASSES: Readonly<Record<ReconciliationHourStatus, string>> = {
-  VALID: 'bg-success/80',
+  VALID: 'bg-success',
   SUSPECT: 'bg-warning',
-  MISSING: 'bg-destructive/60',
-  IN_PROGRESS: 'border border-dashed border-muted-foreground/60 bg-transparent',
+  MISSING: 'bg-destructive/85',
+  IN_PROGRESS: 'border border-dashed border-muted-foreground/70 bg-transparent',
 };
 
 export function HourlyQualityStrip({
@@ -162,10 +162,16 @@ export function MeterHourlyReconciliationPanel({
             }}
             aria-label="逐时电量核对视图切换"
           >
-            <ToggleGroupItem value="chart" className="text-xs">
+            <ToggleGroupItem
+              value="chart"
+              className="text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary"
+            >
               图表
             </ToggleGroupItem>
-            <ToggleGroupItem value="table" className="text-xs">
+            <ToggleGroupItem
+              value="table"
+              className="text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary"
+            >
               表格
             </ToggleGroupItem>
           </ToggleGroup>

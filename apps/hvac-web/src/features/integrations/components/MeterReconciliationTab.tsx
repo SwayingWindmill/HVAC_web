@@ -230,7 +230,7 @@ export function MeterReconciliationTab({
             </div>
 
             <div className="flex flex-col gap-1 px-6 py-4">
-              <span className="text-xs font-medium text-muted-foreground">有效计量时段</span>
+              <span className="text-xs font-medium text-muted-foreground">总电表有效计量时段</span>
               <div className="flex items-baseline gap-1.5">
                 <span className="font-mono text-2xl font-semibold tabular-nums">
                   {summary.completedHours > 0

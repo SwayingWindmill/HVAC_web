@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { AlertCircle, LineChart, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { PageMeta } from '@/blocks/page-header';
-import { Panel } from '@/blocks/panel';
+import { Panel, PanelLink } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
 import { PageSkeleton } from '@/components/hvac/page-skeleton';
 import { Button } from '@/components/ui/button';
@@ -35,7 +35,7 @@ import {
 import { buildTrendOverlays, type TrendOverlayAlarmInput } from '../trends-overlays';
 import { createTrendsHoverStore } from '../trends-hover-store';
 import { resolveNavigatorSpan, selectionToWindow, shiftWindow } from '../trends-navigator';
-import { GRANULARITY_LABELS, formatAt, readingsStatus, relatedTitle } from '../trends-presentation';
+import { GRANULARITY_LABELS, combineTrendsStatus, formatAt, readingsStatus, relatedTitle } from '../trends-presentation';
 import { ReadingsPanel, type AlarmBand } from './ReadingsPanel';
 import { TrendsEventRail } from './TrendsEventRail';
 import { TrendsNavigator, type NavigatorMark } from './TrendsNavigator';
@@ -210,7 +210,28 @@ export function TrendsWorkspace() {
   const withDate = windowState.toMs - windowState.fromMs > 86_400_000 || windowState.preset === 'custom';
   const rangeText = `${formatAt(windowState.fromMs, site.timezone, withDate)} – ${formatAt(windowState.toMs, site.timezone, withDate)}`;
   const hasReadings = model?.groups.some((group) => group.rows.some((row) => row.validSlots > 0)) ?? false;
-  const status = model && hasReadings ? readingsStatus(model) : undefined;
+  const windowAlarms = useMemo(
+    () => overlays.alarmSpans.map((span) => ({
+      alarmId: span.alarm.alarmId,
+      title: span.alarm.title,
+      condition: span.alarm.condition,
+      currentSeverity: span.alarm.currentSeverity,
+      lastOccurredAt: span.alarm.lastOccurredAt,
+    })),
+    [overlays.alarmSpans],
+  );
+  const combinedStatus = model && !(showAlarms && alarmsQuery.isPending)
+    ? combineTrendsStatus(hasReadings ? readingsStatus(model) : null, windowAlarms)
+    : undefined;
+  const status = combinedStatus
+    ? {
+        tone: combinedStatus.tone,
+        text: combinedStatus.text,
+        ...(combinedStatus.topAlarmId
+          ? { action: <PanelLink to="/operations/alarms" search={{ site: site.id, inspect: combinedStatus.topAlarmId }}>前往告警</PanelLink> }
+          : {}),
+      }
+    : undefined;
 
   const sourceBanner =
     search.source && search.sourceTitle ? (

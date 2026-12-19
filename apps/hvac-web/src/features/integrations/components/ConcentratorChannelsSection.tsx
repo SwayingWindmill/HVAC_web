@@ -3,13 +3,23 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Search, X } from 'lucide-react';
 import { DataTableBlock } from '@/blocks/data-table';
 import { DataTable, DataTablePagination, type DataTableFeatures } from '@/components/data-table';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useDataTable } from '@/hooks/use-data-table';
+import type { ConcentratorEidSlot } from '@/api/generated/platformGateway.gen';
 import {
+  CONCENTRATOR_BATTERY_WARNING_MV,
   filterConcentratorChannels,
   formatConcentratorEidDisplay,
   type ConcentratorChannelFilter,
@@ -112,13 +122,19 @@ export function ConcentratorChannelsSection({
           return (
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                <span className="text-foreground">
-                  {item.voltageMv !== null ? `${item.voltageMv} mV` : '— mV'}
-                </span>
-                <span className="text-muted-foreground">·</span>
-                <span className="text-muted-foreground">
-                  {item.rssiDbm !== null ? `${item.rssiDbm} dBm` : '— dBm'}
-                </span>
+                {item.voltageMv === null && item.rssiDbm === null ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <>
+                    <span className="text-foreground">
+                      {item.voltageMv !== null ? `${item.voltageMv} mV` : '—'}
+                    </span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-muted-foreground">
+                      {item.rssiDbm !== null ? `${item.rssiDbm} dBm` : '—'}
+                    </span>
+                  </>
+                )}
               </div>
               <GovernanceBadge status={item.batteryStatus} />
             </div>
@@ -281,5 +297,99 @@ export function ConcentratorChannelsSection({
         />
       )}
     </DataTableBlock>
+  );
+}
+
+export function ConcentratorChannelDetailSheet({
+  channel,
+  slot,
+  siteName,
+  gatewayName,
+  unitId,
+  onOpenChange,
+}: {
+  readonly channel: ConcentratorChannelRow | null;
+  readonly slot: ConcentratorEidSlot | null;
+  readonly siteName: string;
+  readonly gatewayName: string;
+  readonly unitId: number;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Sheet open={Boolean(channel)} onOpenChange={onOpenChange}>
+      <SheetContent className="overflow-y-auto data-[side=right]:sm:max-w-lg">
+        {channel ? (
+          <>
+            <SheetHeader className="gap-2 border-b border-divider px-6 pt-5 pb-4">
+              <div className="flex items-center gap-2 pr-8">
+                <GovernanceBadge status={channel.overallStatus} />
+              </div>
+              <SheetTitle className="font-mono tabular-nums">
+                通道 CH {String(channel.channel).padStart(2, '0')} ·{' '}
+                {channel.sensorModel || '无线测温探头'}
+              </SheetTitle>
+              <SheetDescription>
+                {siteName || '当前站点'} · {gatewayName} · UID {unitId}
+              </SheetDescription>
+            </SheetHeader>
+
+            <div className="flex flex-col gap-5 px-6 py-5 text-sm">
+              <section aria-label="通道实时读数" className="grid grid-cols-2 gap-4">
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <div className="text-xs text-muted-foreground">实时测温</div>
+                  <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
+                    {channel.temperatureC !== null
+                      ? `${channel.temperatureC.toFixed(1)} °C`
+                      : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <div className="text-xs text-muted-foreground">电池电压</div>
+                  <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
+                    {channel.voltageMv !== null ? `${channel.voltageMv} mV` : '—'}
+                  </div>
+                </div>
+              </section>
+
+              <section aria-label="硬件绑定与信号参数" className="space-y-3 border-t border-divider pt-4">
+                <h3 className="text-sm font-semibold text-foreground">探头绑定与寄存器信息</h3>
+                <dl className="grid grid-cols-2 gap-y-2.5 text-xs">
+                  <dt className="text-muted-foreground">当前通道 EID</dt>
+                  <dd className="font-mono text-right text-foreground tabular-nums">
+                    {formatConcentratorEidDisplay(channel.eid)}
+                  </dd>
+                  <dt className="text-muted-foreground">映射表槽位 #{channel.channel}</dt>
+                  <dd className="font-mono text-right text-foreground tabular-nums">
+                    {slot ? formatConcentratorEidDisplay(slot.eid) : '—'}
+                  </dd>
+                  <dt className="text-muted-foreground">无线信号强度 (RSSI)</dt>
+                  <dd className="font-mono text-right text-foreground tabular-nums">
+                    {channel.rssiDbm !== null ? `${channel.rssiDbm} dBm` : '—'}
+                  </dd>
+                  <dt className="text-muted-foreground">传感器类型代码</dt>
+                  <dd className="font-mono text-right text-foreground tabular-nums">
+                    {channel.sensorType}
+                  </dd>
+                  <dt className="text-muted-foreground">Modbus FC04 寄存器偏移</dt>
+                  <dd className="font-mono text-right text-foreground tabular-nums">
+                    0x{((channel.channel - 1) * 5).toString(16).toUpperCase().padStart(4, '0')}
+                  </dd>
+                </dl>
+              </section>
+
+              {channel.voltageMv !== null &&
+              channel.voltageMv < CONCENTRATOR_BATTERY_WARNING_MV ? (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    该无线探头电池电压低于 {CONCENTRATOR_BATTERY_WARNING_MV} mV（当前{' '}
+                    {channel.voltageMv} mV），建议尽快安排现场巡检更换电池，防止信号断线。
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </SheetContent>
+    </Sheet>
   );
 }

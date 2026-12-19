@@ -21,7 +21,7 @@ import {
 } from '../apps/hvac-web/src/features/operations/trends/trends-model.ts';
 import { gapRuns, linePath } from '../apps/hvac-web/src/features/operations/trends/trends-geometry.ts';
 import { resolveNavigatorSpan, selectionToWindow, shiftWindow } from '../apps/hvac-web/src/features/operations/trends/trends-navigator.ts';
-import { readingVerdict, readingsStatus } from '../apps/hvac-web/src/features/operations/trends/trends-presentation.ts';
+import { combineTrendsStatus, readingVerdict, readingsStatus } from '../apps/hvac-web/src/features/operations/trends/trends-presentation.ts';
 import {
   buildAlarmTrendSearch,
   buildFindingTrendSearch,
@@ -804,4 +804,44 @@ test('resolveTelemetryPointLabel prefers Chinese labels and maps known English t
     }),
     'custom_metric',
   );
+});
+
+test('combineTrendsStatus prioritizes active and overlapping alarms over calm reading verdicts', () => {
+  const calm = { tone: 'normal' as const, text: '设置了正常范围的 3 个读数都在范围内' };
+  assert.deepEqual(combineTrendsStatus(calm, []), calm);
+
+  const withActive = combineTrendsStatus(calm, [
+    {
+      alarmId: 'alarm-cleared',
+      title: '冷冻水回水温度过低',
+      condition: 'CLEARED',
+      currentSeverity: 'MAJOR',
+      lastOccurredAt: '2026-10-12T08:00:00Z',
+    },
+    {
+      alarmId: 'alarm-active',
+      title: '1# 冷机出水温度过高',
+      condition: 'ACTIVE',
+      currentSeverity: 'CRITICAL',
+      lastOccurredAt: '2026-10-12T09:00:00Z',
+    },
+  ]);
+  assert.equal(withActive?.tone, 'critical');
+  assert.equal(withActive?.topAlarmId, 'alarm-active');
+  assert.match(withActive?.text ?? '', /活动告警：1# 冷机出水温度过高/);
+  assert.match(withActive?.text ?? '', /都在范围内/);
+
+  const majorReadingWithInfoAlarm = combineTrendsStatus(
+    { tone: 'major', text: '1 个读数超出正常范围' },
+    [
+      {
+        alarmId: 'alarm-info',
+        title: '冷站开机提醒',
+        condition: 'CLEARED',
+        currentSeverity: 'INFO',
+        lastOccurredAt: '2026-10-12T07:00:00Z',
+      },
+    ],
+  );
+  assert.equal(majorReadingWithInfoAlarm?.tone, 'major');
 });

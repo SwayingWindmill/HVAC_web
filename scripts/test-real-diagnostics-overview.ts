@@ -28,9 +28,10 @@ test('the last seven days run oldest first and count each day, empty days includ
   assert.deepEqual(days.map((day) => `${day.label}:${day.count}`), ['11/25:0', '11/26:0', '11/27:0', '11/28:0', '11/29:2', '11/30:0', '今天:1']);
 });
 
-test('the daily meter check is off only while its last run, today or yesterday, found a gap', () => {
+test('the daily meter check is off only while its last run, today or yesterday, found a gap, and unknown without findings', () => {
   assert.equal(dailyCheckState(lastDays([finding('a', '2026-11-30T01:00:00Z')], NOW, TZ)), 'off');
   assert.equal(dailyCheckState(lastDays([finding('a', '2026-11-28T01:00:00Z')], NOW, TZ)), 'normal');
+  assert.equal(dailyCheckState(lastDays([], NOW, TZ)), 'unknown');
 });
 
 test('delta-T is off below the threshold and unknown without a reading or a rule', () => {

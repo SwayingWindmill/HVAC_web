@@ -50,14 +50,16 @@ export function ConservationWorkspace() {
   };
 
   const tabs = (
-    <TabsList aria-label="措施状态">
-      {STAGES.map((stage) => (
-        <TabsTrigger key={stage} value={stage}>
-          {STAGE_LABEL[stage]}
-          {counts[stage] !== undefined ? <span className="text-xs text-muted-foreground tabular-nums">{counts[stage]}</span> : null}
-        </TabsTrigger>
-      ))}
-    </TabsList>
+    <div className="border-b border-divider">
+      <TabsList variant="line" aria-label="措施状态">
+        {STAGES.map((stage) => (
+          <TabsTrigger key={stage} value={stage}>
+            {STAGE_LABEL[stage]}
+            {counts[stage] !== undefined ? <span className="text-xs text-muted-foreground tabular-nums">{counts[stage]}</span> : null}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </div>
   );
   const registerButton = canManage ? (
     <Button size="sm" onClick={() => setRegistering(true)}>

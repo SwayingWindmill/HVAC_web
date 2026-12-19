@@ -24,6 +24,7 @@ export interface ResourceTypeOption {
   readonly key: RegistryAdminResourceType;
   readonly label: string;
   readonly count: number;
+  readonly suffix?: string;
 }
 
 export interface ResourceFilterBarProps {
@@ -86,7 +87,7 @@ export function ResourceFilterBar({
           <TabsList className="h-9">
             {resourceTypeOptions.map((option) => (
               <TabsTrigger key={option.key} value={option.key}>
-                {option.label} {option.count}
+                {option.label} {option.count}{option.suffix ?? ''}
               </TabsTrigger>
             ))}
           </TabsList>

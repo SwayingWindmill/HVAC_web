@@ -72,10 +72,13 @@ export function lowDeltaTState(live: number | null, threshold: number | null): R
 
 /**
  * The meter check runs once a day over the day before, so it has no live value: it is off while its last
- * run (today or yesterday) recorded a finding.
+ * run (today or yesterday) recorded a finding, and unknown when the 7-day window has no findings at all
+ * because missing check records cannot prove the meters match.
  */
 export function dailyCheckState(days: readonly DayCell[]): RuleState {
-  return days.slice(-2).some((day) => day.count > 0) ? 'off' : 'normal';
+  if (days.slice(-2).some((day) => day.count > 0)) return 'off';
+  if (!days.some((day) => day.count > 0)) return 'unknown';
+  return 'normal';
 }
 
 /** Minutes of quarter-hour averages below the threshold. */

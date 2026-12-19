@@ -63,7 +63,7 @@ export function ResourceSpaceTreeCard({
         <div className="flex items-start justify-between gap-2">
           <div>
             <CardTitle>空间层级</CardTitle>
-            <CardDescription>点击空间节点按递归层级筛选资产与设备。</CardDescription>
+            <CardDescription>点击空间节点按所选空间及下级筛选资产与设备。</CardDescription>
           </div>
           {selectedSpaceId && !allSites ? (
             <Button
