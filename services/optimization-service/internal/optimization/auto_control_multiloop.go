@@ -491,6 +491,7 @@ func (controller *AutoController) dispatchSingleAuxiliaryLoop(
 		ObservedAt:             auxLive.Feedback.SampledAt.UTC(),
 		DecisionID:             decisionID,
 		TraceID:                traceID,
+		CandidateCitation:      buildAuxiliaryAutoControlCitation(recommendation, loopKey, capName, appliedVal, bounds.unit),
 	})
 	if submitErr != nil || strings.TrimSpace(commandIntentID) == "" {
 		errToRecord := submitErr

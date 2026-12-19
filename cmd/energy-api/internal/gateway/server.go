@@ -200,8 +200,7 @@ func (h *handler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (h *handler) route(writer http.ResponseWriter, request *http.Request) {
-	if request.URL.Path == InternalOperationsToolAuthorizationPath {
-		h.authorizeOperationsTool(writer, request)
+	if h.dispatchInternalWorkloadRoute(writer, request) {
 		return
 	}
 	_, _, verifiedTelemetryWorkload := verifiedTelemetryWorkloadIdentity(request)
@@ -777,9 +776,12 @@ func writeProblemWithReason(
 
 func safeLogPath(path string) string {
 	switch path {
-	case platformapi.GetHealthPath, platformapi.GetVersionPath, platformapi.GetPlatformStatusPath, platformapi.BeginLoginPath, platformapi.CompleteLoginPath, platformapi.GetCurrentPrincipalPath, platformapi.SwitchTenantPath, platformapi.LogoutPath, InternalOperationsToolAuthorizationPath:
+	case platformapi.GetHealthPath, platformapi.GetVersionPath, platformapi.GetPlatformStatusPath, platformapi.BeginLoginPath, platformapi.CompleteLoginPath, platformapi.GetCurrentPrincipalPath, platformapi.SwitchTenantPath, platformapi.LogoutPath:
 		return path
 	default:
+		if internalPath := internalWorkloadLogPath(path); internalPath != "" {
+			return internalPath
+		}
 		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPatch} {
 			if registryRoute, _, matches := matchPublicRegistryRoute(method, path); matches {
 				return registryRoute.template

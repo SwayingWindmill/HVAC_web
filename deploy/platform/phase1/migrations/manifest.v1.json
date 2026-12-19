@@ -158,7 +158,8 @@
         "infra/registry/postgres/init/point-normal-range.sql",
         "infra/registry/postgres/init/iam-tenant-default-site.sql",
         "infra/registry/postgres/init/fdd-stopped-branch-bypass-rule.sql",
-        "infra/registry/postgres/init/site-commissioning-inspections.sql"
+        "infra/registry/postgres/init/site-commissioning-inspections.sql",
+        "infra/registry/postgres/init/mv-candidate-command-adoption.sql"
       ]
     },
     {
