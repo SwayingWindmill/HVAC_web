@@ -13,7 +13,7 @@ import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDia
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { formatDecimal, formatTime } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, severity } from '../diagnostics-model';
+import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, severity, STOPPED_BRANCH_BYPASS_RULE } from '../diagnostics-model';
 import { groupByDay, lastDays } from '../diagnostics-overview';
 import { SEVERITY } from '../finding-presentation';
 import { diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, siteFindingsQuery, type EvaluationOutcome } from '../query';
@@ -174,7 +174,7 @@ export function DiagnosticsWorkspace() {
               initial={{
                 title: `${selectedName}：${selectedRule?.title ?? '诊断结论'}`,
                 priority: SEVERITY[severity(selected)].priority,
-                description: `${formatTime(selected.evaluationTo, site.timezone)} 诊断结论：${selected.findingType === 'METER_IMBALANCE' ? '偏差比' : '测量值'} ${formatDecimal(selected.observedValue, 2)} ${selected.valueUnit}，${selected.findingType === 'METER_IMBALANCE' ? '超出阈值' : '低于阈值'} ${formatDecimal(selected.thresholdValue, 1)} ${selected.valueUnit}。${selectedRule ? `\n处理建议：${selectedRule.actions.join('；')}。` : ''}`,
+                description: `${formatTime(selected.evaluationTo, site.timezone)} 诊断结论：${selected.findingType === 'METER_IMBALANCE' ? '偏差比' : selected.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType ? '混水比例' : '测量值'} ${formatDecimal(selected.observedValue, 2)} ${selected.valueUnit}，${selected.findingType === 'METER_IMBALANCE' || selected.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType ? '超出阈值' : '低于阈值'} ${formatDecimal(selected.thresholdValue, 1)} ${selected.valueUnit}。${selectedRule ? `\n处理建议：${selectedRule.actions.join('；')}。` : ''}`,
               }}
               sourceReferences={[{ domain: 'ASSET', resourceId: selected.assetId, relationship: 'ORIGIN' }]}
               onCreated={() => {

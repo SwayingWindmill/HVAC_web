@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Finding } from '../apps/hvac-web/src/features/diagnostics/diagnostics-model.ts';
+import { parseBypassMixingDetail, ruleFor, STOPPED_BRANCH_BYPASS_RULE, type Finding } from '../apps/hvac-web/src/features/diagnostics/diagnostics-model.ts';
 import { dailyCheckState, durationLabel, groupByDay, lastDays, lowDeltaTState, minutesBelow, outcomeSentence } from '../apps/hvac-web/src/features/diagnostics/diagnostics-overview.ts';
 
 const TZ = 'Asia/Shanghai';
@@ -51,4 +51,51 @@ test('a manual run that found the plant idle says so and does not judge delta-T'
   const rule = { windowMinutes: 15, minimumDeltaTC: 3.5, operatingGates: { minimumOperatingShare: 0.7 } };
   assert.equal(outcomeSentence({ status: 'NOT_OPERATING', observedValue: 0, rule, window: { operatingMinutes: 9 } }), '最近 15 分钟里冷站运行 9 分钟，不足 70%，不判断温差。');
   assert.equal(outcomeSentence({ status: 'ONGOING', observedValue: 3.38, rule, window: { operatingMinutes: 15 } }), '最近 15 分钟里冷站运行 15 分钟，温差 3.4 K，仍低于阈值 3.5 K，问题仍在持续，24 小时内不重复记录。');
+});
+
+test('stopped-branch bypass mixing rule registers and parses valid detail payloads strictly', () => {
+  assert.equal(ruleFor('STOPPED_BRANCH_BYPASS_MIXING'), STOPPED_BRANCH_BYPASS_RULE);
+  assert.equal(STOPPED_BRANCH_BYPASS_RULE.title, '停机冷机支路混水');
+  const parsed = parseBypassMixingDetail({
+    meanBypassRatioPct: 34.62,
+    meanMixingSpreadK: 0.9,
+    meanEvapLeavingTempC: 6.5,
+    meanHeaderSupplyTempC: 7.4,
+    meanHeaderReturnTempC: 9.1,
+    runningChillerCount: 2,
+    stoppedUnisolatedChillerCount: 2,
+    unisolatedBranchCount: 4,
+    wastedPumpPowerKw: 2.4,
+    chillerLiftPenaltyKw: 5.8,
+    wastedPowerKw: 8.2,
+    estimatedAnnualWasteKwh: 19680,
+    estimatedAnnualWasteCny: 15350.4,
+    estimatedRetrofitCostCny: 18000,
+    staticPaybackMonths: 14.1,
+  });
+  assert.ok(parsed);
+  assert.equal(parsed.meanBypassRatioPct, 34.62);
+  assert.equal(parsed.staticPaybackMonths, 14.1);
+  assert.equal(parsed.estimatedRetrofitCostCny, 18000);
+
+  assert.equal(parseBypassMixingDetail(null), null);
+  assert.equal(parseBypassMixingDetail([]), null);
+  assert.equal(parseBypassMixingDetail({ meanBypassRatioPct: 30 }), null);
+  assert.equal(parseBypassMixingDetail({
+    meanBypassRatioPct: Number.NaN,
+    meanMixingSpreadK: 0.9,
+    meanEvapLeavingTempC: 6.5,
+    meanHeaderSupplyTempC: 7.4,
+    meanHeaderReturnTempC: 9.1,
+    runningChillerCount: 2,
+    stoppedUnisolatedChillerCount: 2,
+    unisolatedBranchCount: 4,
+    wastedPumpPowerKw: 2.4,
+    chillerLiftPenaltyKw: 5.8,
+    wastedPowerKw: 8.2,
+    estimatedAnnualWasteKwh: 19680,
+    estimatedAnnualWasteCny: 15350.4,
+    estimatedRetrofitCostCny: 18000,
+    staticPaybackMonths: 14.1,
+  }), null);
 });

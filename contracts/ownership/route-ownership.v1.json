@@ -2579,6 +2579,22 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/v1/sites/{siteId}/fdd/evaluate/bypass-mixing",
+      "owner": "fdd-service",
+      "publicIngress": "platform-gateway",
+      "revision": 1,
+      "rollout": {
+        "mode": "all"
+      },
+      "compatibilityMode": "native",
+      "allowedScopeDimensions": [
+        "tenant",
+        "site",
+        "principal"
+      ]
+    },
+    {
       "method": "PATCH",
       "path": "/api/v1/sites/{siteId}/fdd/findings/{findingId}/links",
       "owner": "fdd-service",

@@ -87,3 +87,41 @@ func TestOperationsToolAuthorizationGrantsFDDFindingsOnlyForTheOperatorsSite(t *
 		t.Fatalf("a Site the operator cannot see must be not found, got %d", denied.Code)
 	}
 }
+
+func TestFDDBypassMixingRouteMatchesAndForwards(t *testing.T) {
+	fixture := newOperationsGatewayFixture(t, 30)
+	route, allowed := matchPublicIntelligenceRoute(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/fdd/evaluate/bypass-mixing")
+	if !allowed || route.target != "fdd-evaluate-bypass-mixing" || route.publicPath != "/api/v1/sites/{siteId}/fdd/evaluate/bypass-mixing" {
+		t.Fatalf("unexpected route match: allowed=%v route=%+v", allowed, route)
+	}
+	if _, getAllowed := matchPublicIntelligenceRoute(http.MethodGet, "/api/v1/sites/"+fixture.siteID+"/fdd/evaluate/bypass-mixing"); getAllowed {
+		t.Fatal("GET must not be allowed on bypass-mixing evaluation route")
+	}
+
+	controller := fixture.handler.(*handler)
+	stored, err := controller.identity.store.GetSession(context.Background(), fixture.sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/fdd/evaluate/bypass-mixing", nil)
+	response := httptest.NewRecorder()
+	controller.serveFDDBypassMixingEvaluation(response, request, bffSession{Session: stored}, route)
+	if response.Code != http.StatusOK {
+		t.Fatalf("bypass-mixing evaluate got %d: %s", response.Code, response.Body.String())
+	}
+	upstream := fixture.lastOwner.Load()
+	if upstream == nil || upstream.URL.Path != "/v1/fdd/evaluate/bypass-mixing" || upstream.Method != http.MethodPost {
+		t.Fatalf("unexpected upstream request: %+v", upstream)
+	}
+	claims, err := identitycontext.VerifyDelegation(&fixture.gatewaySigner.PublicKey, upstream.Header.Get("X-FDD-Context"))
+	if err != nil || len(claims.Actions) != 1 || claims.Actions[0] != "fdd:write" {
+		t.Fatalf("expected fdd:write delegation, err=%v claims=%+v", err, claims)
+	}
+
+	badReq := httptest.NewRequest(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/fdd/evaluate/bypass-mixing", strings.NewReader(`{"assetId":"not-a-uuid"}`))
+	badResp := httptest.NewRecorder()
+	controller.serveFDDBypassMixingEvaluation(badResp, badReq, bffSession{Session: stored}, route)
+	if badResp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid assetId, got %d", badResp.Code)
+	}
+}
