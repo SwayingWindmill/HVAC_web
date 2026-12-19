@@ -1,12 +1,15 @@
 import { useMemo } from 'react';
 import { Panel, PanelHeader, PanelLink } from '@/blocks/panel';
+import { DataFreshness } from '@/components/hvac/data-freshness';
 import { EquipmentTile } from '@/components/hvac/equipment-symbol';
 import { RangeBar } from '@/components/hvac/range-bar';
+import { formatRangeLimits } from '@/components/hvac/range-bar-model';
 import { InfoTip } from '@/components/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatTelemetryUnit } from '@/domain/centralPlantTelemetry';
 import { formatDecimal } from '@/lib/operator-format';
 import { buildHydraulicSchematic } from '@/features/operations/realtime/hydraulic-schematic-model';
-import { formatClock, ReadingValue } from '@/features/operations/realtime/device-presentation';
+import { ReadingValue } from '@/features/operations/realtime/device-presentation';
 import { flowGroup, type FlowGroup } from '@/features/operations/realtime/process-flow-model';
 import { coolingUncertaintyText, copUncertaintyText, equipmentStatus, LOW_CONFIDENCE_LABEL, type PlantReading, type PlantView } from '@/features/operations/realtime/plant-model';
 
@@ -32,11 +35,20 @@ function GroupRow({ group }: { readonly group: FlowGroup }) {
 /** A loop reading against its registered normal range; without a range it is just the figure. */
 function LoopReading({ label, reading }: { readonly label: string; readonly reading: PlantReading | null }) {
   const fresh = reading?.state === 'PRESENT' && (reading.current || reading.lowConfidence);
+  const unitText = reading?.unit ? formatTelemetryUnit(reading.unit) : '';
   return (
     <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3">
       <span className="truncate text-xs text-muted-foreground">{label}</span>
-      {fresh && reading.normal ? (
-        <RangeBar value={reading.numeric} normal={reading.normal} unit={reading.unit} label={reading.label} showRange />
+      {reading && fresh && reading.normal ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <RangeBar value={reading.numeric} normal={reading.normal} unit={reading.unit} label={reading.label} showRange={false} />
+          </div>
+          <span className="shrink-0 font-mono text-micro text-subtle-foreground tabular-nums">
+            {formatRangeLimits(reading.normal, (n) => formatDecimal(n, 1))}
+            {unitText ? ` ${unitText}` : ''}
+          </span>
+        </div>
       ) : (
         <ReadingValue reading={reading} className="text-sm font-semibold" />
       )}
@@ -139,7 +151,7 @@ export function PlantNowPanel({ plant, registryState, today, siteId, timeZone }:
     <Panel role="region" aria-label="冷站此刻">
       <PanelHeader
         title="冷站此刻"
-        caption={<span className="font-mono">{plant.latestSampleAt ? formatClock(plant.latestSampleAt, timeZone) : '等待数据'}</span>}
+        caption={<DataFreshness observedAt={plant.latestSampleAt} refreshIntervalMs={30_000} timeZone={timeZone} />}
         action={<PanelLink to="/operations/realtime" search={{ site: siteId }}>实时运行</PanelLink>}
       />
       <div className="flex flex-col gap-4 p-4">

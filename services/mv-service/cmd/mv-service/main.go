@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -125,6 +126,14 @@ func runService(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if gatewayURL := strings.TrimSpace(os.Getenv("MV_GATEWAY_URL")); gatewayURL != "" {
+		commandClient, err := mv.NewGatewayCommandStatusClient(gatewayURL, tlsCert, tlsKey, tlsCA)
+		if err != nil {
+			return err
+		}
+		closers = append(closers, commandClient.CloseIdleConnections)
+		service.WithCommandStatusSource(commandClient)
+	}
 	// Only the Gateway may call M&V, over mutual TLS with a context it signed (#612).
 	serverTLS, err := workloadtls.NewServerTLSConfig(workloadtls.ServerConfig{
 		CertificateFiles: workloadtls.CertificateFiles{CertificatePath: tlsCert, PrivateKeyPath: tlsKey},
@@ -159,7 +168,12 @@ func runService(logger *slog.Logger) error {
 	var bgWG sync.WaitGroup
 	servicehost.RunSupervised(workerCtx, &bgWG, logger, metrics, "mv.worker", servicehost.DefaultPanicRestartDelay, func() {
 		runMVWorkerLoop(workerCtx, defaultWorkerInterval, logger, func(runCtx context.Context) error {
-			return mv.RunScheduledEvaluationsWithLogger(runCtx, queue, service, workerID, 8, logger)
+			evalErr := mv.RunScheduledEvaluationsWithLogger(runCtx, queue, service, workerID, 8, logger)
+			var adoptErr error
+			if service.HasCommandStatusSource() {
+				_, adoptErr = service.ReconcilePendingCandidateDispatches(runCtx, 100)
+			}
+			return errors.Join(evalErr, adoptErr)
 		})
 	})
 

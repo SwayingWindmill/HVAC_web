@@ -9,7 +9,7 @@ import { DeltaBadge } from '@/components/ui/delta-badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { bucketLabel, relativeChange, type Granularity } from '@/features/energy-analysis/consumption/model';
-import { formatDecimal } from '@/lib/operator-format';
+import { formatDecimal, stripEndpointSuffix } from '@/lib/operator-format';
 import { isPlainRecord } from '@/lib/typed';
 import { cn } from '@/lib/utils';
 import { EQUIPMENT_ORDER, formatEnergyKWh as kWh, type Breakdown, type EquipmentCategory } from '../breakdown-model';
@@ -71,7 +71,14 @@ function flowData(breakdown: Breakdown) {
     const node = add({ name: subsystem.name, color: CATEGORY_COLOR[machines[0].category], energyKWh: energy });
     links.push({ source: total, target: node, value: energy });
     for (const machine of machines) {
-      links.push({ source: node, target: add({ name: machine.name, color: CATEGORY_COLOR[machine.category], energyKWh: machine.energyKWh }), value: machine.energyKWh });
+      const cleanName = stripEndpointSuffix(machine.name);
+      const categoryLabel = CATEGORY_LABEL[machine.category];
+      const displayName = cleanName.includes(categoryLabel) ? cleanName : `${cleanName} · ${categoryLabel}`;
+      links.push({
+        source: node,
+        target: add({ name: displayName, color: CATEGORY_COLOR[machine.category], energyKWh: machine.energyKWh }),
+        value: machine.energyKWh,
+      });
     }
   }
   if (breakdown.unallocatedKWh !== null && breakdown.unallocatedKWh > 0.5) {
@@ -119,15 +126,18 @@ function EnergyFlow({ breakdown }: { readonly breakdown: Breakdown }) {
       </p>
     );
   }
+  const sourceSet = new Set(data.links.map((link) => link.source));
+  const leafCount = data.nodes.filter((_, index) => !sourceSet.has(index)).length;
+  const chartHeight = Math.max(320, leafCount * 56 + 44);
   return (
-    <ChartContainer config={chartConfig} className="aspect-auto h-[320px] w-full">
+    <ChartContainer config={chartConfig} className="aspect-auto min-h-[320px] w-full" style={{ height: `${chartHeight}px` }}>
       <Sankey
         data={data}
         nodeWidth={10}
-        nodePadding={28}
+        nodePadding={36}
         linkCurvature={0.55}
         iterations={0}
-        margin={{ top: 12, right: 120, bottom: 28, left: 8 }}
+        margin={{ top: 14, right: 185, bottom: 28, left: 8 }}
         node={(props: SankeyNodeProps) => <FlowNodeShape {...props} />}
         link={{ stroke: 'var(--chart-1)', strokeOpacity: 0.16 }}
       />
@@ -287,7 +297,7 @@ export function EnergyDestination({ result, previousLabel, bare = false }: { rea
             const change = relativeChange(item.energyKWh, prior);
             return (
               <TableRow key={item.deviceId}>
-                <TableCell className="pl-5"><MachineCell name={item.name} note={CATEGORY_LABEL[item.category]} color={CATEGORY_COLOR[item.category]} /></TableCell>
+                <TableCell className="pl-5"><MachineCell name={stripEndpointSuffix(item.name)} note={CATEGORY_LABEL[item.category]} color={CATEGORY_COLOR[item.category]} /></TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatDecimal(item.energyKWh, 0)}</TableCell>
                 <TableCell><ShareBar share={item.share} color={CATEGORY_COLOR[item.category]} /></TableCell>
                 <TableCell className="text-right text-muted-foreground tabular-nums">{prior === null ? '—' : formatDecimal(prior, 0)}</TableCell>
@@ -297,7 +307,7 @@ export function EnergyDestination({ result, previousLabel, bare = false }: { rea
           })}
           {breakdown.unmetered.map((machine) => (
             <TableRow key={machine.deviceId}>
-              <TableCell className="pl-5"><MachineCell name={machine.name} note={`${CATEGORY_LABEL[machine.category]} · 未接电表，用电计入未单独计量`} color="var(--muted)" /></TableCell>
+              <TableCell className="pl-5"><MachineCell name={stripEndpointSuffix(machine.name)} note={`${CATEGORY_LABEL[machine.category]} · 未接电表，用电计入未单独计量`} color="var(--muted)" /></TableCell>
               <TableCell className="text-right">{dash}</TableCell>
               <TableCell>{dash}</TableCell>
               <TableCell className="text-right">{dash}</TableCell>

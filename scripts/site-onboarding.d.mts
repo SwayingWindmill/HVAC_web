@@ -35,12 +35,15 @@ export interface OnboardingQualityProfile {
 export interface OnboardingAsset {
   id: string;
   code: string;
+  name?: string;
+  type?: string;
   nameplate?: string | OnboardingNameplate;
 }
 
 export interface OnboardingPoint {
   id?: string;
   code: string;
+  name?: string;
   sourceKey?: string;
   pointType?: string;
   valueType?: string;
@@ -86,6 +89,7 @@ export interface OnboardingLowDeltaT {
   enabled: boolean;
   asset: string;
   device: string;
+  firstRevision?: { minimumDeltaTC: number; windowMinutes: number };
   note: string;
 }
 
@@ -152,11 +156,14 @@ export interface OnboardingProfile {
   devices: OnboardingDevice[];
   meterPoints?: OnboardingPoint[];
   energy?: {
+    plantName?: string;
     totalMeter?: string | { kind: string; branchMeters?: string[] };
     branchMeters?: string[];
     coolingMeter?: string;
     checkMeters?: string[];
+    tariff?: Record<string, unknown>;
   };
+  measurement?: Record<string, unknown>;
   physicsChecks?: Array<Record<string, unknown>>;
   qualityProfiles?: Record<string, OnboardingQualityProfile>;
   nameplateCatalog?: Record<string, OnboardingNameplate>;
@@ -168,6 +175,7 @@ export interface OnboardingProfile {
 }
 
 export type TemplateOnboardingProfile = Omit<OnboardingProfile, 'devices' | 'intelligence'> & {
+  archetype?: unknown;
   devices: TemplateOnboardingDevice[];
   intelligence?: {
     alarmRules?: string;
@@ -175,6 +183,11 @@ export type TemplateOnboardingProfile = Omit<OnboardingProfile, 'devices' | 'int
     optimization?: OnboardingOptimization;
   };
 };
+
+export type DeclarativeSiteProfile =
+  | OnboardingProfile
+  | TemplateOnboardingProfile
+  | (Record<string, unknown> & { archetype: unknown });
 
 export interface OnboardingAlarmRules {
   readingGaps?: {
@@ -257,7 +270,7 @@ export function updateWhenChanged(
   options?: { revision?: string | false },
 ): string;
 export function buildOnboardingSql(
-  profile: OnboardingProfile | TemplateOnboardingProfile,
+  profile: DeclarativeSiteProfile,
   options?: { expectedSiteRevision?: number | null; principalId?: string },
 ): {
   registry: string;
@@ -268,11 +281,11 @@ export function buildOnboardingSql(
   pointCount: number;
 };
 export function checkSiteFile(
-  profile: OnboardingProfile | TemplateOnboardingProfile,
+  profile: DeclarativeSiteProfile,
   alarmRules: OnboardingAlarmRules | Record<string, unknown> | null,
 ): string[];
 export function planOnboarding(
-  profile: OnboardingProfile | TemplateOnboardingProfile,
+  profile: DeclarativeSiteProfile,
   state: OnboardingState,
 ): PlanItem[];
-export function siteStateQuery(profile: OnboardingProfile | TemplateOnboardingProfile): string;
+export function siteStateQuery(profile: DeclarativeSiteProfile): string;

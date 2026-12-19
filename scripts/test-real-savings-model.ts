@@ -170,23 +170,24 @@ test('a candidate becomes a measure only once its command succeeded, and joins a
 });
 
 test('candidate status and steps read in plain words, and nothing waits on a person registering it', () => {
-  assert.equal(candidateStatusLabel('executed', true), '正在开始核实');
-  assert.equal(candidateStatusLabel('executed', false), '已执行 · 等管理员开始核实');
-  assert.equal(candidateStatusLabel('verifying', true), '核实中');
+  assert.equal(candidateStatusLabel('executed'), '已执行 · 后台正在自动开始核实');
+  assert.equal(candidateStatusLabel('verifying'), '核实中');
   const state = (over: Partial<CandidateState>): CandidateState => ({ status: 'open', measureId: null, measureName: null, merged: false, executedAt: null, ...over });
-  const open = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({}), canManage: true });
+  const open = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({}) });
   assert.deepEqual(open.map((step) => step.state), ['done', 'current', 'todo', 'todo']);
   assert.equal(open[1].note, '确认下发，指令执行成功后自动生成措施');
-  const failed = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({ status: 'failed' }), canManage: true });
+  const executed = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({ status: 'executed', executedAt: '2026-12-04T02:00:00Z' }) });
+  assert.equal(executed[1].note, '后台正在自动生成措施并开始核实');
+  const failed = candidateSteps({ proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', state: state({ status: 'failed' }) });
   assert.equal(failed[1].warning, true);
   const merged = candidateSteps({
-    proposedAt: '2026-12-04T00:00:00Z', source: '优化计算', canManage: true,
+    proposedAt: '2026-12-04T00:00:00Z', source: '优化计算',
     state: state({ status: 'verifying', measureId: 'm1', measureName: '冷冻水供水温度 7 → 8 °C', merged: true, executedAt: '2026-12-04T02:00:00Z' }),
   });
   assert.deepEqual(merged.map((step) => step.state), ['done', 'done', 'done', 'current']);
   assert.equal(merged[1].note, '并入正在核实的「冷冻水供水温度 7 → 8 °C」');
   assert.equal(merged[2].at, '2026-12-04T02:00:00Z');
-  assert.ok(![...open, ...failed, ...merged].some((step) => step.note.includes('登记')));
+  assert.ok(![...open, ...executed, ...failed, ...merged].some((step) => step.note.includes('登记') || step.note.includes('打开本页')));
 });
 
 test("a measure's steps follow its own record: planned, implemented on a failed baseline, verified and ended", () => {

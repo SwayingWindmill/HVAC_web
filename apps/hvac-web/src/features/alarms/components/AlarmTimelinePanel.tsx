@@ -138,7 +138,7 @@ export const AlarmTimelinePanel = memo(function AlarmTimelinePanel({
             </div>
             <div className="relative min-w-0 flex-1">
               <div className="relative h-5" aria-hidden="true">
-                {ticks.map((tick, index) => (
+                {ticks.filter((tick) => tick.at <= 0.87).map((tick, index) => (
                   <span
                     key={tick.at}
                     // Narrow tracks keep only every other label so they never run together.

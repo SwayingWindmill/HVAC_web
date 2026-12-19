@@ -139,3 +139,71 @@ export function readingsStatus(model: ReadingsModel): PageStatus {
   if (ranged === 0) return { tone: 'normal', text: '没有读数设置正常范围，请按曲线判断' };
   return { tone: 'normal', text: `设置了正常范围的 ${ranged} 个读数都在范围内` };
 }
+
+export type TrendsStatusTone = 'normal' | 'critical' | 'major' | 'minor' | 'warning' | 'info';
+
+export interface CombinedTrendsStatus {
+  readonly tone: TrendsStatusTone;
+  readonly text: string;
+  readonly topAlarmId?: string;
+}
+
+export interface TrendsStatusAlarm {
+  readonly alarmId: string;
+  readonly title: string;
+  readonly condition: 'ACTIVE' | 'CLEARED';
+  readonly currentSeverity: 'CRITICAL' | 'MAJOR' | 'MINOR' | 'WARNING' | 'INFO';
+  readonly lastOccurredAt?: string;
+}
+
+const ALARM_STATUS_TONE: Readonly<Record<TrendsStatusAlarm['currentSeverity'], Exclude<TrendsStatusTone, 'normal'>>> = {
+  CRITICAL: 'critical',
+  MAJOR: 'major',
+  MINOR: 'minor',
+  WARNING: 'warning',
+  INFO: 'info',
+};
+
+const ALARM_SEVERITY_PRIORITY: Readonly<Record<TrendsStatusAlarm['currentSeverity'], number>> = {
+  CRITICAL: 0,
+  MAJOR: 1,
+  MINOR: 2,
+  WARNING: 3,
+  INFO: 4,
+};
+
+const TONE_PRIORITY: Readonly<Record<TrendsStatusTone, number>> = {
+  critical: 0,
+  major: 1,
+  minor: 2,
+  warning: 3,
+  info: 4,
+  normal: 5,
+};
+
+/** Merge reading range verdicts with active or overlapping alarms so alarms take precedence in the page status row. */
+export function combineTrendsStatus(
+  readings: PageStatus | null,
+  alarms: readonly TrendsStatusAlarm[],
+): CombinedTrendsStatus | undefined {
+  if (alarms.length === 0) return readings ?? undefined;
+  const sorted = [...alarms].sort((left, right) => {
+    if (left.condition !== right.condition) return left.condition === 'ACTIVE' ? -1 : 1;
+    const sevDiff = ALARM_SEVERITY_PRIORITY[left.currentSeverity] - ALARM_SEVERITY_PRIORITY[right.currentSeverity];
+    if (sevDiff !== 0) return sevDiff;
+    return Date.parse(right.lastOccurredAt ?? '') - Date.parse(left.lastOccurredAt ?? '');
+  });
+  const top = sorted[0]!;
+  const activeCount = sorted.filter((alarm) => alarm.condition === 'ACTIVE').length;
+  const alarmTone = ALARM_STATUS_TONE[top.currentSeverity];
+  const alarmSummary = activeCount > 0
+    ? activeCount > 1
+      ? `当前有 ${activeCount} 条活动告警（含 ${top.title}）`
+      : `活动告警：${top.title}`
+    : sorted.length > 1
+      ? `窗内有 ${sorted.length} 条告警（含 ${top.title}）`
+      : `窗内告警：${top.title}`;
+  const tone = readings && TONE_PRIORITY[readings.tone] < TONE_PRIORITY[alarmTone] ? readings.tone : alarmTone;
+  const text = readings ? `${alarmSummary} · ${readings.text}` : alarmSummary;
+  return { tone, text, topAlarmId: top.alarmId };
+}

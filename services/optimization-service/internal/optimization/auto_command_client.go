@@ -150,6 +150,7 @@ type autoCommandPayload struct {
 	BypassReason         string                         `json:"bypassReason,omitempty"`
 	CommandGrant         string                         `json:"commandGrant"`
 	CurrentState         autoCommandCurrentState        `json:"currentState"`
+	CandidateCitation    *CandidateCitation             `json:"candidateCitation,omitempty"`
 }
 
 func (client *WorkloadCommandClient) SubmitAutoCommand(ctx context.Context, grant string, input AutoControlDispatchInput) (string, error) {
@@ -189,6 +190,10 @@ func (client *WorkloadCommandClient) SubmitAutoCommand(ctx context.Context, gran
 		wireBypassReason = strings.TrimSpace(input.BypassReason)
 	}
 
+	var wireCitation *CandidateCitation
+	if !input.IsRollback {
+		wireCitation = input.CandidateCitation
+	}
 	body := autoCommandPayload{
 		TenantID:             input.TenantID,
 		DeviceID:             input.DeviceID,
@@ -201,6 +206,7 @@ func (client *WorkloadCommandClient) SubmitAutoCommand(ctx context.Context, gran
 		PreconditionMode:     wirePreconditionMode,
 		BypassReason:         wireBypassReason,
 		CommandGrant:         grant,
+		CandidateCitation:    wireCitation,
 		CurrentState: autoCommandCurrentState{
 			EvaluationAvailability: availability,
 			Presence:               presence,

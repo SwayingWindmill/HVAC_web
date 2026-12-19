@@ -77,27 +77,30 @@ test('a requested run publishes a recommendation that is dispatched as a confirm
   // The proposal now follows the command it was sent as.
   await expect(proposal.getByRole('link', { name: /已提交为控制指令/ })).toBeVisible();
   const submitted = gateway.writes.find((write) => write.path === '/api/v1/commands');
-  expect(submitted?.body).toEqual({ assetId: expect.any(String), commandPointId: expect.any(String), parameters: { setpointC: 8 } });
-
-  // Once the command succeeded the candidate becomes a measure on its own, implemented when the command took effect,
-  // and verification starts: nobody registers it.
-  const candidate = page.getByRole('table', { name: '候选建议列表' }).getByRole('row').filter({ hasText: '冷冻水供水温度' });
-  await expect(candidate).toContainText('核实中');
-  const command = gateway.commands[0];
-  const succeededAt = command.transitions.find((transition: { toStatus: string }) => transition.toStatus === 'SUCCEEDED').occurredAt;
-  const [registered] = gateway.writes.filter((write) => write.path.endsWith('/savings/measures'));
-  expect(registered.body).toMatchObject({
-    name: '冷冻水供水温度 7.1 °C → 8.1 °C', kind: 'SETPOINT_RESET', evidence: expect.stringContaining('优化建议'),
-    evidenceCommandId: command.commandId, plannedAt: succeededAt,
+  expect(submitted?.body).toEqual({
+    assetId: expect.any(String),
+    commandPointId: expect.any(String),
+    parameters: { setpointC: 8 },
+    candidateCitation: {
+      source: 'SUPPLY_SETPOINT',
+      referenceId: '01a12bdc-97d7-7e50-bc97-f14cb86800ba',
+      name: '冷冻水供水温度 7.1 °C → 8.1 °C',
+      kind: 'SETPOINT_RESET',
+      description: '按 10/12 00:47 的优化建议调整冷冻水供水温度，指令执行成功后自动生成',
+      evidence: '10/12 00:47 优化建议',
+    },
   });
-  const implemented = gateway.writes.filter((write) => write.path.endsWith('/implement'));
-  expect(implemented).toHaveLength(1);
-  expect(implemented[0].body).toEqual({ implementedAt: succeededAt });
+
+  // Once the command succeeded, the backend adopts it via candidateCitation; the browser never posts to
+  // /savings/measures or /implement directly, and the candidate waits for backend verification.
+  const candidate = page.getByRole('table', { name: '候选建议列表' }).getByRole('row').filter({ hasText: '冷冻水供水温度' });
+  await expect(candidate).toContainText('已执行 · 后台正在自动开始核实');
+  expect(gateway.writes.filter((write) => write.path.endsWith('/savings/measures'))).toHaveLength(0);
+  expect(gateway.writes.filter((write) => write.path.endsWith('/implement'))).toHaveLength(0);
   const rail = page.getByRole('region', { name: '选中的候选' });
   await expect(rail.getByRole('button', { name: '登记为措施…' })).toHaveCount(0);
-  await expect(rail.getByRole('list', { name: '进度' }).getByRole('listitem').nth(1)).toContainText('已自动生成措施');
-  await rail.getByRole('button', { name: '查看措施' }).click();
-  await expect(page).toHaveURL(new RegExp('tab=executing'));
+  await expect(rail.getByRole('button', { name: '查看措施' })).toHaveCount(0);
+  await expect(rail.getByRole('list', { name: '进度' }).getByRole('listitem').nth(1)).toContainText('后台正在自动生成措施并开始核实');
 });
 
 // The Site's hourly schedule keeps the recommendation current without anyone asking; the page and
@@ -311,8 +314,10 @@ test('a stop recommendation for an idle tower is confirmed as a high-risk comman
   const pump = asset('cwp-01');
   const stopPoint = model.telemetryPoints.find((point: { reportingDeviceId: string; pointCode: string }) =>
     point.pointCode === 'stop' && model.devices.find((device: { id: string }) => device.id === point.reportingDeviceId)?.code === 'ct-01');
+  const evaluatedAt = new Date().toISOString();
+  const evaluatedTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(evaluatedAt));
   gateway.staging = {
-    tenantId: principal.context.tenantId, siteId: SITE_ID, evaluatedAt: new Date().toISOString(), confirmationMode: 'MANUAL_CONFIRM', siteControlMode: 'REMOTE_AUTO',
+    tenantId: principal.context.tenantId, siteId: SITE_ID, evaluatedAt, confirmationMode: 'MANUAL_CONFIRM', siteControlMode: 'REMOTE_AUTO',
     recommendations: [{
       id: '01a19000-0000-7000-8000-000000000001', kind: 'IDLE_AUXILIARY_STOP', confirmationMode: 'MANUAL_CONFIRM', requiresSupervisorReview: true, requiresTotp: false,
       suggestedCapability: 'STOP', suggestedCommandPointId: stopPoint.id, targetAssetId: tower.id, targetAssetCode: 'ct-01', targetAssetName: 'CT-01', targetAssetType: 'COOLING_TOWER',
@@ -346,7 +351,17 @@ test('a stop recommendation for an idle tower is confirmed as a high-risk comman
   await expect(staging).toContainText('已提交 · 待审批');
   await expect(staging.getByRole('link', { name: '在运行控制查看 ›' })).toBeVisible();
   expect(gateway.writes.find((write) => write.path === '/api/v1/commands')?.body).toEqual({
-    assetId: tower.id, commandPointId: stopPoint.id, parameters: {},
+    assetId: tower.id,
+    commandPointId: stopPoint.id,
+    parameters: {},
+    candidateCitation: {
+      source: 'STAGING_STOP',
+      referenceId: '01a19000-0000-7000-8000-000000000001',
+      name: '停 CT-01',
+      kind: 'CONTROL_SEQUENCE',
+      description: `按 ${evaluatedTime} 的减台评估停 CT-01，指令执行成功后自动生成`,
+      evidence: `${evaluatedTime} 减台评估`,
+    },
   });
 });
 
@@ -887,7 +902,7 @@ test('governance summary lazy-loads on analysis tab without recommendation, show
   await expect(tickRegion).toContainText('人工接管周期');
   await expect(tickRegion).toContainText('4');
 
-  const copTable = govPanel.getByRole('table', { name: '同湿球与冷负荷分箱 COP 对照' });
+  const copTable = govPanel.getByRole('table', { name: '同气温与冷负荷条件 COP 对照' });
   await expect(copTable).toContainText('22.0 至 24.0 °C');
   await expect(copTable).toContainText('400 至 600 kW');
   await expect(copTable).toContainText('4.42');
@@ -1291,6 +1306,14 @@ test('operator can manually dispatch a matching auxiliary pump frequency recomme
         assetId: '01910000-0000-7000-8000-000000000006',
         commandPointId: '01910000-0000-7000-8000-500000000009',
         parameters: { frequencyHz: 38.5 },
+        candidateCitation: {
+          source: 'AUXILIARY_TARGET',
+          referenceId: '01a12bdc-97d7-7e50-bc97-f14cb86800ba:chilled_water_pump_freq',
+          name: '冷冻水泵频率 · 变频频率调节',
+          kind: 'SETPOINT_RESET',
+          description: '按 10/12 00:47 的优化建议调整冷冻水泵频率（变频频率调节），指令执行成功后自动生成',
+          evidence: '10/12 00:47 辅机协同建议',
+        },
       },
     }),
   );

@@ -11,6 +11,7 @@ export const KIND_LABEL: Readonly<Record<StagingKind, string>> = {
   CHILLER_STAGE_DOWN: '减台',
   IDLE_AUXILIARY_STOP: '辅机空转',
   OFF_HOURS_STOP: '停机时段',
+  PRE_CLOSE_COAST_STOP: '收市余冷停机',
 };
 
 export interface StagingCard {
@@ -26,6 +27,8 @@ export interface StagingCard {
   readonly capacity: { readonly loadKW: number; readonly remainingKW: number; readonly headroomPercent: number } | null;
   readonly cop: { readonly before: number; readonly after: number } | null;
   readonly idleMinutes: number | null;
+  readonly coastMinutes: number | null;
+  readonly projectedCloseZoneTempC: number | null;
   /** The remaining chillers would run beyond the load the last 14 days showed. */
   readonly extrapolated: boolean;
   readonly requiresTotp: boolean;
@@ -50,15 +53,16 @@ export interface StagingView {
 }
 
 /** Whole-chiller stops first, then auxiliaries. */
-const KIND_ORDER: Readonly<Record<StagingKind, number>> = { OFF_HOURS_STOP: 0, CHILLER_STAGE_DOWN: 1, IDLE_AUXILIARY_STOP: 2 };
+const KIND_ORDER: Readonly<Record<StagingKind, number>> = { OFF_HOURS_STOP: 0, PRE_CLOSE_COAST_STOP: 1, CHILLER_STAGE_DOWN: 2, IDLE_AUXILIARY_STOP: 3 };
 
-const SCOPE_NAME: Readonly<Record<string, string>> = { CHILLER_STAGE_DOWN: '减台', IDLE_AUXILIARY_STOP: '辅机停机', OFF_HOURS_STOP: '停机时段停机' };
+const SCOPE_NAME: Readonly<Record<string, string>> = { CHILLER_STAGE_DOWN: '减台', IDLE_AUXILIARY_STOP: '辅机停机', OFF_HOURS_STOP: '停机时段停机', PRE_CLOSE_COAST_STOP: '收市余冷停机' };
 
 /** Normal plant states the service reports while it looks, not blockers. */
 const QUIET = new Set([
   'CHILLER_STAGE_DOWN_ELIGIBLE', 'IDLE_AUXILIARY_ELIGIBLE', 'PAIRED_CHILLER_RUNNING', 'PAIRED_CHILLER_STARTING',
   'AUXILIARY_ALREADY_STOPPED', 'AUXILIARY_STARTING', 'IDLE_DEBOUNCE_NOT_MET', 'UNSUPPORTED_AUXILIARY_TYPE',
   'OFF_HOURS_STOP_ELIGIBLE', 'IN_COOLING_WINDOW', 'CHILLER_ALREADY_STOPPED',
+  'PRE_CLOSE_COAST_STOP_ELIGIBLE', 'NOT_SCHEDULED_OPEN', 'OUTSIDE_COAST_WINDOW', 'SINGLE_CHILLER_COAST_TOO_EARLY', 'STAGE_DOWN_ALREADY_EMITTED',
 ]);
 
 const EXACT: Readonly<Record<string, string>> = {
@@ -89,6 +93,12 @@ const EXACT: Readonly<Record<string, string>> = {
   PAIRED_CHILLER_STATE_MISSING: '无法读取对应主机的运行状态',
   PAIRED_CHILLER_DRAWING_POWER: '对应主机电表还有功率，确认不了已停机',
   IDLE_DURATION_UNCONFIRMED: '空转时长读数不全，无法确认',
+  ZONE_TEMP_MISSING: '缺新鲜室内温度读数，无法评估收市余冷停机',
+  ZONE_TEMP_STALE: '室内温度探头读数已过期，暂不提前停机',
+  ZONE_TEMP_COAST_MARGIN_INSUFFICIENT: '按当前室内温度和温升趋势推算，打烊前可能偏热，暂不提前停机',
+  NO_RUNNING_CHWP: '没有运行中的冷冻水泵，无法利用管网余冷循环，暂不提前停机',
+  CHILLER_ONLY_STOP_UNAVAILABLE: '这台冷机只登记了会连带停泵的一键停机指令，暂不建议收市余冷停机',
+  NO_CANDIDATE_ELIGIBLE: '当前没有符合停机条件的冷机',
 };
 
 const PREFIX: readonly (readonly [string, string])[] = [
@@ -127,6 +137,8 @@ function card(draft: StagingRecommendationDraft, assetName: (assetId: string) =>
     capacity,
     cop: draft.copBefore !== undefined && draft.projectedCopAfter !== undefined ? { before: draft.copBefore, after: draft.projectedCopAfter } : null,
     idleMinutes: draft.continuousIdleMinutes ?? null,
+    coastMinutes: draft.coastMinutes ?? null,
+    projectedCloseZoneTempC: draft.projectedCloseZoneTempC ?? null,
     extrapolated: draft.extrapolated === true,
     requiresTotp: draft.requiresTotp,
     requiresSupervisorReview: draft.requiresSupervisorReview,

@@ -6407,6 +6407,112 @@
         }
       }
     },
+    "/api/v1/sites/{siteId}/fdd/evaluate/bypass-mixing": {
+      "post": {
+        "operationId": "evaluateSiteFddBypassMixingV212",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "fdd-service",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "assetId": {
+                    "$ref": "#/components/schemas/UUIDv7"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/V212Success"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/V212Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/V212Error"
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{siteId}/commissioning/inspect": {
+      "post": {
+        "operationId": "inspectSiteCommissioningV212",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "fdd-service",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fromUtc": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "toUtc": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/V212Success"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/V212Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/V212Error"
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{siteId}/commissioning/latest": {
+      "get": {
+        "operationId": "getSiteCommissioningLatestV212",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "fdd-service",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/V212Success"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/V212Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/V212Error"
+          }
+        }
+      }
+    },
     "/api/v1/sites/{siteId}/fdd/findings/{findingId}/links": {
       "patch": {
         "operationId": "linkSiteFddFindingV212",
@@ -21679,7 +21785,8 @@
             "enum": [
               "CHILLER_STAGE_DOWN",
               "IDLE_AUXILIARY_STOP",
-              "OFF_HOURS_STOP"
+              "OFF_HOURS_STOP",
+              "PRE_CLOSE_COAST_STOP"
             ]
           },
           "confirmationMode": {
@@ -21775,6 +21882,15 @@
           },
           "extrapolated": {
             "type": "boolean"
+          },
+          "coastMinutes": {
+            "type": "integer"
+          },
+          "projectedCloseZoneTempC": {
+            "type": "number"
+          },
+          "zoneTempMaxC": {
+            "type": "number"
           },
           "rationale": {
             "type": "string"

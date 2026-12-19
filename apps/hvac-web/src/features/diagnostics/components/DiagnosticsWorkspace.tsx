@@ -13,10 +13,11 @@ import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDia
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { formatDecimal, formatTime } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, severity } from '../diagnostics-model';
+import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, severity, STOPPED_BRANCH_BYPASS_RULE } from '../diagnostics-model';
 import { groupByDay, lastDays } from '../diagnostics-overview';
 import { SEVERITY } from '../finding-presentation';
-import { diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, siteFindingsQuery, type EvaluationOutcome } from '../query';
+import { commissioningLatestQuery, diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, runCommissioningInspection, siteFindingsQuery, type EvaluationOutcome } from '../query';
+import { CommissioningReportPanel } from './CommissioningReportPanel';
 import { FindingDetail } from './FindingDetail';
 import { FindingsList, type FindingsRange } from './FindingsList';
 import { LowDeltaTCard, MeterImbalanceCard, type DeltaTHistory } from './RuleCards';
@@ -39,6 +40,7 @@ export function DiagnosticsWorkspace() {
   const queryClient = useQueryClient();
   const findings = useQuery(siteFindingsQuery(site.id));
   const currentRule = useQuery(lowDeltaTRuleQuery(site.id));
+  const commissioning = useQuery(commissioningLatestQuery(site.id));
   const { plant, registry } = useRealtimePlant();
   const [outcome, setOutcome] = useState<EvaluationOutcome | null>(null);
   const [creating, setCreating] = useState(false);
@@ -89,6 +91,18 @@ export function DiagnosticsWorkspace() {
     onError: (error) => notifyError(error instanceof GatewayRequestError ? error.message : '诊断服务暂时不可用'),
   });
 
+  const inspect = useMutation({
+    mutationFn: () => runCommissioningInspection(site.id, principal.session.csrfToken),
+    onSuccess: (report) => {
+      queryClient.setQueryData(diagnosticsKeys.commissioning(site.id), report);
+      if (report.overallStatus === 'FAIL') notifyWarning('调试体检发现异常，请按排查建议核对现场接线与探头');
+      else if (report.overallStatus === 'WARN') notifyWarning('调试体检提示有待复核项');
+      else if (report.overallStatus === 'INSUFFICIENT_ACTIVITY') notifyInfo('近 24 小时运行变化不足，暂无法完成全部核验');
+      else notifySuccess('调试体检通过，未发现接线或传感器异常');
+    },
+    onError: (error) => notifyError(error instanceof GatewayRequestError ? error.message : '调试体检服务暂时不可用'),
+  });
+
   const all = findings.data ?? [];
   const recent = all.filter((finding) => Date.parse(finding.evaluationTo) >= now - 7 * DAY_MS);
   const range: FindingsRange = search.range ?? '7d';
@@ -134,6 +148,16 @@ export function DiagnosticsWorkspace() {
             />
           </div>
 
+          <CommissioningReportPanel
+            inspection={commissioning.data ?? null}
+            state={commissioning.isPending ? 'pending' : commissioning.isError ? 'error' : 'ready'}
+            timeZone={site.timezone}
+            running={inspect.isPending}
+            canRun={Boolean(principal.session.csrfToken)}
+            onRun={() => inspect.mutate()}
+            onRetry={() => void commissioning.refetch()}
+          />
+
           {/* A fixed height only while there is a finding to read; an empty list stays short. */}
           <Panel aria-label="诊断结论" className={cn('grid grid-cols-1 @4xl/main:grid-cols-[340px_minmax(0,1fr)]', selected && '@4xl/main:h-160')}>
             <FindingsList
@@ -174,7 +198,7 @@ export function DiagnosticsWorkspace() {
               initial={{
                 title: `${selectedName}：${selectedRule?.title ?? '诊断结论'}`,
                 priority: SEVERITY[severity(selected)].priority,
-                description: `${formatTime(selected.evaluationTo, site.timezone)} 诊断结论：${selected.findingType === 'METER_IMBALANCE' ? '偏差比' : '测量值'} ${formatDecimal(selected.observedValue, 2)} ${selected.valueUnit}，${selected.findingType === 'METER_IMBALANCE' ? '超出阈值' : '低于阈值'} ${formatDecimal(selected.thresholdValue, 1)} ${selected.valueUnit}。${selectedRule ? `\n处理建议：${selectedRule.actions.join('；')}。` : ''}`,
+                description: `${formatTime(selected.evaluationTo, site.timezone)} 诊断结论：${selected.findingType === 'METER_IMBALANCE' ? '偏差比' : selected.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType ? '混水比例' : '测量值'} ${formatDecimal(selected.observedValue, 2)} ${selected.valueUnit}，${selected.findingType === 'METER_IMBALANCE' || selected.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType ? '超出阈值' : '低于阈值'} ${formatDecimal(selected.thresholdValue, 1)} ${selected.valueUnit}。${selectedRule ? `\n处理建议：${selectedRule.actions.join('；')}。` : ''}`,
               }}
               sourceReferences={[{ domain: 'ASSET', resourceId: selected.assetId, relationship: 'ORIGIN' }]}
               onCreated={() => {

@@ -1,5 +1,5 @@
 import { SETTLED, type CommandStatus } from '../control/control-constants.ts';
-import { REASON_TEXT, type Measure, type MeasureKind } from '../savings/savings-model.ts';
+import { REASON_TEXT, type Measure } from '../savings/savings-model.ts';
 
 // 节能 (PRODUCT.md 4.7): a measure goes 候选建议 → 已批准 → 执行中 → 已核实, and each tab reads its own owner.
 // Candidates are what the optimization service proposes now; the other three are mv-service measures, split by
@@ -92,26 +92,18 @@ export function candidateStatus(command: CandidateCommand | undefined, measures:
   };
 }
 
-/** The status in plain words; an executed candidate waits on someone who may manage savings to open the page. */
-export function candidateStatusLabel(status: CandidateStatus, canManage: boolean): string {
+/** The status in plain words; executed candidates are picked up automatically by the backend verifier. */
+export function candidateStatusLabel(status: CandidateStatus): string {
   switch (status) {
     case 'open': return '待处理';
     case 'sending': return '正在下发';
     case 'unknown': return '执行结果待确认';
     case 'failed': return '没有执行成功';
-    case 'executed': return canManage ? '正在开始核实' : '已执行 · 等管理员开始核实';
+    case 'executed': return '已执行 · 后台正在自动开始核实';
     case 'approved': return '已执行 · 还没开始核实';
     case 'verifying': return '核实中';
     case 'verified': return '已核实';
   }
-}
-
-/** The measure an executed candidate becomes, before the page adds its command and the time it took effect. */
-export interface CandidateMeasureDraft {
-  readonly name: string;
-  readonly kind: MeasureKind;
-  readonly description: string;
-  readonly evidence: string;
 }
 
 export type StepKey = 'candidate' | 'approve' | 'execute' | 'verify';
@@ -137,7 +129,6 @@ export function candidateSteps(candidate: {
   readonly proposedAt: string;
   readonly source: string;
   readonly state: CandidateState;
-  readonly canManage: boolean;
 }): readonly Step[] {
   const { status, measureName, merged, executedAt: at } = candidate.state;
   const proposed = step('candidate', 'done', `${candidate.source}提出`, candidate.proposedAt);
@@ -153,7 +144,7 @@ export function candidateSteps(candidate: {
     case 'failed':
       return [proposed, step('approve', 'current', '指令没有执行成功，不生成措施', null, true), execute, verify];
     case 'executed':
-      return [proposed, step('approve', 'current', candidate.canManage ? '正在自动生成措施' : '有节能项目管理权限的人打开本页后自动生成措施'), execute, verify];
+      return [proposed, step('approve', 'current', '后台正在自动生成措施并开始核实'), execute, verify];
   }
   const approved = step('approve', 'done', merged ? `并入正在核实的「${measureName}」` : '已自动生成措施');
   if (status === 'approved') return [proposed, approved, execute, step('verify', 'current', '还没开始核实，请在措施里确认实施', null, true)];

@@ -57,7 +57,7 @@ export function LoadCurve({ rows, days, now, monthPeakKW, over, spans, timeZone,
         </span>
       </div>
       <ChartContainer config={config} className="aspect-auto h-[320px] w-full">
-        <ComposedChart data={[...rows]} margin={{ left: 4, right: 12, top: 18 }}>
+        <ComposedChart data={[...rows]} margin={{ left: 4, right: 24, top: 18 }}>
           <CartesianGrid {...HORIZONTAL_GRID} />
           <XAxis
             dataKey="at"

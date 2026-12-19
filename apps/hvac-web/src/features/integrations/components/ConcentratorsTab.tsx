@@ -20,14 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   gatewayConcentratorApi,
   gatewayConcentratorEidsKey,
@@ -35,22 +29,20 @@ import {
   gatewayConfigShadowKey,
 } from '@/features/connectivity/gateway-credentials';
 import {
-  CONCENTRATOR_BATTERY_WARNING_MV,
   buildConcentratorChannelRow,
   buildConcentratorSummary,
   describeConcentratorError,
   describeProtectedConcentratorUid,
-  formatConcentratorEidDisplay,
   inferDefaultConcentratorUid,
   isProtectedConcentratorUid,
   mergeConcentratorAudits,
   type ConcentratorChannelRow,
 } from '../concentrator-model';
-import { ConcentratorChannelsSection } from './ConcentratorChannelsSection';
+import { ConcentratorChannelDetailSheet, ConcentratorChannelsSection } from './ConcentratorChannelsSection';
 import { ConcentratorEidSection } from './ConcentratorEidSection';
+import { ConcentratorAuditPanel } from './ConcentratorEidSubsections';
 import { ConcentratorParamsSection } from './ConcentratorParamsSection';
 import { ConcentratorSummaryStrip } from './ConcentratorSummaryStrip';
-import { GovernanceBadge } from './GovernanceShared';
 
 export interface ConcentratorsTabProps {
   readonly siteName: string;
@@ -85,6 +77,7 @@ export function ConcentratorsTab({
   const [unitIdRaw, setUnitIdRaw] = useState<string>(() => String(defaultUnitId));
   const [unitIdCustomized, setUnitIdCustomized] = useState<boolean>(false);
   const [inspectedChannelNum, setInspectedChannelNum] = useState<number | null>(null);
+  const [activeSection, setActiveSection] = useState<'channels' | 'params' | 'eids' | 'audits'>('channels');
 
   useEffect(() => {
     if (unitIdCustomized) return;
@@ -298,7 +291,7 @@ export function ConcentratorsTab({
         tone="warning"
         icon={ShieldAlert}
         title={<h2 className="text-base font-semibold">当前账号无权读取无线集中器</h2>}
-        description="查看现场无线集中器实时通道、串口射频参数与 200 槽 EID 映射需要设备读取权限（device.read），请联系管理员分配相应角色。"
+        description="查看现场无线集中器实时通道、串口射频参数与 200 槽 EID 映射需要相应权限，请联系管理员分配角色。"
       />
     );
   }
@@ -340,8 +333,8 @@ export function ConcentratorsTab({
       {!canWrite ? (
         <Alert>
           <AlertDescription>
-            当前账号仅有查看权限（缺少 device.write），可查看无线集中器通道读数、串口射频参数与
-            200 槽 EID 映射；所有参数修改与 Flash 写入操作已禁用。
+            当前账号仅有查看权限，无法修改集中器参数或映射；可浏览无线探头通道读数、串口射频参数与
+            200 槽 EID 映射。
           </AlertDescription>
         </Alert>
       ) : null}
@@ -469,122 +462,79 @@ export function ConcentratorsTab({
             loading={statusQuery.isPending}
           />
 
-          <ConcentratorChannelsSection
-            rows={channelRows}
-            loading={statusQuery.isPending}
-            onInspectChannel={setInspectedChannelNum}
-          />
-
-          <ConcentratorParamsSection
-            params={statusQuery.data?.params ?? null}
-            loading={statusQuery.isPending}
-            canWrite={canWrite}
-            submitting={paramsMutation.isPending}
-            submitError={paramsMutation.error}
-            onResetError={() => paramsMutation.reset()}
-            onSubmitParams={async (patch, reason, stageIfOffline) => {
-              await paramsMutation.mutateAsync({ patch, reason, stageIfOffline });
+          <Tabs
+            value={activeSection}
+            onValueChange={(next) => {
+              if (next === 'channels' || next === 'params' || next === 'eids' || next === 'audits') {
+                setActiveSection(next);
+              }
             }}
-          />
+            className="gap-4"
+          >
+            <TabsList aria-label="无线集中器分区">
+              <TabsTrigger value="channels">无线探头通道</TabsTrigger>
+              <TabsTrigger value="params">串口与射频参数</TabsTrigger>
+              <TabsTrigger value="eids">200 槽 EID 映射</TabsTrigger>
+              <TabsTrigger value="audits">近期变更记录</TabsTrigger>
+            </TabsList>
 
-          <ConcentratorEidSection
-            slots={eidsQuery.data?.slots ?? null}
-            channelRows={channelRows}
-            audits={mergedAudits}
-            loading={eidsQuery.isPending}
-            canWrite={canWrite}
-            submitting={eidsMutation.isPending}
-            submitError={eidsMutation.error}
-            onResetError={() => eidsMutation.reset()}
-            onSubmitEids={async (slots, reason, stageIfOffline) => {
-              await eidsMutation.mutateAsync({ slots, reason, stageIfOffline });
-            }}
-          />
+            <TabsContent value="channels" className="mt-0">
+              <ConcentratorChannelsSection
+                rows={channelRows}
+                loading={statusQuery.isPending}
+                onInspectChannel={setInspectedChannelNum}
+              />
+            </TabsContent>
+
+            <TabsContent value="params" className="mt-0">
+              <ConcentratorParamsSection
+                params={statusQuery.data?.params ?? null}
+                loading={statusQuery.isPending}
+                canWrite={canWrite}
+                submitting={paramsMutation.isPending}
+                submitError={paramsMutation.error}
+                onResetError={() => paramsMutation.reset()}
+                onSubmitParams={async (patch, reason, stageIfOffline) => {
+                  await paramsMutation.mutateAsync({ patch, reason, stageIfOffline });
+                }}
+              />
+            </TabsContent>
+
+            <TabsContent value="eids" className="mt-0">
+              <ConcentratorEidSection
+                slots={eidsQuery.data?.slots ?? null}
+                channelRows={channelRows}
+                loading={eidsQuery.isPending}
+                canWrite={canWrite}
+                submitting={eidsMutation.isPending}
+                submitError={eidsMutation.error}
+                onResetError={() => eidsMutation.reset()}
+                onSubmitEids={async (slots, reason, stageIfOffline) => {
+                  await eidsMutation.mutateAsync({ slots, reason, stageIfOffline });
+                }}
+              />
+            </TabsContent>
+
+            <TabsContent value="audits" className="mt-0">
+              <ConcentratorAuditPanel
+                loading={statusQuery.isPending || eidsQuery.isPending}
+                audits={mergedAudits}
+              />
+            </TabsContent>
+          </Tabs>
         </>
       ) : null}
 
-      <Sheet
-        open={Boolean(inspectedChannel)}
+      <ConcentratorChannelDetailSheet
+        channel={inspectedChannel}
+        slot={inspectedSlot}
+        siteName={siteName}
+        gatewayName={activeGateway.displayName}
+        unitId={parsedUnitId ?? 1}
         onOpenChange={(open) => {
           if (!open) setInspectedChannelNum(null);
         }}
-      >
-        <SheetContent className="overflow-y-auto data-[side=right]:sm:max-w-[480px]">
-          {inspectedChannel ? (
-            <>
-              <SheetHeader className="gap-2 border-b border-divider px-6 pt-5 pb-4">
-                <div className="flex items-center gap-2 pr-8">
-                  <GovernanceBadge status={inspectedChannel.overallStatus} />
-                </div>
-                <SheetTitle className="font-mono tabular-nums">
-                  通道 CH {String(inspectedChannel.channel).padStart(2, '0')} ·{' '}
-                  {inspectedChannel.sensorModel || '无线测温探头'}
-                </SheetTitle>
-                <SheetDescription>
-                  {siteName || '当前站点'} · {activeGateway.displayName} · UID {parsedUnitId ?? 1}
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="flex flex-col gap-5 px-6 py-5 text-sm">
-                <section aria-label="通道实时读数" className="grid grid-cols-2 gap-4">
-                  <div className="rounded-lg border bg-muted/30 p-3">
-                    <div className="text-xs text-muted-foreground">实时测温</div>
-                    <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
-                      {inspectedChannel.temperatureC !== null
-                        ? `${inspectedChannel.temperatureC.toFixed(1)} °C`
-                        : '—'}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border bg-muted/30 p-3">
-                    <div className="text-xs text-muted-foreground">电池电压</div>
-                    <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
-                      {inspectedChannel.voltageMv !== null
-                        ? `${inspectedChannel.voltageMv} mV`
-                        : '—'}
-                    </div>
-                  </div>
-                </section>
-
-                <section aria-label="硬件绑定与信号参数" className="space-y-3 border-t border-divider pt-4">
-                  <h3 className="text-sm font-semibold text-foreground">探头绑定与寄存器信息</h3>
-                  <dl className="grid grid-cols-2 gap-y-2.5 text-xs">
-                    <dt className="text-muted-foreground">当前通道 EID</dt>
-                    <dd className="font-mono text-right text-foreground tabular-nums">
-                      {formatConcentratorEidDisplay(inspectedChannel.eid)}
-                    </dd>
-                    <dt className="text-muted-foreground">映射表槽位 #{inspectedChannel.channel}</dt>
-                    <dd className="font-mono text-right text-foreground tabular-nums">
-                      {inspectedSlot ? formatConcentratorEidDisplay(inspectedSlot.eid) : '—'}
-                    </dd>
-                    <dt className="text-muted-foreground">无线信号强度 (RSSI)</dt>
-                    <dd className="font-mono text-right text-foreground tabular-nums">
-                      {inspectedChannel.rssiDbm !== null ? `${inspectedChannel.rssiDbm} dBm` : '—'}
-                    </dd>
-                    <dt className="text-muted-foreground">传感器类型代码</dt>
-                    <dd className="font-mono text-right text-foreground tabular-nums">
-                      {inspectedChannel.sensorType}
-                    </dd>
-                    <dt className="text-muted-foreground">Modbus FC04 寄存器偏移</dt>
-                    <dd className="font-mono text-right text-foreground tabular-nums">
-                      0x{((inspectedChannel.channel - 1) * 5).toString(16).toUpperCase().padStart(4, '0')}
-                    </dd>
-                  </dl>
-                </section>
-
-                {inspectedChannel.voltageMv !== null &&
-                inspectedChannel.voltageMv < CONCENTRATOR_BATTERY_WARNING_MV ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      该无线探头电池电压低于 {CONCENTRATOR_BATTERY_WARNING_MV} mV（当前{' '}
-                      {inspectedChannel.voltageMv} mV），建议尽快安排现场巡检更换电池，防止信号断线。
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-              </div>
-            </>
-          ) : null}
-        </SheetContent>
-      </Sheet>
+      />
     </div>
   );
 }

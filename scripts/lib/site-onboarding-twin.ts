@@ -285,7 +285,7 @@ export function buildPointSubjectBindingsSql(
       if (typeof point.semanticRole !== 'string' || !SEMANTIC_ROLE_SET.has(point.semanticRole)) {
         throw new Error(`${device.code}/${point.code}: unknown semanticRole ${String(point.semanticRole)}`);
       }
-      if (point.pointType === 'COMMAND') {
+      if (point.pointType === 'COMMAND' && !COMMAND_SEMANTIC_ROLE_SET.has(point.semanticRole)) {
         throw new Error(`${device.code}/${point.code}: COMMAND point cannot declare semanticRole`);
       }
     }

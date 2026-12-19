@@ -219,7 +219,7 @@ export function UtilityBillsTab({
     <DataTableBlock
       title="结算电费单"
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <ToggleGroup
             type="single"
             size="sm"
@@ -240,6 +240,7 @@ export function UtilityBillsTab({
             ))}
           </ToggleGroup>
 
+          <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
           <ToggleGroup
             type="single"
             size="sm"
@@ -274,6 +275,8 @@ export function UtilityBillsTab({
         </StateCard>
       ) : isLoading ? (
         <Skeleton className="h-48 w-full rounded-xl" />
+      ) : rows.length === 0 ? (
+        emptyContent
       ) : (
         <DataTable
           table={table}

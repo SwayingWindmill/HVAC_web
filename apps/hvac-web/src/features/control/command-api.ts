@@ -71,12 +71,38 @@ export async function listCommands(siteId: string, signal?: AbortSignal): Promis
   return body.data;
 }
 
+export type CandidateCitationSource =
+  | 'SUPPLY_SETPOINT'
+  | 'AUXILIARY_TARGET'
+  | 'STAGING_STOP'
+  | 'AUTO_CONTROL'
+  | 'DEMAND_SHAVING';
+
+export type CandidateMeasureKind =
+  | 'SETPOINT_RESET'
+  | 'CONTROL_SEQUENCE'
+  | 'EQUIPMENT_RETROFIT'
+  | 'OPERATING_SCHEDULE'
+  | 'OTHER';
+
+export interface CandidateCitation {
+  readonly source: CandidateCitationSource;
+  readonly referenceId: string;
+  readonly name: string;
+  readonly kind: CandidateMeasureKind;
+  readonly description?: string;
+  readonly evidence?: string;
+  readonly boundaryDeviceId?: string;
+}
+
 export interface CommandInput {
   readonly assetId: string;
   readonly commandPointId: string;
   readonly parameters: Readonly<Record<string, number>>;
   /** The authenticator's 6-digit code; the Gateway requires it for high and critical risk. */
   readonly verificationCode?: string;
+  /** Optional optimization/staging source so mv-service adopts the executed command automatically. */
+  readonly candidateCitation?: CandidateCitation;
 }
 
 export function createCommand(input: CommandInput, csrfToken: string): Promise<Command> {

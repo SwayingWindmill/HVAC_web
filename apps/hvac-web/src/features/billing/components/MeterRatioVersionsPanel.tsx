@@ -18,8 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
-import { formatTime } from '@/lib/operator-format';
+import { formatTelemetryUnit, resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
+import { formatTime, stripEndpointSuffix } from '@/lib/operator-format';
 import {
   canRetireRatioVersion,
   deriveRatioLifecycleStatus,
@@ -69,16 +69,17 @@ export function MeterRatioVersionsPanel({
     if (!model) {
       return { pointOptions: [], pointById: new Map() };
     }
-    const deviceNames = new Map(model.devices.map((device) => [device.id, device.displayName]));
+    const deviceNames = new Map(model.devices.map((device) => [device.id, stripEndpointSuffix(device.displayName)]));
     const options: TelemetryPointOption[] = model.telemetryPoints
       .filter((point) => point.status === 'ACTIVE')
       .map((point) => {
         const deviceName = deviceNames.get(point.reportingDeviceId) ?? '';
         const pointLabel = resolveTelemetryPointLabel(point);
+        const unit = formatTelemetryUnit(point.unit);
         return {
           id: point.id,
           label: deviceName ? `${deviceName} · ${pointLabel}` : pointLabel,
-          sublabel: point.unit ? `${point.pointCode} · ${point.unit}` : point.pointCode,
+          sublabel: unit ? `${pointLabel} · ${unit}` : pointLabel,
           isCounter: point.pointType === 'COUNTER',
         };
       })

@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { SeverityMark } from '@/components/severity-mark';
+import { formatTelemetryUnit } from '@/domain/centralPlantTelemetry';
 import { SEVERITY_LEVEL_LABELS, type SeverityLevel } from '@/lib/operator-format';
 import { formatEdgeEvaluationProvenance } from './alarm-operations';
 import type {
@@ -110,6 +111,25 @@ const SNAPSHOT_KEY_LABELS: Readonly<Record<string, string>> = {
   value: '测量值',
 };
 
+const SNAPSHOT_KEY_UNITS: Readonly<Record<string, string>> = {
+  supplyTemp: '°C',
+  supply_water_temperature: '°C',
+  returnTemp: '°C',
+  return_water_temperature: '°C',
+  leaving_evaporator_temperature: '°C',
+  leaving_condenser_temperature: '°C',
+  entering_condenser_temperature: '°C',
+  outdoorTemp: '°C',
+  outdoor_temperature: '°C',
+  wet_bulb_temperature: '°C',
+  frequency: 'Hz',
+  power: 'kW',
+  power_total: 'kW',
+  active_power: 'kW',
+  active_energy_total: 'kWh',
+  probe_offset: '°C',
+};
+
 export interface EvaluationDisplayContext {
   readonly deviceNames?: ReadonlyMap<string, string>;
   readonly pointByReading?: ReadonlyMap<string, { readonly name: string; readonly unit?: string | null }>;
@@ -119,23 +139,44 @@ const UUID_LIKE_VALUE = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
 const RAW_ENUM_TOKEN = /^[A-Z][A-Z0-9_]{2,}$/;
 const RAW_IDENTIFIER_TOKEN = /^[a-z0-9_./:-]+$/i;
 
-function resolveReadingLabel(rawKey: string, context?: EvaluationDisplayContext): string | null {
+function resolveReadingDisplay(
+  rawKey: string,
+  context?: EvaluationDisplayContext,
+): { readonly label: string; readonly unit: string | null } | null {
   const fromCatalog = context?.pointByReading?.get(rawKey);
   if (fromCatalog?.name) {
     const slash = rawKey.indexOf('/');
     const deviceId = slash > 0 ? rawKey.slice(0, slash) : '';
     const deviceName = deviceId ? context?.deviceNames?.get(deviceId) : undefined;
-    return deviceName && !fromCatalog.name.includes(deviceName) ? `${deviceName} ${fromCatalog.name}` : fromCatalog.name;
+    const label = deviceName && !fromCatalog.name.includes(deviceName) ? `${deviceName} ${fromCatalog.name}` : fromCatalog.name;
+    return { label, unit: formatTelemetryUnit(fromCatalog.unit) };
   }
   const slash = rawKey.indexOf('/');
   const pointKey = slash > 0 && UUID_LIKE_VALUE.test(rawKey.slice(0, slash)) ? rawKey.slice(slash + 1) : rawKey;
   if (SNAPSHOT_KEY_LABELS[pointKey]) {
-    return SNAPSHOT_KEY_LABELS[pointKey];
+    let catalogUnit: string | null = null;
+    if (context?.pointByReading) {
+      const suffix = `/${pointKey}`;
+      for (const [key, entry] of context.pointByReading) {
+        if (key.endsWith(suffix) && entry.unit) {
+          catalogUnit = formatTelemetryUnit(entry.unit);
+          if (catalogUnit) break;
+        }
+      }
+    }
+    return {
+      label: SNAPSHOT_KEY_LABELS[pointKey],
+      unit: catalogUnit ?? SNAPSHOT_KEY_UNITS[pointKey] ?? null,
+    };
   }
   if (!UUID_LIKE_VALUE.test(pointKey) && !RAW_ENUM_TOKEN.test(pointKey) && !RAW_IDENTIFIER_TOKEN.test(pointKey)) {
-    return pointKey;
+    return { label: pointKey, unit: null };
   }
   return null;
+}
+
+function resolveReadingLabel(rawKey: string, context?: EvaluationDisplayContext): string | null {
+  return resolveReadingDisplay(rawKey, context)?.label ?? null;
 }
 
 export function formatQualityBlocker(blocker: string | undefined, context?: EvaluationDisplayContext): string | null {
@@ -176,10 +217,10 @@ function readObjectField(obj: unknown, fieldName: string): unknown {
   return undefined;
 }
 
-function formatSnapshotScalar(label: string, rawValue: unknown): string | null {
+function formatSnapshotScalar(label: string, rawValue: unknown, unit?: string | null): string | null {
   if (typeof rawValue === 'number' && Number.isFinite(rawValue)) {
     const formatted = Number.isInteger(rawValue) ? String(rawValue) : rawValue.toFixed(1);
-    return `${label} ${formatted}`;
+    return unit ? `${label} ${formatted} ${unit}` : `${label} ${formatted}`;
   }
   if (typeof rawValue === 'boolean') {
     return `${label} ${rawValue ? '是' : '否'}`;
@@ -197,41 +238,46 @@ function formatSnapshotScalar(label: string, rawValue: unknown): string | null {
 
 function formatInputFact(fallbackKey: string, rawFact: unknown, context?: EvaluationDisplayContext): string | null {
   if (typeof rawFact !== 'object' || rawFact === null || Array.isArray(rawFact)) {
-    const label = resolveReadingLabel(fallbackKey, context);
-    return label ? formatSnapshotScalar(label, rawFact) : null;
+    const resolved = resolveReadingDisplay(fallbackKey, context);
+    return resolved ? formatSnapshotScalar(resolved.label, rawFact, resolved.unit) : null;
   }
   const factKey = readObjectField(rawFact, 'key');
   const resolvedKey = typeof factKey === 'string' && factKey.trim() !== '' ? factKey.trim() : fallbackKey;
-  const label = resolveReadingLabel(resolvedKey, context) ?? resolveReadingLabel(fallbackKey, context);
-  if (!label) return null;
+  const resolved = resolveReadingDisplay(resolvedKey, context) ?? resolveReadingDisplay(fallbackKey, context);
+  if (!resolved) return null;
+  const { label } = resolved;
 
   if (readObjectField(rawFact, 'present') === false) {
     return `${label} 无读数`;
   }
 
+  const factUnitField = readObjectField(rawFact, 'unit');
   const typedValue = readObjectField(rawFact, 'value');
+  const valueUnitField = readObjectField(typedValue, 'unit');
+  const unit = formatTelemetryUnit(typeof factUnitField === 'string' ? factUnitField : typeof valueUnitField === 'string' ? valueUnitField : null) ?? resolved.unit;
+
   if (typeof typedValue !== 'object' || typedValue === null || Array.isArray(typedValue)) {
-    return formatSnapshotScalar(label, typedValue);
+    return formatSnapshotScalar(label, typedValue, unit);
   }
 
   const valueType = readObjectField(typedValue, 'type');
   if (valueType === 'NUMBER') {
     const num = readObjectField(typedValue, 'number');
-    return formatSnapshotScalar(label, typeof num === 'number' ? num : 0);
+    return formatSnapshotScalar(label, typeof num === 'number' ? num : 0, unit);
   }
   if (valueType === 'BOOLEAN') {
     const flag = readObjectField(typedValue, 'boolean');
-    return formatSnapshotScalar(label, typeof flag === 'boolean' ? flag : false);
+    return formatSnapshotScalar(label, typeof flag === 'boolean' ? flag : false, unit);
   }
   if (valueType === 'STRING') {
-    return formatSnapshotScalar(label, readObjectField(typedValue, 'string'));
+    return formatSnapshotScalar(label, readObjectField(typedValue, 'string'), unit);
   }
 
   return (
-    formatSnapshotScalar(label, readObjectField(typedValue, 'number')) ??
-    formatSnapshotScalar(label, readObjectField(typedValue, 'boolean')) ??
-    formatSnapshotScalar(label, readObjectField(typedValue, 'string')) ??
-    formatSnapshotScalar(label, readObjectField(typedValue, 'text'))
+    formatSnapshotScalar(label, readObjectField(typedValue, 'number'), unit) ??
+    formatSnapshotScalar(label, readObjectField(typedValue, 'boolean'), unit) ??
+    formatSnapshotScalar(label, readObjectField(typedValue, 'string'), unit) ??
+    formatSnapshotScalar(label, readObjectField(typedValue, 'text'), unit)
   );
 }
 
@@ -255,9 +301,9 @@ export function formatEvaluationSnapshot(snapshot: Readonly<Record<string, unkno
 
   for (const [key, rawValue] of Object.entries(snapshot)) {
     if (rawValue === null || rawValue === undefined || SNAPSHOT_METADATA_KEYS.has(key)) continue;
-    const label = resolveReadingLabel(key, context);
-    if (!label) continue;
-    const formatted = formatSnapshotScalar(label, rawValue);
+    const resolved = resolveReadingDisplay(key, context);
+    if (!resolved) continue;
+    const formatted = formatSnapshotScalar(resolved.label, rawValue, resolved.unit);
     if (formatted) {
       parts.push(formatted);
     }

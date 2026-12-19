@@ -4,6 +4,8 @@ import { ShieldCheck } from 'lucide-react';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
 import { Panel } from '@/blocks/panel';
 import { StateCard } from '@/blocks/state/state-card';
+import { resolveTelemetryPointLabel } from '@/domain/centralPlantTelemetry';
+import { stripEndpointSuffix } from '@/lib/operator-format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -65,6 +67,36 @@ export interface CounterAnomalyAuditTabProps {
   readonly timeZone: string;
 }
 
+const COUNTER_KEY_LABELS: Readonly<Record<string, string>> = {
+  energy: '累计电量',
+  'hvac meter energy': '中央空调总电量',
+  hvac_meter_energy: '中央空调总电量',
+  active_energy: '有功累计电量',
+  cooling_energy: '累计冷量',
+  accumulated_cooling_energy: '累计冷量',
+  flow_total: '累计流量',
+};
+
+function resolveCounterPointLabel(input: {
+  readonly displayName?: string;
+  readonly pointCode?: string;
+  readonly sourceKey?: string;
+  readonly telemetryKey?: string;
+}): string {
+  const candidates = [input.sourceKey, input.pointCode, input.telemetryKey, input.displayName];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    const fromDomain = resolveTelemetryPointLabel({ pointCode: trimmed, displayName: null });
+    if (fromDomain !== trimmed) return fromDomain;
+    const mapped = COUNTER_KEY_LABELS[trimmed.toLowerCase()];
+    if (mapped) return mapped;
+  }
+  const cleanDisplay = input.displayName?.trim();
+  if (cleanDisplay && /[\u4e00-\u9fff]/.test(cleanDisplay)) return cleanDisplay;
+  return '累计电量';
+}
+
 export function CounterAnomalyAuditTab({ siteId, timeZone }: CounterAnomalyAuditTabProps) {
   const [period, setPeriod] = useState<EnergyPeriod>('today');
   const [anomaliesOnly, setAnomaliesOnly] = useState(true);
@@ -99,15 +131,15 @@ export function CounterAnomalyAuditTab({ siteId, timeZone }: CounterAnomalyAudit
     if (!model) {
       return {
         deviceById: new Map<string, string>(),
-        pointById: new Map<string, { readonly displayName: string; readonly pointCode: string }>(),
+        pointById: new Map<string, { readonly displayName: string; readonly pointCode: string; readonly sourceKey: string }>(),
       };
     }
     return {
-      deviceById: new Map(model.devices.map((device) => [device.id, device.displayName])),
+      deviceById: new Map(model.devices.map((device) => [device.id, stripEndpointSuffix(device.displayName)])),
       pointById: new Map(
         model.telemetryPoints.map((point) => [
           point.id,
-          { displayName: point.displayName, pointCode: point.pointCode },
+          { displayName: point.displayName, pointCode: point.pointCode, sourceKey: point.sourceKey },
         ]),
       ),
     };
@@ -132,21 +164,18 @@ export function CounterAnomalyAuditTab({ siteId, timeZone }: CounterAnomalyAudit
   }): { readonly title: string; readonly subtitle: string | null } => {
     const deviceName = item.deviceId ? deviceById.get(item.deviceId) : undefined;
     const pointMeta = pointById.get(item.pointId);
-    if (pointMeta) {
-      return {
-        title: deviceName ? `${deviceName} · ${pointMeta.displayName}` : pointMeta.displayName,
-        subtitle: pointMeta.pointCode,
-      };
-    }
-    const cleanKey = item.telemetryKey.trim();
-    if (cleanKey) {
-      return {
-        title: deviceName ? `${deviceName} · ${cleanKey}` : cleanKey,
-        subtitle: null,
-      };
-    }
+    const pointLabel = pointMeta
+      ? resolveCounterPointLabel({
+          displayName: pointMeta.displayName,
+          pointCode: pointMeta.pointCode,
+          sourceKey: pointMeta.sourceKey,
+          telemetryKey: item.telemetryKey,
+        })
+      : item.telemetryKey.trim()
+        ? resolveCounterPointLabel({ telemetryKey: item.telemetryKey })
+        : '累计表计';
     return {
-      title: deviceName ? `${deviceName} · 累计表计` : '累计电表测点',
+      title: deviceName ? `${deviceName} · ${pointLabel}` : pointLabel,
       subtitle: null,
     };
   };
