@@ -75,7 +75,8 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
   const forecast = useQuery(siteLoadForecastQuery(siteId));
   const tariff = useQuery(siteTariffQuery(siteId));
   const demandPolicy = useQuery(siteDemandPolicyQuery(siteId));
-  const demandShaving = useQuery(siteDemandShavingQuery(siteId));
+  const demandShavingEnabled = demandPolicy.data?.enabled === true && demandPolicy.data.billingMode !== 'NONE';
+  const demandShaving = useQuery({ ...siteDemandShavingQuery(siteId), enabled: demandShavingEnabled });
   const prices = tariff.data ?? undefined;
   const demandBilled = billsDemand(prices);
 
