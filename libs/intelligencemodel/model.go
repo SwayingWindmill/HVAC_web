@@ -98,9 +98,30 @@ type FDDFinding struct {
 	WorkOrderID       string    `json:"workOrderId,omitempty"`
 	CreatedAt         time.Time `json:"createdAt"`
 	// What the evidence measured, against the threshold the rule applied, in UCUM units.
-	ObservedValue  float64 `json:"observedValue"`
-	ThresholdValue float64 `json:"thresholdValue"`
-	ValueUnit      string  `json:"valueUnit"`
+	ObservedValue    float64              `json:"observedValue"`
+	ThresholdValue   float64              `json:"thresholdValue"`
+	ValueUnit        string               `json:"valueUnit"`
+	DiagnosticDetail *FDDDiagnosticDetail `json:"diagnosticDetail,omitempty"`
+}
+
+// FDDDiagnosticDetail stores typed rule-specific quantitative diagnostics persisted in fdd_findings.diagnostic_detail.
+type FDDDiagnosticDetail struct {
+	MeanBypassRatioPct            float64 `json:"meanBypassRatioPct"`
+	MeanMixingSpreadK             float64 `json:"meanMixingSpreadK"`
+	MeanEvapLeavingTempC          float64 `json:"meanEvapLeavingTempC"`
+	MeanHeaderSupplyTempC         float64 `json:"meanHeaderSupplyTempC"`
+	MeanHeaderReturnTempC         float64 `json:"meanHeaderReturnTempC"`
+	UncertaintySpreadK            float64 `json:"uncertaintySpreadK"`
+	RunningChillerCount           int     `json:"runningChillerCount"`
+	StoppedUnisolatedChillerCount int     `json:"stoppedUnisolatedChillerCount"`
+	UnisolatedBranchCount         int     `json:"unisolatedBranchCount"`
+	WastedPumpPowerKW             float64 `json:"wastedPumpPowerKw"`
+	ChillerLiftPenaltyKW          float64 `json:"chillerLiftPenaltyKw"`
+	WastedPowerKW                 float64 `json:"wastedPowerKw"`
+	EstimatedAnnualWasteKWh       float64 `json:"estimatedAnnualWasteKwh"`
+	EstimatedAnnualWasteCNY       float64 `json:"estimatedAnnualWasteCny"`
+	EstimatedRetrofitCostCNY      float64 `json:"estimatedRetrofitCostCny"`
+	StaticPaybackMonths           float64 `json:"staticPaybackMonths"`
 }
 
 type RecommendationApproval string

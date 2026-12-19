@@ -15,6 +15,7 @@ const findingSchema: z.ZodType<Finding> = z.object({
   valueUnit: z.string(),
   confidence: z.number(),
   createdAt: z.string(),
+  diagnosticDetail: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 const findingsResponseSchema = z.object({ items: z.array(findingSchema) });

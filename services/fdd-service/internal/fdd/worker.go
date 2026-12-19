@@ -34,6 +34,10 @@ type meterImbalanceEvaluator interface {
 	EvaluateMeterImbalance(ctx context.Context, input MeterImbalanceRequest) (MeterImbalanceResult, error)
 }
 
+type bypassMixingEvaluator interface {
+	EvaluateBypassMixing(ctx context.Context, input BypassMixingRequest) (BypassMixingResult, error)
+}
+
 // MeterBalanceSiteLister lists Tenant and Site scopes eligible for periodic meter-imbalance checks.
 type MeterBalanceSiteLister interface {
 	ListRecentMeterBalanceSites(ctx context.Context, from, to time.Time) ([]SiteRuleScope, error)
@@ -43,6 +47,7 @@ type scheduledEvaluationPlan struct {
 	ruleCode       string
 	lowDeltaT      EvaluationRequest
 	meterImbalance MeterImbalanceRequest
+	bypassMixing   BypassMixingRequest
 }
 
 func (store *PostgresStore) EvaluationQueue() (*schedulerjob.Queue, error) {
@@ -192,6 +197,20 @@ func scheduledPlan(job schedulerjob.Job) (scheduledEvaluationPlan, error) {
 			return scheduledEvaluationPlan{}, err
 		}
 		return scheduledEvaluationPlan{ruleCode: MeterImbalanceRuleCode, meterImbalance: request}, nil
+	case StoppedBranchBypassRuleCode:
+		if raw.DeviceID != "" || raw.FromUTC != nil || raw.ToUTC != nil {
+			return scheduledEvaluationPlan{}, errors.New("deviceId, fromUtc and toUtc are not valid for STOPPED_BRANCH_BYPASS_MIXING evaluations")
+		}
+		request := BypassMixingRequest{
+			TenantID: job.TenantID,
+			SiteID:   job.SiteID,
+			AssetID:  raw.AssetID,
+			At:       job.ScheduledFor.UTC(),
+		}
+		if err := request.Validate(); err != nil {
+			return scheduledEvaluationPlan{}, err
+		}
+		return scheduledEvaluationPlan{ruleCode: StoppedBranchBypassRuleCode, bypassMixing: request}, nil
 	default:
 		return scheduledEvaluationPlan{}, fmt.Errorf("unsupported FDD evaluation ruleCode %q", raw.RuleCode)
 	}
@@ -208,6 +227,17 @@ func executeScheduledPlan(ctx context.Context, service lowDeltaTEvaluator, plan 
 			return nil, err, nil
 		}
 		return meterImbalanceJobOutput(result), nil, nil
+	}
+	if plan.ruleCode == StoppedBranchBypassRuleCode {
+		evaluator, ok := service.(bypassMixingEvaluator)
+		if !ok {
+			return nil, nil, errors.New("FDD evaluator does not support bypass mixing")
+		}
+		result, err := evaluator.EvaluateBypassMixing(ctx, plan.bypassMixing)
+		if err != nil {
+			return nil, err, nil
+		}
+		return bypassMixingJobOutput(result), nil, nil
 	}
 	result, err := service.EvaluateLowDeltaT(ctx, plan.lowDeltaT)
 	if err != nil {
@@ -241,6 +271,27 @@ func meterImbalanceJobOutput(result MeterImbalanceResult) map[string]any {
 		"observedGapKWh":  result.ObservedGapKWh,
 		"thresholdRatio":  result.ThresholdRatio,
 		"affectedHours":   result.AffectedHours,
+	}
+	if result.Finding != nil {
+		output["findingId"] = result.Finding.ID
+	}
+	return output
+}
+
+func bypassMixingJobOutput(result BypassMixingResult) map[string]any {
+	output := map[string]any{
+		"ruleCode":              StoppedBranchBypassRuleCode,
+		"status":                result.Status,
+		"unisolatedBranchCount": result.UnisolatedBranchCount,
+	}
+	if result.Reason != "" {
+		output["reason"] = result.Reason
+	}
+	if result.Detail != nil {
+		output["meanBypassRatioPct"] = result.Detail.MeanBypassRatioPct
+		output["wastedPowerKw"] = result.Detail.WastedPowerKW
+		output["estimatedAnnualWasteCny"] = result.Detail.EstimatedAnnualWasteCNY
+		output["staticPaybackMonths"] = result.Detail.StaticPaybackMonths
 	}
 	if result.Finding != nil {
 		output["findingId"] = result.Finding.ID

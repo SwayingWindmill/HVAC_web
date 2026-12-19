@@ -27,7 +27,7 @@ import { buildFindingTrendSearch } from '@/features/operations/trends/trends-ove
 import { STATUS_LABELS } from '@/features/work-orders/work-order-presentation';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { formatDecimal, formatTime } from '@/lib/operator-format';
-import { LOW_DELTA_T, ruleFor, severity, type DiagnosticRule, type Finding } from '../diagnostics-model';
+import { LOW_DELTA_T, parseBypassMixingDetail, ruleFor, severity, STOPPED_BRANCH_BYPASS_RULE, type DiagnosticRule, type Finding } from '../diagnostics-model';
 import { FindingSeverityBadge, SEVERITY } from '../finding-presentation';
 
 const HOUR_MS = 3_600_000;
@@ -49,6 +49,46 @@ function ChartNote({ children }: { readonly children: ReactNode }) {
   return <p className="flex h-48 items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">{children}</p>;
 }
 
+function BypassMixingEvidence({ finding }: { readonly finding: Finding }) {
+  const detail = parseBypassMixingDetail(finding.diagnosticDetail);
+  if (!detail) return <ChartNote>暂无停机冷机支路混水测算明细</ChartNote>;
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-divider bg-muted p-4 text-sm">
+      <dl className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">混水比例</dt>
+          <dd className="text-base font-semibold tabular-nums">{formatDecimal(detail.meanBypassRatioPct, 1)} %</dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">每小时多耗电功率</dt>
+          <dd className="text-base font-semibold tabular-nums">{formatDecimal(detail.wastedPowerKw, 2)} kW</dd>
+          <dd className="text-xs text-muted-foreground tabular-nums">
+            水泵 {formatDecimal(detail.wastedPumpPowerKw, 2)} · 冷机 {formatDecimal(detail.chillerLiftPenaltyKw, 2)} kW
+          </dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">预计年化多支电费</dt>
+          <dd className="text-base font-semibold tabular-nums">¥{formatDecimal(detail.estimatedAnnualWasteCny, 0)}</dd>
+          <dd className="text-xs text-muted-foreground tabular-nums">约 {formatDecimal(detail.estimatedAnnualWasteKwh, 0)} kWh/年</dd>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-xs text-muted-foreground">加装电动隔离蝶阀预计回本</dt>
+          <dd className="text-base font-semibold tabular-nums">
+            {detail.estimatedAnnualWasteCny > 0 ? `${formatDecimal(detail.staticPaybackMonths, 1)} 个月` : '无法估算'}
+          </dd>
+          <dd className="text-xs text-muted-foreground tabular-nums">
+            {detail.unisolatedBranchCount} 条未隔离支路 · 估算 ¥{formatDecimal(detail.estimatedRetrofitCostCny, 0)}
+          </dd>
+        </div>
+      </dl>
+      <p className="border-t border-divider pt-2.5 text-xs text-secondary-foreground tabular-nums">
+        运行冷机 {detail.runningChillerCount} 台、未隔离停机冷机 {detail.stoppedUnisolatedChillerCount} 台；
+        平均混水温升 {formatDecimal(detail.meanMixingSpreadK, 2)} K（总供水 {formatDecimal(detail.meanHeaderSupplyTempC, 2)} ℃ / 运行冷机出水 {formatDecimal(detail.meanEvapLeavingTempC, 2)} ℃ / 总回水 {formatDecimal(detail.meanHeaderReturnTempC, 2)} ℃）。
+      </p>
+    </div>
+  );
+}
+
 function EvidenceChart({ finding, plant, meterId, rule }: {
   readonly finding: Finding;
   readonly plant: PlantView;
@@ -57,6 +97,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
 }) {
   const { site, principal } = siteRoute.useRouteContext();
   const isImbalance = finding.findingType === 'METER_IMBALANCE';
+  const isBypass = finding.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType;
   const allowed = principal.authorization.capabilities.includes('telemetry.history.read');
   const pointCode = plant.devices.find((device) => device.deviceId === meterId)?.row.telemetryPoints
     .find((point) => point.sourceKey === DELTA_T_KEY && point.status === 'ACTIVE')?.pointCode;
@@ -74,7 +115,7 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
       timezone: site.timezone,
       csrfToken: principal.session.csrfToken,
     }),
-    enabled: !isImbalance && allowed && Boolean(meterId && pointCode),
+    enabled: !isImbalance && !isBypass && allowed && Boolean(meterId && pointCode),
   });
   const points = (pointCode ? history.data?.get(pointCode) : undefined) ?? [];
   const windowStart = Date.parse(finding.evaluationFrom);
@@ -85,10 +126,12 @@ function EvidenceChart({ finding, plant, meterId, rule }: {
       <h3 className="flex items-baseline gap-2 text-sm font-semibold">
         诊断依据
         <span className="text-xs font-normal text-muted-foreground">
-          {isImbalance ? '计量回路偏差比比对结果' : '诊断前 6 小时至后 2 小时 · 每 15 分钟'}
+          {isBypass ? '停机支路混水与改造回本测算' : isImbalance ? '计量回路偏差比比对结果' : '诊断前 6 小时至后 2 小时 · 每 15 分钟'}
         </span>
       </h3>
-      {isImbalance ? (
+      {isBypass ? (
+        <BypassMixingEvidence finding={finding} />
+      ) : isImbalance ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 text-sm">
           <span className="text-secondary-foreground">请对照能耗分析中空调总电表与各设备电表的读数，排查互感器倍率、通信丢包或未接电表的负荷。</span>
           <Button size="sm" variant="outline" asChild>
@@ -233,7 +276,9 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
   const explain = useAssistantPanel((state) => state.explain);
   const rule = ruleFor(finding.findingType);
   const level = SEVERITY[severity(finding)];
-  const isExcess = finding.findingType === 'METER_IMBALANCE';
+  const isImbalance = finding.findingType === 'METER_IMBALANCE';
+  const isBypass = finding.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType;
+  const isExcess = isImbalance || isBypass;
   const deviationLabel = isExcess ? '超出阈值' : '低于阈值';
   const shortfall = finding.thresholdValue !== 0
     ? Math.round((Math.abs(finding.observedValue - finding.thresholdValue) / Math.abs(finding.thresholdValue)) * 100)
@@ -252,7 +297,7 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
   const copyLink = () => {
     void navigator.clipboard.writeText(window.location.href).then(() => notifySuccess('链接已复制'), () => notifyError('无法复制链接'));
   };
-  const metricName = isExcess ? '偏差比' : rule ? '供回水温差' : '测量值';
+  const metricName = isImbalance ? '偏差比' : isBypass ? '混水比例' : rule ? '供回水温差' : '测量值';
   return (
     <section role="region" aria-label="诊断结论详情" className="flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto px-6 py-5">
       <header className="flex flex-col gap-3">
@@ -268,8 +313,8 @@ export function FindingDetail({ finding, assetName, plant, meterId, onCreate }: 
           <InfoTip>诊断结论由运行数据推断，处理前请到现场核实</InfoTip>
         </h2>
         <dl className="grid grid-cols-2 divide-divider overflow-hidden rounded-lg border border-divider @3xl/main:grid-cols-4 @3xl/main:divide-x">
-          <KeyFigure label={isExcess ? '差额' : '测量值'}>{formatDecimal(finding.observedValue, 2)} {finding.valueUnit}</KeyFigure>
-          <KeyFigure label={isExcess ? '允许' : '阈值'}>{formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}</KeyFigure>
+          <KeyFigure label={isImbalance ? '差额' : isBypass ? '混水比例' : '测量值'}>{formatDecimal(finding.observedValue, 2)} {finding.valueUnit}</KeyFigure>
+          <KeyFigure label={isImbalance ? '允许' : isBypass ? '允许上限' : '阈值'}>{formatDecimal(finding.thresholdValue, 1)} {finding.valueUnit}</KeyFigure>
           <KeyFigure label="偏离">{deviationLabel.slice(0, 2)} {shortfall > 999 ? '999%+' : `${shortfall}%`}</KeyFigure>
           <KeyFigure label="诊断窗口"><span className="font-mono">{clock(finding.evaluationFrom, site.timezone)}–{clock(finding.evaluationTo, site.timezone)}</span></KeyFigure>
         </dl>
