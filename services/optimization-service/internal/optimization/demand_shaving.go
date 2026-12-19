@@ -263,9 +263,10 @@ func EvaluateDemandShaving(input DemandShavingInput) DemandShavingEvaluation {
 		liveSurge: liveSurge, hasBreach: hasBreach, hasWarning: hasWarning,
 		hasZoneMargin: hasZoneMargin, zoneMarginK: comfortMax - zoneP80, minRunDur: minRun,
 	}
-	if caps.Actuation == planttwin.ActuationRelayStagingOnly {
+	switch caps.Actuation {
+	case planttwin.ActuationRelayStagingOnly:
 		evaluateRelayDemandActions(dc, &eval)
-	} else if caps.Actuation == planttwin.ActuationContinuousModulation {
+	case planttwin.ActuationContinuousModulation:
 		evaluateContinuousDemandActions(dc, &eval)
 	}
 	return eval
@@ -405,7 +406,7 @@ func tryAppendStageCapAction(dc demandEvalCtx, tier int, overshootKW float64, al
 	}
 	isPreClose := allowPreClose && dc.input.ScheduleEval != nil && dc.input.ScheduleEval.MinutesUntilClose != nil &&
 		*dc.input.ScheduleEval.MinutesUntilClose > 0 && *dc.input.ScheduleEval.MinutesUntilClose <= defaultDemandPreCloseHorizonMinutes
-	if runningCount < 2 && !(isPreClose && runningCount >= 1) {
+	if runningCount < 2 && (!isPreClose || runningCount < 1) {
 		eval.Diagnostics = append(eval.Diagnostics, DemandShavingDiagnostic{"DEMAND_STAGE_CAP_MIN_CHILLERS", fmt.Sprintf("Only %d running chiller(s); stage cap requires >= 2 running chillers.", runningCount)})
 		return
 	}
