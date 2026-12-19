@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Asset, AssetRelationship, Device, TelemetryPoint } from '../apps/hvac-web/src/api/generated/platformGateway.gen.ts';
 import type { PlantReading } from '../apps/hvac-web/src/features/operations/realtime/plant-model.ts';
-import { blockingInterlocks, controlEquipmentKind, controlTargets, deviceInlineReadings, plantUnits, resolveUnitPower, unitActivePower } from '../apps/hvac-web/src/features/control/control-model.ts';
+import { blockingInterlocks, controlEquipmentKind, controlTargets, deviceInlineReadings, plantUnits, resolveUnitPower, unitActivePower, type ControlTarget } from '../apps/hvac-web/src/features/control/control-model.ts';
 import {
   evaluateDeviceGates,
   isSingleLoopCombined,
@@ -189,9 +189,17 @@ test('unitActivePower reads fresh or low-confidence unit power and returns null 
   assert.equal(unitActivePower({ reading: (key) => (key === 'hvac_meter.active_power' ? reading({ state: 'MISSING', numeric: null, current: false }) : null) }), null);
   assert.equal(unitActivePower(undefined), null);
 
+  const chillerTarget: ControlTarget = {
+    assetId: 'asset-ch-1',
+    assetName: '1# 冷机',
+    assetType: 'CHILLER',
+    deviceId: 'chiller-1',
+    actions: [],
+    settings: [],
+  };
   const unit = {
     powerMeterDeviceId: 'meter-1',
-    chiller: { deviceId: 'chiller-1' },
+    chiller: chillerTarget,
   };
   const deviceMap = (entries: Array<[string, { reading: (key: string) => ReturnType<typeof reading> | null }]>) => new Map(entries);
 
@@ -212,7 +220,7 @@ test('unitActivePower reads fresh or low-confidence unit power and returns null 
   assert.equal(fromChiller?.kw, 155.7);
 
   // Returns null only when both dedicated meter and chiller power are stale or missing.
-  const bothStale = resolveUnitPower({ powerMeterDeviceId: null, chiller: { deviceId: 'chiller-1' } }, deviceMap([
+  const bothStale = resolveUnitPower({ powerMeterDeviceId: null, chiller: chillerTarget }, deviceMap([
     ['chiller-1', { reading: (key) => (key === 'chiller.power' ? reading({ current: false, lowConfidence: false, freshness: 'STALE' }) : null) }],
   ]));
   assert.equal(bothStale, null);
