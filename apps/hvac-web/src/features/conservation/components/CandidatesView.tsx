@@ -55,16 +55,9 @@ import type { Measure } from '@/features/savings/savings-model';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
-<<<<<<< HEAD
 import { formatCompactTime, formatTime } from '@/lib/operator-format';
 import { auxiliaryCandidateCitation, buildCandidateMetrics, buildCandidateRows, stagingCandidateCitation, supplyCandidateCitation, supplySetpoint } from '../candidate-rows';
-import { CandidateRail, CandidateTable } from './CandidateList';
-=======
-import { formatCompactTime, formatDecimal, formatTime } from '@/lib/operator-format';
-import { candidateStatus } from '../conservation-model';
-import { useAdoptExecutedCandidates, type ExecutedCandidate } from '../use-adopt-candidates';
-import { CandidateRail, CandidateTable, CandidatesMetricsStrip, type CandidateRow } from './CandidateList';
->>>>>>> origin/main
+import { CandidateRail, CandidateTable, CandidatesMetricsStrip } from './CandidateList';
 
 const siteRoute = getRouteApi('/_app/_site');
 
