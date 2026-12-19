@@ -81,10 +81,8 @@ export function ConservationWorkspace() {
           tabs={tabs}
           registerButton={registerButton}
           measures={measures.data ?? []}
-          measuresReady={measures.isSuccess}
           analysis={search.view === 'analysis'}
           selectedId={search.candidate}
-          canManage={canManage}
           onSelect={(candidate) => go({ candidate })}
           onAnalysis={(open) => go({ view: open ? 'analysis' : undefined })}
           onOpenMeasure={openMeasure}

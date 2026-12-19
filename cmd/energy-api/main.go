@@ -599,7 +599,7 @@ func loadGatewayInternalServer(handler http.Handler) (*http.Server, error) {
 	return &http.Server{
 		Addr: address,
 		Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			if request.URL.Path != gateway.InternalOperationsToolAuthorizationPath && !gateway.IsOptimizationAutoCommandPath(request.URL.Path) {
+			if request.URL.Path != gateway.InternalOperationsToolAuthorizationPath && !gateway.IsOptimizationAutoCommandPath(request.URL.Path) && !gateway.IsMVSavingsCommandStatusPath(request.URL.Path) {
 				http.NotFound(writer, request)
 				return
 			}

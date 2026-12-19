@@ -2,13 +2,10 @@ package optimization
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -16,7 +13,6 @@ import (
 	"github.com/quanlaihe/hvac-web/libs/commandauth"
 	"github.com/quanlaihe/hvac-web/libs/commandmodel"
 	"github.com/quanlaihe/hvac-web/libs/intelligencemodel"
-	"github.com/quanlaihe/hvac-web/libs/observability"
 )
 
 const (
@@ -206,6 +202,7 @@ type AutoControlDispatchInput struct {
 	ObservedAt             time.Time
 	DecisionID             string
 	TraceID                string
+	CandidateCitation      *CandidateCitation
 }
 
 // AutomatedCommandRequest aliases AutoControlDispatchInput for callers using command-request terminology.
@@ -367,18 +364,6 @@ func (controller *AutoController) WithLeaseDuration(duration time.Duration) *Aut
 		controller.leaseDuration = duration
 	}
 	return controller
-}
-
-func defaultAutoControlWorkerID() string {
-	hostname, err := os.Hostname()
-	if err != nil || strings.TrimSpace(hostname) == "" {
-		hostname = "optimization"
-	}
-	suffix := make([]byte, 4)
-	if _, randErr := rand.Read(suffix); randErr != nil {
-		return fmt.Sprintf("%s:%d", strings.TrimSpace(hostname), os.Getpid())
-	}
-	return fmt.Sprintf("%s:%d:%s", strings.TrimSpace(hostname), os.Getpid(), hex.EncodeToString(suffix))
 }
 
 func (controller *AutoController) effectiveWorkerID() string {
@@ -826,6 +811,7 @@ func (controller *AutoController) TryDispatch(ctx context.Context, recommendatio
 		ObservedAt:             targetPt.SampledAt.UTC(),
 		DecisionID:             decisionID,
 		TraceID:                traceID,
+		CandidateCitation:      buildSupplyAutoControlCitation(recommendation, baselineSupplyC, dispatchedSupplyC),
 	})
 	if submitErr != nil || strings.TrimSpace(commandIntentID) == "" {
 		errToRecord := submitErr
@@ -1466,93 +1452,5 @@ func (controller *AutoController) publishControlEvent(ctx context.Context, event
 	defer cancel()
 	if err := controller.controlEvents.PublishControlEvent(pubCtx, event); err != nil {
 		controller.logf("monitor %s control alarm publish failed (%s): %v", event.CommandID, event.EventKind, err)
-	}
-}
-
-func normalizeExecutionMode(raw string) string {
-	if strings.EqualFold(strings.TrimSpace(raw), ExecutionModeShadow) {
-		return ExecutionModeShadow
-	}
-	return ExecutionModeClosedLoop
-}
-
-func ensureDecisionAndTraceContext(ctx context.Context, now time.Time) (context.Context, string, string, error) {
-	decisionID, err := optimizationUUIDv7(now)
-	if err != nil {
-		return ctx, "", "", fmt.Errorf("generate decision id: %w", err)
-	}
-	spanCtx := observability.SpanContextFromContext(ctx)
-	if spanCtx.Valid() {
-		return ctx, decisionID, spanCtx.TraceID, nil
-	}
-	traceID := randomNonZeroHexID(16)
-	spanID := randomNonZeroHexID(8)
-	traceparent := fmt.Sprintf("00-%s-%s-01", traceID, spanID)
-	tracer := observability.NewTracer("optimization-service", nil)
-	return observability.ContextWithRemoteParent(ctx, tracer, traceparent, ""), decisionID, traceID, nil
-}
-
-func ensureMonitorTraceContext(ctx context.Context, monitorTraceID string) (context.Context, string) {
-	if clean := normalizeTraceID(monitorTraceID); clean != "" {
-		if spanCtx := observability.SpanContextFromContext(ctx); spanCtx.Valid() && spanCtx.TraceID == clean {
-			return ctx, clean
-		}
-		traceparent := fmt.Sprintf("00-%s-%s-01", clean, randomNonZeroHexID(8))
-		tracer := observability.NewTracer("optimization-service", nil)
-		return observability.ContextWithRemoteParent(ctx, tracer, traceparent, ""), clean
-	}
-	if spanCtx := observability.SpanContextFromContext(ctx); spanCtx.Valid() {
-		return ctx, spanCtx.TraceID
-	}
-	traceID := randomNonZeroHexID(16)
-	traceparent := fmt.Sprintf("00-%s-%s-01", traceID, randomNonZeroHexID(8))
-	tracer := observability.NewTracer("optimization-service", nil)
-	return observability.ContextWithRemoteParent(ctx, tracer, traceparent, ""), traceID
-}
-
-func normalizeTraceID(raw string) string {
-	trimmed := strings.ToLower(strings.TrimSpace(raw))
-	if len(trimmed) != 32 {
-		return ""
-	}
-	allZero := true
-	for i := 0; i < len(trimmed); i++ {
-		ch := trimmed[i]
-		isHex := (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')
-		if !isHex {
-			return ""
-		}
-		if ch != '0' {
-			allZero = false
-		}
-	}
-	if allZero {
-		return ""
-	}
-	return trimmed
-}
-
-func randomNonZeroHexID(byteLen int) string {
-	buf := make([]byte, byteLen)
-	for {
-		if _, err := rand.Read(buf); err != nil {
-			// Fallback to timestamp entropy if CSPRNG fails unexpectedly.
-			now := uint64(time.Now().UnixNano())
-			for idx := range buf {
-				buf[idx] = byte(now >> ((idx % 8) * 8))
-			}
-			buf[0] |= 0x01
-			return hex.EncodeToString(buf)
-		}
-		nonZero := false
-		for _, b := range buf {
-			if b != 0 {
-				nonZero = true
-				break
-			}
-		}
-		if nonZero {
-			return hex.EncodeToString(buf)
-		}
 	}
 }

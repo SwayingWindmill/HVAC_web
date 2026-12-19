@@ -144,6 +144,7 @@ COPY infra/registry/postgres/init/site-building-plan.sql /opt/hvac/repo/infra/re
 COPY infra/connectivity/postgres/init/gateway-shadow-cluster-and-schedule.sql /opt/hvac/repo/infra/connectivity/postgres/init/gateway-shadow-cluster-and-schedule.sql
 COPY infra/registry/postgres/init/point-normal-range.sql /opt/hvac/repo/infra/registry/postgres/init/point-normal-range.sql
 COPY infra/registry/postgres/init/iam-tenant-default-site.sql /opt/hvac/repo/infra/registry/postgres/init/iam-tenant-default-site.sql
+COPY infra/registry/postgres/init/mv-candidate-command-adoption.sql /opt/hvac/repo/infra/registry/postgres/init/mv-candidate-command-adoption.sql
 COPY infra/telemetry/postgres/init/001-s2-telemetry-baseline.sql /opt/hvac/repo/infra/telemetry/postgres/init/001-s2-telemetry-baseline.sql
 COPY infra/telemetry/postgres/init/002-s2-telemetry-runtime-snapshot.sql /opt/hvac/repo/infra/telemetry/postgres/init/002-s2-telemetry-runtime-snapshot.sql
 COPY infra/telemetry/postgres/init/003-s2-telemetry-ingest.sql /opt/hvac/repo/infra/telemetry/postgres/init/003-s2-telemetry-ingest.sql
@@ -154,10 +155,10 @@ COPY infra/telemetry/postgres/init/004c-s2-counter-semantics.sql /opt/hvac/repo/
 COPY infra/telemetry/postgres/init/004d-s2-redis-latest.sql /opt/hvac/repo/infra/telemetry/postgres/init/004d-s2-redis-latest.sql
 COPY infra/telemetry/postgres/init/005-s2-realtime-backend.sql /opt/hvac/repo/infra/telemetry/postgres/init/005-s2-realtime-backend.sql
 COPY infra/telemetry/postgres/init/006-alarm-evaluation-delivery.sql /opt/hvac/repo/infra/telemetry/postgres/init/006-alarm-evaluation-delivery.sql
-COPY infra/telemetry/postgres/init/007-historical-replay.sql /opt/hvac/repo/infra/telemetry/postgres/init/007-historical-replay.sql
 
 FROM scratch AS sources-3
 
+COPY infra/telemetry/postgres/init/007-historical-replay.sql /opt/hvac/repo/infra/telemetry/postgres/init/007-historical-replay.sql
 COPY infra/telemetry/postgres/init/008-subscription-client-handle.sql /opt/hvac/repo/infra/telemetry/postgres/init/008-subscription-client-handle.sql
 COPY infra/telemetry/postgres/init/009-realtime-revocation-relay.sql /opt/hvac/repo/infra/telemetry/postgres/init/009-realtime-revocation-relay.sql
 COPY infra/telemetry/postgres/init/010-runtime-retention.sql /opt/hvac/repo/infra/telemetry/postgres/init/010-runtime-retention.sql

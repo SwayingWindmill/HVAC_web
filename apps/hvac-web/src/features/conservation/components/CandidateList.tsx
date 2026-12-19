@@ -5,25 +5,11 @@ import { Panel, PanelHeader } from '@/blocks/panel';
 import { StatusBadge, type StatusTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Command } from '@/features/control/command-api';
-import { candidateStatusLabel, candidateSteps, type CandidateMeasureDraft, type CandidateState, type CandidateStatus } from '../conservation-model';
+import type { CandidateRow } from '../candidate-rows';
+import { candidateStatusLabel, candidateSteps, type CandidateStatus } from '../conservation-model';
 import { StepList } from './StepList';
 
-/** One row of 候选建议: a supply temperature change or one stop, as the optimization service proposed it. */
-export interface CandidateRow {
-  readonly id: string;
-  readonly source: 'supply' | 'staging';
-  readonly title: string;
-  readonly kind: string;
-  readonly estimate: string;
-  readonly proposedAt: string;
-  readonly origin: string;
-  readonly proposer: string;
-  readonly command: Command | undefined;
-  readonly state: CandidateState;
-  /** The measure the candidate becomes once its command succeeded. */
-  readonly draft: CandidateMeasureDraft;
-}
+export type { CandidateRow };
 
 const TONE: Readonly<Record<CandidateStatus, StatusTone>> = {
   open: 'neutral',
@@ -36,15 +22,14 @@ const TONE: Readonly<Record<CandidateStatus, StatusTone>> = {
   verified: 'success',
 };
 
-const statusBadge = (status: CandidateStatus, canManage: boolean) => (
-  <StatusBadge tone={status === 'executed' && !canManage ? 'warning' : TONE[status]} label={candidateStatusLabel(status, canManage)} />
+const statusBadge = (status: CandidateStatus) => (
+  <StatusBadge tone={TONE[status]} label={candidateStatusLabel(status)} />
 );
 
-export function CandidateTable({ rows, selectedId, caption, canManage, onSelect, onAnalysis }: {
+export function CandidateTable({ rows, selectedId, caption, onSelect, onAnalysis }: {
   readonly rows: readonly CandidateRow[];
   readonly selectedId: string | undefined;
   readonly caption: ReactNode;
-  readonly canManage: boolean;
   readonly onSelect: (id: string) => void;
   readonly onAnalysis: () => void;
 }) {
@@ -74,7 +59,7 @@ export function CandidateTable({ rows, selectedId, caption, canManage, onSelect,
                 </TableCell>
                 <TableCell>{row.kind}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.estimate}</TableCell>
-                <TableCell>{statusBadge(row.state.status, canManage)}</TableCell>
+                <TableCell>{statusBadge(row.state.status)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -85,23 +70,17 @@ export function CandidateTable({ rows, selectedId, caption, canManage, onSelect,
 }
 
 /** The selected candidate: its four steps, the ways to its evidence and to the measure it is verified in. */
-export function CandidateRail({ row, siteId, timeZone, canManage, problem, onOpenMeasure, onAnalysis }: {
+export function CandidateRail({ row, siteId, timeZone, onOpenMeasure, onAnalysis }: {
   readonly row: CandidateRow;
   readonly siteId: string;
   readonly timeZone: string;
-  readonly canManage: boolean;
-  /** Why the page could not make the executed candidate a measure, when it could not. */
-  readonly problem: string | undefined;
   readonly onOpenMeasure: (measureId: string) => void;
   readonly onAnalysis: () => void;
 }) {
   return (
     <Panel aria-label="选中的候选">
       <PanelHeader title={<span className="block max-w-60 truncate" title={row.title}>{row.title}</span>} />
-      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, state: row.state, canManage })} timeZone={timeZone} />
-      {problem ? (
-        <p role="alert" className="border-t border-divider px-4 py-3 text-xs text-destructive-text">没能自动开始核实：{problem}</p>
-      ) : null}
+      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, state: row.state })} timeZone={timeZone} />
       <div className="flex flex-col items-start gap-2 border-t border-divider px-4 py-3 text-sm">
         <span className="text-xs font-medium text-muted-foreground">依据</span>
         {row.source === 'supply' ? (

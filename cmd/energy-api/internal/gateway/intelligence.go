@@ -949,23 +949,6 @@ type revokeAutoControlLeasePublicRequest struct {
 	ExpectedRevision *int64 `json:"expectedRevision,omitempty"`
 }
 
-type optimizationAutoCommandRequest struct {
-	TenantID             string                         `json:"tenantId"`
-	DeviceID             string                         `json:"deviceId"`
-	PointID              string                         `json:"pointId"`
-	Capability           commandmodel.Capability        `json:"capability"`
-	Parameters           commandmodel.CommandParameters `json:"parameters,omitempty"`
-	VerificationPointKey string                         `json:"verificationPointKey"`
-	IdempotencyKey       string                         `json:"idempotencyKey"`
-	IsRollback           bool                           `json:"isRollback,omitempty"`
-	PreconditionMode     commandmodel.PreconditionMode  `json:"preconditionMode,omitempty"`
-	BypassReason         string                         `json:"bypassReason,omitempty"`
-	PriorityTier         commandmodel.PriorityTier      `json:"priorityTier,omitempty"`
-	CommandSource        commandmodel.CommandSource     `json:"commandSource,omitempty"`
-	CurrentState         commandCurrentState            `json:"currentState"`
-	CommandGrant         string                         `json:"commandGrant"`
-}
-
 func (h *handler) serveAutoControlLeaseRead(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
 	if !isLowerUUIDv7(route.siteID) {
 		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested Site was not found.", false, nil)
@@ -1190,7 +1173,7 @@ func (h *handler) serveOptimizationAutoCommand(writer http.ResponseWriter, reque
 	profile, supported := commandmodel.CapabilityProfileFor(input.Capability)
 	if !isLowerUUIDv7(input.TenantID) || !isLowerUUIDv7(input.DeviceID) || !isLowerUUIDv7(input.PointID) ||
 		strings.TrimSpace(input.IdempotencyKey) == "" || strings.TrimSpace(input.VerificationPointKey) == "" ||
-		!supported || !commandmodel.ParametersValid(input.Capability, input.Parameters) {
+		!supported || !commandmodel.ParametersValid(input.Capability, input.Parameters) || !validateCandidateCitation(input.CandidateCitation) {
 		writeProblem(writer, request, http.StatusBadRequest, "COMMAND_REQUEST_INVALID", "Command request invalid", "The automated Command target or parameters are invalid.", false, nil)
 		return
 	}
@@ -1287,6 +1270,9 @@ func (h *handler) serveOptimizationAutoCommand(writer http.ResponseWriter, reque
 	if cmdFailure != nil {
 		h.writeCommandFailure(writer, request, *cmdFailure)
 		return
+	}
+	if !input.IsRollback && input.CandidateCitation != nil {
+		h.forwardWorkloadCandidateDispatch(ctx, request, input.TenantID, route.siteID, claims.PrincipalID, view, *input.CandidateCitation)
 	}
 	if location != "" {
 		writer.Header().Set("Location", location)
