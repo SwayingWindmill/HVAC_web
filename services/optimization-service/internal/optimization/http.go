@@ -51,6 +51,8 @@ func NewHTTPHandler(service *Service, preparer *Preparer, auth AuthConfig) (http
 	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/preparations/latest", handler.guard(ReadAction, handler.handleLatestPreparation))
 	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/shadow-evaluations/latest", handler.guard(ReadAction, handler.handleLatestShadowEvaluation))
 	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/staging-recommendations/latest", handler.guard(ReadAction, handler.handleLatestStagingEvaluation))
+	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/demand-shaving/latest", handler.guard(ReadAction, handler.handleLatestDemandShaving))
+	mux.HandleFunc("POST /v1/sites/{siteId}/optimization/demand-shaving/evaluate", handler.guard(WriteAction, handler.handleEvaluateDemandShaving))
 	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/governance-summary", handler.guard(ReadAction, handler.handleGovernanceSummary))
 	mux.HandleFunc("GET /v1/sites/{siteId}/optimization/canary-bindings", handler.guard(ReadAction, handler.handleListCanaryBindings))
 	mux.HandleFunc("PUT /v1/sites/{siteId}/optimization/canary-bindings/{loopKey}", handler.guard(WriteAction, handler.handleUpsertCanaryBinding))
@@ -127,6 +129,34 @@ func (handler *HTTPHandler) handleLatestStagingEvaluation(writer http.ResponseWr
 	result, err := handler.service.LatestStagingEvaluation(request.Context(), site.TenantID, site.SiteID)
 	if errors.Is(err, ErrStagingEvaluationNotFound) {
 		writeJSONError(writer, http.StatusNotFound, "optimization_staging_not_found")
+		return
+	}
+	if err != nil {
+		writeJSONError(writer, http.StatusBadGateway, "optimization_unavailable")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(writer).Encode(result)
+}
+
+func (handler *HTTPHandler) handleLatestDemandShaving(writer http.ResponseWriter, request *http.Request, site identitycontext.SiteContext) {
+	result, err := handler.service.LatestDemandShaving(request.Context(), site.TenantID, site.SiteID)
+	if errors.Is(err, ErrDemandEvaluationNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "optimization_demand_not_found")
+		return
+	}
+	if err != nil {
+		writeJSONError(writer, http.StatusBadGateway, "optimization_unavailable")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(writer).Encode(result)
+}
+
+func (handler *HTTPHandler) handleEvaluateDemandShaving(writer http.ResponseWriter, request *http.Request, site identitycontext.SiteContext) {
+	result, err := handler.service.EvaluateDemandShaving(request.Context(), site.TenantID, site.SiteID)
+	if errors.Is(err, ErrDemandEvaluationNotFound) {
+		writeJSONError(writer, http.StatusNotFound, "optimization_demand_not_found")
 		return
 	}
 	if err != nil {

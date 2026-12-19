@@ -7081,6 +7081,76 @@
         }
       }
     },
+    "/api/v1/sites/{siteId}/optimization/demand-shaving/latest": {
+      "get": {
+        "operationId": "getLatestSiteOptimizationDemandShaving",
+        "summary": "Read the latest persisted demand-shaving evaluation for a Site",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "optimization-service",
+        "x-public-ingress": "platform-gateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest demand-shaving evaluation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemandShavingEvaluation"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{siteId}/optimization/demand-shaving/evaluate": {
+      "post": {
+        "operationId": "evaluateSiteOptimizationDemandShaving",
+        "summary": "Evaluate and persist current demand-shaving status and tiered recommendations for a Site",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "optimization-service",
+        "x-public-ingress": "platform-gateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evaluated and persisted demand-shaving result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemandShavingEvaluation"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/optimization/runs": {
       "post": {
         "operationId": "createOptimizationRunV212",
@@ -21829,6 +21899,235 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "DemandForecastAlert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forecastFor",
+          "loadKw",
+          "severity",
+          "excessKw",
+          "marginalDemandRatePerKw"
+        ],
+        "properties": {
+          "forecastFor": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "loadKw": {
+            "type": "number"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "FORECAST_WARNING",
+              "FORECAST_BREACH"
+            ]
+          },
+          "excessKw": {
+            "type": "number"
+          },
+          "marginalDemandRatePerKw": {
+            "type": "number"
+          }
+        }
+      },
+      "DemandShavingAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "tier",
+          "powerReductionKw",
+          "estimatedPeakReductionKw",
+          "avoidedMonthlyDemandChargeCny",
+          "rationale"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STAGGER_CHILLER_START",
+              "DEMAND_STAGE_CAP",
+              "DEMAND_SETPOINT_TRIM"
+            ]
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targetAssetId": {
+            "type": "string"
+          },
+          "targetAssetCode": {
+            "type": "string"
+          },
+          "targetAssetName": {
+            "type": "string"
+          },
+          "suggestedCapability": {
+            "type": "string"
+          },
+          "suggestedCommandPointId": {
+            "type": "string"
+          },
+          "holdUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "setpointDeltaC": {
+            "type": "number"
+          },
+          "targetSupplyTempC": {
+            "type": "number"
+          },
+          "powerReductionKw": {
+            "type": "number"
+          },
+          "estimatedPeakReductionKw": {
+            "type": "number"
+          },
+          "avoidedMonthlyDemandChargeCny": {
+            "type": "number"
+          },
+          "vfdTrimRecommended": {
+            "type": "boolean"
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      },
+      "DemandShavingDiagnostic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "DemandShavingEvaluation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tenantId",
+          "siteId",
+          "evaluatedAt",
+          "status",
+          "billingMode",
+          "effectiveCeilingKw",
+          "warningThresholdKw",
+          "monthMeteredPeakKw",
+          "requiredReductionKw",
+          "marginalDemandRatePerKw",
+          "actuationTier",
+          "forecastAlerts",
+          "actions",
+          "diagnostics"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "tenantId": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "siteId": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DISABLED",
+              "NORMAL",
+              "FORECAST_WARNING",
+              "FORECAST_BREACH",
+              "LIVE_SURGE_IMMINENT",
+              "INSUFFICIENT_DATA"
+            ]
+          },
+          "billingMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "MONTHLY_MAX_KW",
+              "TOU_PERIOD_MAX_KW"
+            ]
+          },
+          "effectiveCeilingKw": {
+            "type": "number"
+          },
+          "warningThresholdKw": {
+            "type": "number"
+          },
+          "monthMeteredPeakKw": {
+            "type": "number"
+          },
+          "currentBucketStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "elapsedMinutes": {
+            "type": "number"
+          },
+          "elapsedAvgKw": {
+            "type": "number"
+          },
+          "livePowerKw": {
+            "type": "number"
+          },
+          "projectedDemandKw": {
+            "type": "number"
+          },
+          "requiredReductionKw": {
+            "type": "number"
+          },
+          "marginalDemandRatePerKw": {
+            "type": "number"
+          },
+          "actuationTier": {
+            "type": "string",
+            "enum": [
+              "READ_ONLY",
+              "RELAY_STAGING_ONLY",
+              "CONTINUOUS_MODULATION"
+            ]
+          },
+          "suppressedReason": {
+            "type": "string"
+          },
+          "forecastAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemandForecastAlert"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemandShavingAction"
+            }
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DemandShavingDiagnostic"
             }
           }
         }
