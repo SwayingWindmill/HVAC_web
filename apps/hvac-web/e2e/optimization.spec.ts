@@ -902,7 +902,7 @@ test('governance summary lazy-loads on analysis tab without recommendation, show
   await expect(tickRegion).toContainText('人工接管周期');
   await expect(tickRegion).toContainText('4');
 
-  const copTable = govPanel.getByRole('table', { name: '同湿球与冷负荷分箱 COP 对照' });
+  const copTable = govPanel.getByRole('table', { name: '同气温与冷负荷条件 COP 对照' });
   await expect(copTable).toContainText('22.0 至 24.0 °C');
   await expect(copTable).toContainText('400 至 600 kW');
   await expect(copTable).toContainText('4.42');

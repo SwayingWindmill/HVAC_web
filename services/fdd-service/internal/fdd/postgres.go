@@ -2,6 +2,7 @@ package fdd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -120,6 +121,43 @@ ORDER BY revision DESC LIMIT 1`, tenantID, LowDeltaTRuleCode, at.UTC()).Scan(&ru
 	return rule, tx.Commit(ctx)
 }
 
+func (store *PostgresStore) CurrentBypassRule(ctx context.Context, tenantID, siteID string, at time.Time) (BypassMixingRuleRevision, bool, error) {
+	tx, err := store.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return BypassMixingRuleRevision{}, false, err
+	}
+	defer tx.Rollback(ctx)
+	if err = fddScope(ctx, tx, tenantID, siteID); err != nil {
+		return BypassMixingRuleRevision{}, false, err
+	}
+	var (
+		rule      BypassMixingRuleRevision
+		gatesRaw  []byte
+		paramsRaw []byte
+	)
+	err = tx.QueryRow(ctx, `SELECT id::text, revision, window_minutes, operating_gates::text, rule_parameters::text, effective_from
+FROM core_registry.fdd_rule_revisions
+WHERE tenant_id = $1::uuid AND rule_code = $2 AND effective_from <= $3
+ORDER BY revision DESC LIMIT 1`, tenantID, StoppedBranchBypassRuleCode, at.UTC()).
+		Scan(&rule.ID, &rule.Revision, &rule.WindowMinutes, &gatesRaw, &paramsRaw, &rule.EffectiveFrom)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DefaultBypassMixingRule(), false, tx.Commit(ctx)
+	}
+	if err != nil {
+		return BypassMixingRuleRevision{}, false, fmt.Errorf("read bypass mixing rule revision: %w", err)
+	}
+	if rule.OperatingGates, err = ParseOperatingGates(gatesRaw); err != nil {
+		return BypassMixingRuleRevision{}, false, fmt.Errorf("bypass mixing rule revision %s: %w", rule.ID, err)
+	}
+	if rule.Parameters, err = ParseBypassMixingParameters(paramsRaw); err != nil {
+		return BypassMixingRuleRevision{}, false, fmt.Errorf("bypass mixing rule revision %s: %w", rule.ID, err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return BypassMixingRuleRevision{}, false, err
+	}
+	return rule, true, nil
+}
+
 func (store *PostgresStore) OperatingTopology(ctx context.Context, tenantID, siteID string, at time.Time) (Topology, error) {
 	if store == nil || store.twins == nil {
 		return Topology{}, errors.New("FDD postgres store is unavailable")
@@ -151,11 +189,19 @@ func (store *PostgresStore) InsertFinding(ctx context.Context, finding intellige
 	if finding.RuleRevisionID != "" {
 		ruleRevision = finding.RuleRevisionID
 	}
+	var diagnosticDetail any
+	if finding.DiagnosticDetail != nil {
+		rawDetail, marshalErr := json.Marshal(finding.DiagnosticDetail)
+		if marshalErr != nil {
+			return fmt.Errorf("encode FDD diagnostic detail: %w", marshalErr)
+		}
+		diagnosticDetail = string(rawDetail)
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO core_registry.fdd_findings(
-id,tenant_id,site_id,asset_id,finding_type,evaluation_from,evaluation_to,evidence_ids,observed_value,threshold_value,value_unit,model_deployment_revision_id,rule_revision_id,confidence,quality_blocker,alarm_id,work_order_id,created_at)
-VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12::uuid,$13,$14,NULLIF($15,''),NULL,NULL,$16)
+id,tenant_id,site_id,asset_id,finding_type,evaluation_from,evaluation_to,evidence_ids,observed_value,threshold_value,value_unit,model_deployment_revision_id,rule_revision_id,confidence,quality_blocker,alarm_id,work_order_id,created_at,diagnostic_detail)
+VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12::uuid,$13,$14,NULLIF($15,''),NULL,NULL,$16,$17::jsonb)
 ON CONFLICT (tenant_id,site_id,id) DO NOTHING`, finding.ID, finding.TenantID, finding.SiteID, finding.AssetID, finding.FindingType,
-		finding.EvaluationFrom.UTC(), finding.EvaluationTo.UTC(), finding.EvidenceIDs, finding.ObservedValue, finding.ThresholdValue, finding.ValueUnit, modelDeployment, ruleRevision, finding.Confidence, finding.QualityBlocker, finding.CreatedAt.UTC())
+		finding.EvaluationFrom.UTC(), finding.EvaluationTo.UTC(), finding.EvidenceIDs, finding.ObservedValue, finding.ThresholdValue, finding.ValueUnit, modelDeployment, ruleRevision, finding.Confidence, finding.QualityBlocker, finding.CreatedAt.UTC(), diagnosticDetail)
 	if err != nil {
 		return fmt.Errorf("insert FDD finding: %w", err)
 	}
@@ -164,14 +210,25 @@ ON CONFLICT (tenant_id,site_id,id) DO NOTHING`, finding.ID, finding.TenantID, fi
 
 const findingColumns = `id::text,tenant_id::text,site_id::text,asset_id::text,finding_type,evaluation_from,evaluation_to,evidence_ids,
 observed_value,threshold_value,value_unit,
-COALESCE(model_deployment_revision_id::text,''),COALESCE(rule_revision_id,''),confidence,COALESCE(quality_blocker,''),COALESCE(alarm_id::text,''),COALESCE(work_order_id::text,''),created_at`
+COALESCE(model_deployment_revision_id::text,''),COALESCE(rule_revision_id,''),confidence,COALESCE(quality_blocker,''),COALESCE(alarm_id::text,''),COALESCE(work_order_id::text,''),created_at,diagnostic_detail::text`
 
 func scanFinding(row pgx.Row) (intelligencemodel.FDDFinding, error) {
 	var finding intelligencemodel.FDDFinding
+	var rawDetail *string
 	err := row.Scan(&finding.ID, &finding.TenantID, &finding.SiteID, &finding.AssetID, &finding.FindingType,
 		&finding.EvaluationFrom, &finding.EvaluationTo, &finding.EvidenceIDs, &finding.ObservedValue, &finding.ThresholdValue, &finding.ValueUnit,
-		&finding.ModelDeploymentID, &finding.RuleRevisionID, &finding.Confidence, &finding.QualityBlocker, &finding.AlarmID, &finding.WorkOrderID, &finding.CreatedAt)
-	return finding, err
+		&finding.ModelDeploymentID, &finding.RuleRevisionID, &finding.Confidence, &finding.QualityBlocker, &finding.AlarmID, &finding.WorkOrderID, &finding.CreatedAt, &rawDetail)
+	if err != nil {
+		return finding, err
+	}
+	if rawDetail != nil && *rawDetail != "" {
+		var detail intelligencemodel.FDDDiagnosticDetail
+		if unmarshalErr := json.Unmarshal([]byte(*rawDetail), &detail); unmarshalErr != nil {
+			return finding, fmt.Errorf("decode FDD diagnostic detail: %w", unmarshalErr)
+		}
+		finding.DiagnosticDetail = &detail
+	}
+	return finding, nil
 }
 
 func (store *PostgresStore) RecentFinding(ctx context.Context, tenantID, siteID, assetID, findingType, ruleRevisionID string, since time.Time) (intelligencemodel.FDDFinding, bool, error) {

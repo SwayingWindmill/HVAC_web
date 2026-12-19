@@ -153,17 +153,36 @@ export function RegistryResourceWorkbench({
     return entityRows(site, model, resourceType);
   }, [filteredAssetsQuery.data, filteredDevicesQuery.data, isServerFiltered, model, resourceType, site]);
 
+  const gatewayCount = useMemo(
+    () => model.devices.filter((device) => device.deviceType === 'GATEWAY').length,
+    [model.devices],
+  );
+  const fieldDeviceCount = Math.max(0, model.devices.length - gatewayCount);
+
   const resourceTypeOptions = useMemo<ResourceTypeOption[]>(() => [
     { key: 'SPACE', label: RESOURCE_COPY.SPACE.tabLabel, count: model.spaces.length },
     { key: 'ASSET', label: RESOURCE_COPY.ASSET.tabLabel, count: model.assets.length },
-    { key: 'DEVICE', label: RESOURCE_COPY.DEVICE.tabLabel, count: model.devices.length },
+    {
+      key: 'DEVICE',
+      label: RESOURCE_COPY.DEVICE.tabLabel,
+      count: model.devices.length,
+      ...(gatewayCount > 0 ? { suffix: '（含网关）' } : {}),
+    },
     { key: 'POINT', label: RESOURCE_COPY.POINT.tabLabel, count: model.telemetryPoints.length },
     { key: 'SITE', label: RESOURCE_COPY.SITE.tabLabel, count: 1 },
-  ], [model]);
+  ], [gatewayCount, model]);
 
   const writeAllowed = capabilities.has(WRITE_CAPABILITY[resourceType]);
   const retireAllowed = capabilities.has('registry.retire');
   const bindingAllowed = capabilities.has('binding.write');
+  const hasAnyEditPermission =
+    capabilities.has('site.write') ||
+    capabilities.has('space.write') ||
+    capabilities.has('asset.write') ||
+    capabilities.has('device.write') ||
+    capabilities.has('point.write') ||
+    bindingAllowed ||
+    retireAllowed;
   const selectedDevice = useMemo(() => model.devices.find((device) => device.id === selectedDeviceId), [model.devices, selectedDeviceId]);
 
   const gatewayDevicesForReplacement = useMemo(() => {
@@ -270,6 +289,15 @@ export function RegistryResourceWorkbench({
 
   return (
     <div className="space-y-4">
+      {!hasAnyEditPermission ? (
+        <Alert>
+          <AlertDescription>当前账号仅有查看权限，无法编辑站点设备与点位。</AlertDescription>
+        </Alert>
+      ) : !writeAllowed && !bindingAllowed && !retireAllowed ? (
+        <Alert>
+          <AlertDescription>当前账号没有编辑当前分类登记的权限，仅可查看。</AlertDescription>
+        </Alert>
+      ) : null}
       {presentedError ? <Alert variant="destructive"><AlertTitle>{presentedError.title}</AlertTitle><AlertDescription>{presentedError.description}</AlertDescription></Alert> : null}
       {resultMessage ? <Alert><AlertTitle>登记已更新</AlertTitle><AlertDescription>{resultMessage}</AlertDescription></Alert> : null}
 
@@ -290,7 +318,11 @@ export function RegistryResourceWorkbench({
 
         <DataTableBlock
           title={RESOURCE_COPY[resourceType].tableTitle}
-          description="停用或退役的记录会保留历史关联"
+          description={
+            resourceType === 'DEVICE' && gatewayCount > 0
+              ? `含 ${fieldDeviceCount} 台设备与 ${gatewayCount} 个现场网关；停用或退役的记录会保留历史关联`
+              : '停用或退役的记录会保留历史关联'
+          }
           controls={(
             <ResourceFilterBar
               resourceType={resourceType}

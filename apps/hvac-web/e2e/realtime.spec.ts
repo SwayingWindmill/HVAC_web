@@ -344,7 +344,8 @@ test('renders 2D hydraulic schematic with live loop readings, inspector sheet, a
   for (const name of [/^CT-01，/, /^CWP-01，/, /^CHILLER-01，/, /^CHWP-01，/]) {
     await expect(schematic.getByRole('button', { name })).toBeVisible();
   }
-  await expect(schematic).toContainText('ZONE-SENSOR-01');
+  await expect(schematic).toContainText('室内温湿度');
+  await expect(schematic.locator('[title="ZONE-SENSOR-01"]')).toBeVisible();
   await expect(schematic).toContainText(/供水\s*7\s*°C/);
   await expect(schematic).toContainText('12.6');
   await expect(schematic).toContainText('132');

@@ -11,7 +11,7 @@ import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDataTable } from '@/hooks/use-data-table';
-import { formatTime } from '@/lib/operator-format';
+import { formatTime, stripEndpointSuffix } from '@/lib/operator-format';
 import { CommandRequestError } from '../command-api';
 import {
   controlAlarmDeadLetterKeys,
@@ -57,11 +57,14 @@ export function ControlAlarmDeadLettersPanel({
     {
       id: 'device',
       header: '关联设备',
-      cell: ({ row }) => (
-        <span className="font-medium text-foreground">
-          {row.original.deviceId ? (deviceNames.get(row.original.deviceId) ?? '站点级设备') : '全站控制'}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const deviceName = row.original.deviceId ? deviceNames.get(row.original.deviceId) : undefined;
+        return (
+          <span className="font-medium text-foreground">
+            {row.original.deviceId ? (deviceName ? stripEndpointSuffix(deviceName) : '站点级设备') : '全站控制'}
+          </span>
+        );
+      },
     },
     {
       id: 'eventKind',
@@ -124,7 +127,7 @@ export function ControlAlarmDeadLettersPanel({
     <DataTableBlock
       title={(
         <span className="inline-flex items-center gap-1.5">
-          控制告警发送发送失败记录
+          控制告警发送失败记录
           <InfoTip>
             执行结果未知、读回校验超时、安全下发拒收或设备锁定等安全事件若多次同步告警服务失败，会暂存于此队列供确认后重新发送。
           </InfoTip>

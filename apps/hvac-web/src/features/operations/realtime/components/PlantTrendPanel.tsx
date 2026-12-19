@@ -47,12 +47,23 @@ export const PlantTrendPanel = memo(function PlantTrendPanel({ history, window, 
   }, [timeZone]);
   const yFormatter = useCallback((value: number) => formatDecimal(value, 0), []);
   const hours = window === '24h' ? 24 : 6;
+  const hasPower = power.length >= 2;
+  const hasCooling = cooling.length >= 2;
+  const missingSeriesNote = !hasPower && hasCooling
+    ? '冷站总功率暂无历史读数'
+    : !hasCooling && hasPower
+      ? '瞬时制冷量暂无历史读数'
+      : null;
+  const renderedSeries = useMemo(
+    () => SERIES.filter((item) => (item.key === 'power' ? hasPower : hasCooling)),
+    [hasCooling, hasPower],
+  );
 
   return (
     <Panel role="region" aria-label="制冷量与功率">
       <PanelHeader
         title="制冷量与功率"
-        caption={`近 ${hours} 小时 · 15 分钟平均 · kW`}
+        caption={missingSeriesNote ? `近 ${hours} 小时 · 15 分钟平均 · kW · ${missingSeriesNote}` : `近 ${hours} 小时 · 15 分钟平均 · kW`}
         action={(
           <div className="flex items-center gap-3">
             <ToggleGroup
@@ -88,7 +99,7 @@ export const PlantTrendPanel = memo(function PlantTrendPanel({ history, window, 
             xType="number"
             xDomain={xDomain}
             xFormatter={xFormatter}
-            series={SERIES}
+            series={renderedSeries}
             showGrid
             showYAxis
             showLegend

@@ -90,7 +90,7 @@ export function YearlyReport({ year, now, header }: { readonly year: number; rea
   });
   if (peak?.electricityKWh) sentence.splice(sentence.length - 1, 0, { text: `；用电最多的是 ${Number(peak.month.slice(5, 7))} 月` });
   const figures: HeroFigure[] = [
-    { key: 'cost', label: '电度电费', value: totals.energyCost === null ? null : `¥${formatDecimal(totals.energyCost, 0)}`, missingReason: '部分月份无电价，全年未计', baseline: monthlyCost(totals.energyCost), info: '各月分时电度电费合计，不含需量电费；正式电费以供电局结算为准' },
+    { key: 'cost', label: '电度电费', value: totals.energyCost === null ? null : `¥${formatDecimal(totals.energyCost, 0)}`, missingReason: '部分月份无电价，全年未计', baseline: monthlyCost(totals.energyCost), info: '各月分时电度电费合计，不含需量电费；正式电费以供电局结算为准；各月与合计分别取整，可能存在 1 元尾差' },
     { key: 'electricity', label: '空调用电', ...energyFigure(totals.electricityKWh), missingReason: '全年无计量数据', baseline: monthly(totals.electricityKWh) },
     { key: 'cop', label: '综合能效 COP', value: totals.cop === null ? null : formatDecimal(totals.cop, 2), missingReason: '供冷量或用电不全', baseline: '全年供冷量 ÷ 全年空调用电' },
   ];

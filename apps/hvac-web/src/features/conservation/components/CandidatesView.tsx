@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { notifySuccess } from '@/lib/toast';
 import { GatewayRequestError } from '@/api/gateway-client';
 import type { AutoControlConfirmationMode } from '@/api/generated/platformGateway.gen';
+import { PageHeader } from '@/blocks/page-header';
 import { Panel, PanelLink } from '@/blocks/panel';
-import { MainWithAside, PageSkeleton } from '@/components/hvac/page-skeleton';
+import { MainWithAside } from '@/components/hvac/page-skeleton';
+import { Main } from '@/components/layout/Main';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -53,9 +55,16 @@ import type { Measure } from '@/features/savings/savings-model';
 import { CreateWorkOrderDialog } from '@/features/work-orders/CreateWorkOrderDialog';
 import { workOrderKeys } from '@/features/work-orders/work-order-queries';
 import { useNow } from '@/hooks/use-now';
+<<<<<<< HEAD
 import { formatCompactTime, formatTime } from '@/lib/operator-format';
 import { auxiliaryCandidateCitation, buildCandidateMetrics, buildCandidateRows, stagingCandidateCitation, supplyCandidateCitation, supplySetpoint } from '../candidate-rows';
 import { CandidateRail, CandidateTable } from './CandidateList';
+=======
+import { formatCompactTime, formatDecimal, formatTime } from '@/lib/operator-format';
+import { candidateStatus } from '../conservation-model';
+import { useAdoptExecutedCandidates, type ExecutedCandidate } from '../use-adopt-candidates';
+import { CandidateRail, CandidateTable, CandidatesMetricsStrip, type CandidateRow } from './CandidateList';
+>>>>>>> origin/main
 
 const siteRoute = getRouteApi('/_app/_site');
 
@@ -255,13 +264,15 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
 
   const rows = useMemo(() => buildCandidateRows({
     recommendation,
+    supply,
+    setpoint,
     sent,
     measures,
     stagingCards: stagingResult?.cards ?? [],
     stagingEvaluatedAt: staging.data?.evaluatedAt ?? null,
     commands: commands.data ?? [],
     timeZone: site.timezone,
-  }), [recommendation, sent, measures, stagingResult, staging.data?.evaluatedAt, commands.data, site.timezone]);
+  }), [recommendation, supply, setpoint, sent, measures, stagingResult, staging.data?.evaluatedAt, commands.data, site.timezone]);
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0];
 
   const confirmStaging = (next: PendingCommand) => {
@@ -417,44 +428,45 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
   );
 
   return (
-    <>
-      <PageSkeleton
-        header={{
-          title: '节能',
-          description: site.displayName,
-          meta: executionBadge,
-          actions: <>{tabs}{recommendation ? generateButton('outline') : null}{registerButton}</>,
-        }}
-        metrics={analysis ? undefined : metrics}
-        main={(
-          <TabsContent value="candidates" className="flex min-w-0 flex-1 flex-col gap-4">
-            {analysis ? (
-              <section aria-label="模型与负荷分析" className="flex flex-col gap-4">
-                <div>
-                  <Button variant="ghost" size="sm" onClick={() => onAnalysis(false)}><ArrowLeft data-icon="inline-start" />返回候选建议</Button>
-                </div>
-                <OptimizationAnalysisTab
-                  siteId={site.id}
-                  timeZone={site.timezone}
-                  recommendation={recommendation}
-                  active
-                />
-              </section>
-            ) : (
-              <MainWithAside
-                main={<>{notices}<CandidateTable rows={rows} selectedId={selected?.id} caption={caption} onSelect={onSelect} onAnalysis={() => onAnalysis(true)} /><PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} /></>}
-                aside={aside}
-              />
-            )}
-          </TabsContent>
-        )}
-        breakdown={analysis ? undefined : <ReadinessDisclosure readiness={readiness} recommendation={recommendation} />}
-        detail={analysis ? undefined : (
-          <div>
-            <PanelLink to="/settings/rules" search={{ site: site.id, section: 'optimization' }}>自动控制授权已移到 规则与策略</PanelLink>
-          </div>
-        )}
+    <Main>
+      <PageHeader
+        title="节能"
+        description={site.displayName}
+        meta={executionBadge}
+        actions={<>{recommendation ? generateButton('outline') : null}{registerButton}</>}
       />
+      {tabs}
+      <TabsContent value="candidates" className="mt-0 flex min-w-0 flex-1 flex-col gap-4">
+        {!analysis ? <CandidatesMetricsStrip metrics={metrics} /> : null}
+        <div data-slot="page-main" className="min-w-0">
+          {analysis ? (
+            <section aria-label="模型与负荷分析" className="flex flex-col gap-4">
+              <div>
+                <Button variant="ghost" size="sm" onClick={() => onAnalysis(false)}><ArrowLeft data-icon="inline-start" />返回候选建议</Button>
+              </div>
+              <OptimizationAnalysisTab
+                siteId={site.id}
+                timeZone={site.timezone}
+                recommendation={recommendation}
+                active
+              />
+            </section>
+          ) : (
+            <MainWithAside
+              main={<>{notices}<CandidateTable rows={rows} selectedId={selected?.id} caption={caption} onSelect={onSelect} onAnalysis={() => onAnalysis(true)} /><PlantChangePreview view={changes} recommendation={recommendation} loading={registry.isPending} /></>}
+              aside={aside}
+            />
+          )}
+        </div>
+        {analysis ? null : (
+          <>
+            <div data-slot="page-breakdown" className="min-w-0"><ReadinessDisclosure readiness={readiness} recommendation={recommendation} /></div>
+            <div data-slot="page-detail" className="min-w-0">
+              <PanelLink to="/settings/rules" search={{ site: site.id, section: 'optimization' }}>自动控制授权已移到 规则与策略</PanelLink>
+            </div>
+          </>
+        )}
+      </TabsContent>
 
       {workOrderDraft && recommendation ? (
         <CreateWorkOrderDialog
@@ -477,6 +489,6 @@ export function CandidatesView({ tabs, registerButton, measures, analysis, selec
       ) : null}
 
       <ConfirmCommand pending={pending} siteId={site.id} csrfToken={principal.session.csrfToken} onClose={() => setPending(null)} />
-    </>
+    </Main>
   );
 }

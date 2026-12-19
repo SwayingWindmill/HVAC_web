@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, ShieldAlert } from 'lucide-react';
 import { PlatformApiError } from '@/api/generated/platformGateway.gen';
 import { Panel } from '@/blocks/panel';
+import { StateCard } from '@/blocks/state/state-card';
 import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -62,10 +63,23 @@ export function AuditLog({ viewer, canRead, active }: AuditLogProps) {
       : presented;
   }, [query.data, search, viewer]);
   const forbidden = !canRead || (query.error instanceof PlatformApiError && query.error.problem.status === 403);
-  const ready = !forbidden && query.isSuccess;
+
+  if (forbidden) {
+    return (
+      <Panel aria-label="操作记录">
+        <StateCard
+          icon={ShieldAlert}
+          tone="warning"
+          title={<h2 className="text-base font-semibold">当前账号没有查看操作记录的权限</h2>}
+          description="如需查看组织操作记录，请联系管理员开通相应权限。"
+        />
+      </Panel>
+    );
+  }
+
+  const ready = query.isSuccess;
 
   function renderContent() {
-    if (forbidden) return <Notice>当前账号没有查看操作记录的权限</Notice>;
     if (query.isPending) {
       return (
         <div className="flex flex-col gap-2 p-4">
@@ -139,7 +153,6 @@ export function AuditLog({ viewer, canRead, active }: AuditLogProps) {
             <ToggleGroupItem
               key={item.value}
               value={item.value}
-              disabled={forbidden}
               className="text-xs"
             >
               {item.label}

@@ -94,7 +94,7 @@ export function AlarmRuleTemplateDriftSheet({
                       <span className="text-sm font-semibold">{item.ruleTitle}</span>
                       <Badge variant="outline">{item.templateName} v{item.templateVersion}</Badge>
                       {item.overriddenFields.length > 0 ? (
-                        <Badge variant="warning">站点覆写 {item.overriddenFields.length} 项</Badge>
+                        <Badge variant="warning">站点单独调整 {item.overriddenFields.length} 项</Badge>
                       ) : null}
                     </div>
                   </div>
@@ -127,7 +127,7 @@ export function AlarmRuleTemplateDriftSheet({
                         <TableCell className="font-mono text-muted-foreground">{d.templateValue || '—'}</TableCell>
                         <TableCell>
                           {d.isOverridden ? (
-                            <Badge variant="warning">站点覆写</Badge>
+                            <Badge variant="warning">站点单独调整</Badge>
                           ) : d.drifted ? (
                             <Badge variant="outline">待同步</Badge>
                           ) : (

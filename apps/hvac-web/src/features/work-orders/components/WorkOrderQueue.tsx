@@ -165,10 +165,10 @@ export function WorkOrderQueue({ view, counts, rows, state, page, selectedId, no
           {groups.map((group, index) => (
             <section key={`${group.key}-${index}`} aria-label={group.key === 'done' ? '已结束' : DUE_BUCKET_LABELS[group.key]}>
               {group.key === 'done' ? null : (
-                <h3 className={cn('flex h-8 items-center gap-2 border-b border-divider bg-muted px-4 text-xs font-semibold', group.key === 'overdue' ? 'text-warning-text' : 'text-muted-foreground')}>
+                <h2 className={cn('flex h-8 items-center gap-2 border-b border-divider bg-muted px-4 text-xs font-semibold', group.key === 'overdue' ? 'text-warning-text' : 'text-muted-foreground')}>
                   {DUE_BUCKET_LABELS[group.key]}
                   <span className="font-mono font-medium text-subtle-foreground">{group.items.length}</span>
-                </h3>
+                </h2>
               )}
               <ul>
                 {group.items.map((order) => (

@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GitBranch, Layers, Plus, Rocket, Upload } from 'lucide-react';
 import type { Site } from '@/api/generated/platformGateway.gen';
-import { Panel, PanelHeader } from '@/blocks/panel';
+import { Panel } from '@/blocks/panel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { assetsAssetTypeLabel } from '@/features/assets/model';
 import { formatTime } from '@/lib/operator-format';
 import {
   TEMPLATE_EXECUTION_LABELS,
@@ -18,6 +19,27 @@ import {
 } from '../alarm-templates-api';
 import { AlarmTemplateEditorDialog } from './AlarmTemplateEditorDialog';
 import { AlarmTemplateRolloutDialog } from './AlarmTemplateRolloutDialog';
+
+const EXTRA_TEMPLATE_DEVICE_TYPES: Readonly<Record<string, string>> = Object.freeze({
+  WATER_COOLED_CHILLER: '冷水机组',
+  CHILLER_CONTROLLER: '冷水机组',
+  PUMP: '水泵',
+  SENSOR: '传感器',
+});
+
+function templateDeviceTypeLabel(deviceType: string): string {
+  const mapped = assetsAssetTypeLabel(deviceType);
+  if (mapped !== '资产') return mapped;
+  const normalized = deviceType.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  return EXTRA_TEMPLATE_DEVICE_TYPES[normalized] ?? (deviceType.trim() || '通用设备');
+}
+
+function sanitizeTemplateCopy(text: string | null | undefined): string {
+  if (!text) return '';
+  return text
+    .replace(/按站点覆写/g, '按站点单独调整')
+    .replace(/物模型/g, '设备点位');
+}
 
 export function AlarmTemplatesWorkbench({
   sites,
@@ -49,7 +71,8 @@ export function AlarmTemplatesWorkbench({
       (t) =>
         t.displayName.toLowerCase().includes(q)
         || t.templateKey.toLowerCase().includes(q)
-        || t.deviceType.toLowerCase().includes(q),
+        || t.deviceType.toLowerCase().includes(q)
+        || templateDeviceTypeLabel(t.deviceType).toLowerCase().includes(q),
     );
   }, [templates, searchText]);
 
@@ -65,30 +88,32 @@ export function AlarmTemplatesWorkbench({
   return (
     <div className="flex flex-col gap-4">
       <Panel aria-label="跨站点告警规则模板库" className="p-5">
-        <PanelHeader
-          title="跨站点告警规则基准模板库"
-          caption="按设备类型与物模型维护基准阈值、默认严重程度及云边执行位置，差异预检后向多个授权冷站下发并保留站点个性覆写。"
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="筛选模板名称或设备类型"
-                aria-label="筛选规则模板"
-                className="h-8 w-52"
-              />
-              <Button
-                type="button"
-                size="sm"
-                disabled={!canManage}
-                onClick={() => setEditorState({ open: true, mode: 'create' })}
-              >
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                新建基准模板
-              </Button>
-            </div>
-          }
-        />
+        <div className="flex flex-col gap-3 border-b border-divider pb-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-base leading-tight font-semibold text-foreground">跨站点告警规则基准模板库</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              按设备类型与设备点位维护基准阈值、默认严重程度及云边执行位置，差异预检后向多个授权冷站下发并保留按站点单独调整的阈值配置。
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Input
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="筛选模板名称或设备类型"
+              aria-label="筛选规则模板"
+              className="h-8 w-52"
+            />
+            <Button
+              type="button"
+              size="sm"
+              disabled={!canManage}
+              onClick={() => setEditorState({ open: true, mode: 'create' })}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              新建基准模板
+            </Button>
+          </div>
+        </div>
 
         <div className="mt-4">
           {listQuery.isPending ? (
@@ -122,7 +147,7 @@ export function AlarmTemplatesWorkbench({
                           <Badge variant="outline" className="font-mono">v{tmpl.latestVersion}</Badge>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                          <span>设备 {tmpl.deviceType}</span>
+                          <span>设备 {templateDeviceTypeLabel(tmpl.deviceType)}</span>
                           <span>· {TEMPLATE_SEVERITY_LABELS[tmpl.defaultSeverity]}</span>
                           <span>· {TEMPLATE_EXECUTION_LABELS[tmpl.defaultExecutionTarget]}</span>
                           <span>· 已绑定 {tmpl.boundSiteIds.length} 站</span>
@@ -154,7 +179,9 @@ export function AlarmTemplatesWorkbench({
                       <Layers className="size-4 text-primary" aria-hidden="true" />
                       <div>
                         <h3 className="text-sm font-semibold">{activeTemplate.displayName}</h3>
-                        <p className="text-muted-foreground">{activeTemplate.description || '统一设备基准告警策略'}</p>
+                        <p className="text-muted-foreground">
+                          {sanitizeTemplateCopy(activeTemplate.description) || '统一设备基准告警策略'}
+                        </p>
                       </div>
                     </div>
                     <Button
@@ -183,7 +210,7 @@ export function AlarmTemplatesWorkbench({
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center gap-1.5 font-semibold">
                       <GitBranch className="size-3.5 text-primary" aria-hidden="true" />
-                      不可变发布版本记录
+                      已发布版本记录
                     </div>
                     {detailQuery.isPending ? (
                       <Skeleton className="h-20 rounded-md" />

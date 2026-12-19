@@ -3,6 +3,8 @@ package planttwin
 import (
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
 	"time"
 )
@@ -12,18 +14,23 @@ var ErrInvalidTimezone = errors.New("operating schedule timezone is invalid or e
 
 // ScheduleEvaluation captures the deterministic operating state at a specific site-local instant.
 type ScheduleEvaluation struct {
-	LocalTime             time.Time          `json:"localTime"`
-	LocalDate             string             `json:"localDate"`
-	InBaseSlot            bool               `json:"inBaseSlot"`
-	InPreCool             bool               `json:"inPreCool"`
-	InCoastDown           bool               `json:"inCoastDown"`
-	WithinOperatingWindow bool               `json:"withinOperatingWindow"`
-	Suppressed            bool               `json:"suppressed"`
-	ActiveSlot            *ScheduleSlot      `json:"activeSlot,omitempty"`
-	ActiveException       *ScheduleException `json:"activeException,omitempty"`
-	TargetSupplyTempC     *float64           `json:"targetSupplyTempC,omitempty"`
-	OperatingState        string             `json:"operatingState"`
-	Reason                string             `json:"reason"`
+	LocalTime             time.Time     `json:"localTime"`
+	LocalDate             string        `json:"localDate"`
+	InBaseSlot            bool          `json:"inBaseSlot"`
+	InPreCool             bool          `json:"inPreCool"`
+	InCoastDown           bool          `json:"inCoastDown"`
+	WithinOperatingWindow bool          `json:"withinOperatingWindow"`
+	Suppressed            bool          `json:"suppressed"`
+	ActiveSlot            *ScheduleSlot `json:"activeSlot,omitempty"`
+	// ActiveSlotStart, ActiveSlotEnd, and MinutesUntilClose describe the merged continuous open
+	// interval across the ±1 day lookaround horizon around LocalDate (nil outside SCHEDULED_OPEN).
+	ActiveSlotStart   *time.Time         `json:"activeSlotStart,omitempty"`
+	ActiveSlotEnd     *time.Time         `json:"activeSlotEnd,omitempty"`
+	MinutesUntilClose *int               `json:"minutesUntilClose,omitempty"`
+	ActiveException   *ScheduleException `json:"activeException,omitempty"`
+	TargetSupplyTempC *float64           `json:"targetSupplyTempC,omitempty"`
+	OperatingState    string             `json:"operatingState"`
+	Reason            string             `json:"reason"`
 }
 
 type candidateWindow struct {
@@ -53,8 +60,7 @@ func EvaluateOperatingSchedule(at time.Time, sched OperatingSchedule) (ScheduleE
 
 	todayExc := findExceptionForDate(sched.Exceptions, localDate)
 	if todayExc != nil {
-		kind := strings.ToUpper(strings.TrimSpace(todayExc.Kind))
-		if kind == ExceptionHolidayShutdown || kind == ExceptionMaintenanceWindow {
+		if isClosedExceptionKind(strings.ToUpper(strings.TrimSpace(todayExc.Kind))) {
 			return ScheduleEvaluation{
 				LocalTime:       atLocal,
 				LocalDate:       localDate,
@@ -119,7 +125,7 @@ func EvaluateOperatingSchedule(at time.Time, sched OperatingSchedule) (ScheduleE
 			if c.exc != nil {
 				reason = formatExceptionReason(c.exc)
 			}
-			return ScheduleEvaluation{
+			ev := ScheduleEvaluation{
 				LocalTime:             atLocal,
 				LocalDate:             localDate,
 				InBaseSlot:            true,
@@ -129,7 +135,13 @@ func EvaluateOperatingSchedule(at time.Time, sched OperatingSchedule) (ScheduleE
 				TargetSupplyTempC:     cloneFloatPtr(c.slot.TargetSupplyTempC),
 				OperatingState:        OperatingStateScheduledOpen,
 				Reason:                reason,
-			}, nil
+			}
+			if ws, we, ok := resolveActiveOpenWindow(atLocal, day0, hasOvertimeToday, sched, loc); ok {
+				ev.ActiveSlotStart, ev.ActiveSlotEnd = &ws, &we
+				mins := max(1, int(math.Ceil(we.Sub(at.UTC()).Minutes())))
+				ev.MinutesUntilClose = &mins
+			}
+			return ev, nil
 		}
 	}
 
@@ -149,43 +161,26 @@ func EvaluateOperatingSchedule(at time.Time, sched OperatingSchedule) (ScheduleE
 		}
 	}
 
-	inPreCool := preCoolMatch != nil
-	inCoastDown := coastDownMatch != nil
-	if inPreCool {
-		slotCopy := cloneScheduleSlot(preCoolMatch.slot)
-		reason := "within pre-cool lead window"
-		if preCoolMatch.exc != nil {
-			reason = fmt.Sprintf("%s (pre-cool lead)", formatExceptionReason(preCoolMatch.exc))
+	inPreCool, inCoastDown := preCoolMatch != nil, coastDownMatch != nil
+	if inPreCool || inCoastDown {
+		match, state, reason, suffix := coastDownMatch, OperatingStateCoastDown, "within coast-down lag window", "coast-down lag"
+		if inPreCool {
+			match, state, reason, suffix = preCoolMatch, OperatingStatePreCool, "within pre-cool lead window", "pre-cool lead"
+		}
+		slotCopy := cloneScheduleSlot(match.slot)
+		if match.exc != nil {
+			reason = fmt.Sprintf("%s (%s)", formatExceptionReason(match.exc), suffix)
 		}
 		return ScheduleEvaluation{
 			LocalTime:             atLocal,
 			LocalDate:             localDate,
-			InPreCool:             true,
+			InPreCool:             inPreCool,
 			InCoastDown:           inCoastDown,
 			WithinOperatingWindow: true,
 			ActiveSlot:            &slotCopy,
-			ActiveException:       preCoolMatch.exc,
-			TargetSupplyTempC:     cloneFloatPtr(preCoolMatch.slot.TargetSupplyTempC),
-			OperatingState:        OperatingStatePreCool,
-			Reason:                reason,
-		}, nil
-	}
-
-	if inCoastDown {
-		slotCopy := cloneScheduleSlot(coastDownMatch.slot)
-		reason := "within coast-down lag window"
-		if coastDownMatch.exc != nil {
-			reason = fmt.Sprintf("%s (coast-down lag)", formatExceptionReason(coastDownMatch.exc))
-		}
-		return ScheduleEvaluation{
-			LocalTime:             atLocal,
-			LocalDate:             localDate,
-			InCoastDown:           true,
-			WithinOperatingWindow: true,
-			ActiveSlot:            &slotCopy,
-			ActiveException:       coastDownMatch.exc,
-			TargetSupplyTempC:     cloneFloatPtr(coastDownMatch.slot.TargetSupplyTempC),
-			OperatingState:        OperatingStateCoastDown,
+			ActiveException:       match.exc,
+			TargetSupplyTempC:     cloneFloatPtr(match.slot.TargetSupplyTempC),
+			OperatingState:        state,
 			Reason:                reason,
 		}, nil
 	}
@@ -212,15 +207,60 @@ func EvaluateOperatingSchedule(at time.Time, sched OperatingSchedule) (ScheduleE
 	}, nil
 }
 
-func forEachDaySlot(
-	day time.Time,
-	sched OperatingSchedule,
-	emit func(slot ScheduleSlot, exc *ScheduleException),
-) {
+func isClosedExceptionKind(kind string) bool {
+	return kind == ExceptionHolidayShutdown || kind == ExceptionMaintenanceWindow
+}
+
+func resolveActiveOpenWindow(atLocal, day0 time.Time, overtimeToday bool, sched OperatingSchedule, loc *time.Location) (time.Time, time.Time, bool) {
+	nextDay := day0.AddDate(0, 0, 1)
+	clampAtNextDay := false
+	if ne := findExceptionForDate(sched.Exceptions, nextDay.Format("2006-01-02")); ne != nil {
+		k := strings.ToUpper(strings.TrimSpace(ne.Kind))
+		clampAtNextDay = isClosedExceptionKind(k) || k == ExceptionOvertimeCooling
+	}
+	days := []time.Time{day0.AddDate(0, 0, -1), day0, nextDay}
+	if overtimeToday {
+		days = days[1:]
+	}
+	var ivs [][2]time.Time
+	for _, day := range days {
+		forEachDaySlot(day, sched, func(slot ScheduleSlot, _ *ScheduleException) {
+			if s, e, ok := resolveSlotBounds(day, slot, loc); ok {
+				if clampAtNextDay && day.Before(nextDay) && e.After(nextDay) {
+					e = nextDay
+				}
+				ivs = append(ivs, [2]time.Time{s, e})
+			}
+		})
+	}
+	sort.Slice(ivs, func(i, j int) bool {
+		if !ivs[i][0].Equal(ivs[j][0]) {
+			return ivs[i][0].Before(ivs[j][0])
+		}
+		return ivs[i][1].Before(ivs[j][1])
+	})
+	merged := ivs[:0]
+	for _, iv := range ivs {
+		if len(merged) == 0 || iv[0].After(merged[len(merged)-1][1]) {
+			merged = append(merged, iv)
+		} else if iv[1].After(merged[len(merged)-1][1]) {
+			merged[len(merged)-1][1] = iv[1]
+		}
+	}
+	for _, iv := range merged {
+		if atLocal.Before(iv[0]) || !atLocal.Before(iv[1]) {
+			continue
+		}
+		return iv[0], iv[1], true
+	}
+	return time.Time{}, time.Time{}, false
+}
+
+func forEachDaySlot(day time.Time, sched OperatingSchedule, emit func(ScheduleSlot, *ScheduleException)) {
 	exc := findExceptionForDate(sched.Exceptions, day.Format("2006-01-02"))
 	if exc != nil {
 		kind := strings.ToUpper(strings.TrimSpace(exc.Kind))
-		if kind == ExceptionHolidayShutdown || kind == ExceptionMaintenanceWindow {
+		if isClosedExceptionKind(kind) {
 			return
 		}
 		if kind == ExceptionOvertimeCooling {

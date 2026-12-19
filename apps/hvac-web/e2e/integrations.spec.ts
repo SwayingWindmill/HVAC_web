@@ -146,8 +146,9 @@ test('integrations workspace supports gateway chain, hourly meter reconciliation
   await page.getByRole('tab', { name: '电表数据核对' }).click();
   await expect(page).toHaveURL(/view=meters/);
   await expect(page.getByLabel('电表核对概览')).toContainText('已接入表计');
-  await expect(page.getByLabel('电表核对概览')).toContainText('有效计量时段');
+  await expect(page.getByLabel('电表核对概览')).toContainText('总电表有效计量时段');
   await expect(page.getByText('可疑差值 +25.50 kWh')).toBeVisible();
+  await expect(page.getByRole('table', { name: '计量表计' })).toContainText('5,666 kWh');
 
   // Toggle hourly reconciliation chart -> table -> chart
   const reconcileToggle = page.getByRole('radiogroup', { name: '逐时电量核对视图切换' });
@@ -197,12 +198,14 @@ test('integrations workspace supports gateway chain, hourly meter reconciliation
   await expect(page.getByLabel('传感器校准概览')).toContainText('零点偏移建议');
   await expect(page.getByLabel('传感器校准概览')).toContainText('已登记定检周期 8 项');
   await expect(page.getByText('低可信 · ±28%（295.3–529.7 kW）')).toBeVisible();
+  await expect(page.getByRole('table', { name: '点位与传感器' })).not.toContainText('SIMULATED');
 
   // Filter to 零点建议 (?filter=PROBE_OFFSET)
-  await page
+  const probeOffsetRadio = page
     .getByRole('radiogroup', { name: '传感器状态筛选' })
-    .getByRole('radio', { name: '零点建议' })
-    .click();
+    .getByRole('radio', { name: '零点建议' });
+  await probeOffsetRadio.click();
+  await expect(probeOffsetRadio).toHaveAttribute('data-state', 'on');
   await expect(page).toHaveURL(/filter=PROBE_OFFSET/);
   await expect(page.getByText('建议减去 0.38 K · 未采用')).toBeVisible();
   await expect(page.getByText('冷冻水总管供回水')).toBeVisible();
@@ -322,6 +325,9 @@ test('counter anomaly audit view on Integrations shows cleaning summary, anomali
   await expect(table).toContainText('换表归零');
   await expect(table).toContainText('满量程翻转');
   await expect(table).not.toContainText('正常递进');
+  await expect(table).not.toContainText('通信端点');
+  await expect(table).not.toContainText('hvac meter energy');
+  await expect(table).toContainText('累计电量');
 
   const anomaliesToggle = auditRegion
     .getByRole('switch', { name: /仅看异常/ })

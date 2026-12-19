@@ -134,7 +134,7 @@ export function createResourceColumns({
             disabled={!retireAllowed || row.original.status === 'RETIRED'}
             onClick={() => onRetireRow(row.original)}
           >
-            <Trash2 />{RESOURCE_COPY[row.original.type].retireAction}
+            <Trash2 />{`${RESOURCE_COPY[row.original.type].retireAction}…`}
           </Button>
           {row.original.type === 'DEVICE' ? (
             <Button variant="ghost" size="sm" onClick={() => onSelectDevice(row.original.id)}>

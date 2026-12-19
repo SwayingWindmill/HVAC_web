@@ -8,7 +8,7 @@ import type { HydraulicSchematicModel } from '@/features/operations/realtime/hyd
 import type { PlantDevice, PlantView } from '@/features/operations/realtime/plant-model';
 import { formatCompactTime, formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { unitActivePower, type PlantUnit } from '../control-model';
+import { resolveUnitPower, type PlantUnit } from '../control-model';
 import {
   controlActorLabel,
   MODE_ORDER,
@@ -25,13 +25,7 @@ const MODE_TONE: Readonly<Record<SiteControlMode, string>> = {
 };
 
 function unitKw(unit: PlantUnit, devices: ReadonlyMap<string, PlantDevice>): number | null {
-  const meter = unitActivePower(unit.powerMeterDeviceId ? devices.get(unit.powerMeterDeviceId) : undefined);
-  if (meter && meter.numeric !== null) return Math.max(0, meter.numeric);
-  const chiller = devices.get(unit.chiller.deviceId)?.reading('chiller.power');
-  if (chiller && chiller.state === 'PRESENT' && (chiller.current || chiller.lowConfidence) && chiller.numeric !== null) {
-    return Math.max(0, chiller.numeric);
-  }
-  return null;
+  return resolveUnitPower(unit, devices)?.kw ?? null;
 }
 
 function Kpi({ label, value, unit, footnote }: {
@@ -108,25 +102,27 @@ export function ControlCockpitStrip({
             ) : null}
           </div>
 
-          <div role="group" aria-label="切换控制方式" className="inline-flex w-fit gap-0.5 rounded-lg border border-border bg-muted p-0.5">
+          <div role="group" aria-label="切换控制方式" className="inline-flex w-fit items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5">
             {MODE_ORDER.map((mode) => {
               const current = mode === state.controlMode;
               return (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={current}
-                  disabled={!current && !canManage}
-                  title={!current && !canManage ? '当前账号没有切换控制方式的权限' : undefined}
-                  onClick={() => { if (!current) onPickMode(mode); }}
-                  className={cn(
-                    'inline-flex h-[30px] items-center gap-1.5 rounded-md border border-transparent px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring-soft disabled:cursor-not-allowed disabled:opacity-50',
-                    current && 'border-border bg-card text-foreground shadow-xs',
-                  )}
-                >
-                  <ModeGlyph mode={mode} />
-                  {MODE_PRESENTATION[mode].short}
-                </button>
+                <span key={mode} className="inline-flex items-center">
+                  {mode === 'SAFE_SHUTDOWN_EXIT' ? <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" /> : null}
+                  <button
+                    type="button"
+                    aria-pressed={current}
+                    disabled={!current && !canManage}
+                    title={!current && !canManage ? '当前账号没有切换控制方式的权限' : undefined}
+                    onClick={() => { if (!current) onPickMode(mode); }}
+                    className={cn(
+                      'inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring-soft disabled:cursor-not-allowed disabled:opacity-50',
+                      current && 'border-border bg-card text-foreground shadow-xs',
+                    )}
+                  >
+                    <ModeGlyph mode={mode} />
+                    {MODE_PRESENTATION[mode].short}
+                  </button>
+                </span>
               );
             })}
           </div>
@@ -172,9 +168,9 @@ export function ControlCockpitStrip({
           footnote={<>回水 <ReadingValue reading={hydraulic.chilled.returnTemp} className="font-mono" />{hydraulic.chilled.deltaT?.state === 'PRESENT' ? <> · 温差 <ReadingValue reading={hydraulic.chilled.deltaT} className="font-mono" /></> : null}</>}
         />
         <Kpi
-          label="冷却水回水"
+          label="冷却水供水"
           value={<ReadingValue reading={hydraulic.condenser.leavingTowerTemp} />}
-          footnote={<>去塔 <ReadingValue reading={hydraulic.condenser.enteringTowerTemp} className="font-mono" /></>}
+          footnote={<>回水 <ReadingValue reading={hydraulic.condenser.enteringTowerTemp} className="font-mono" /></>}
         />
       </div>
 

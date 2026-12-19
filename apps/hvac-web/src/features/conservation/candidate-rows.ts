@@ -22,6 +22,7 @@ export interface CandidateRow {
   readonly id: string;
   readonly source: 'supply' | 'staging';
   readonly title: string;
+  readonly subtitle?: string;
   readonly kind: string;
   readonly estimate: string;
   readonly proposedAt: string;
@@ -150,6 +151,8 @@ export function buildCandidateMetrics({
 
 export function buildCandidateRows({
   recommendation,
+  supply,
+  setpoint,
   sent,
   measures,
   stagingCards,
@@ -158,6 +161,8 @@ export function buildCandidateRows({
   timeZone,
 }: {
   readonly recommendation: OptimizationRecommendation | null;
+  readonly supply?: { readonly setting: ControlSetting } | null;
+  readonly setpoint?: number | null;
   readonly sent: Command | undefined;
   readonly measures: readonly Measure[];
   readonly stagingCards: readonly StagingCard[];
@@ -169,10 +174,14 @@ export function buildCandidateRows({
   if (recommendation && changesSupply(recommendation)) {
     const title = `冷冻水供水温度 ${celsius(recommendation.baseline.supplyTempC)} → ${celsius(recommendation.candidate.supplyTempC)}`;
     const proposed = formatCompactTime(recommendation.createdAt, timeZone);
+    const stepHint = supply && setpoint !== null && setpoint !== undefined && Math.abs(setpoint - recommendation.candidate.supplyTempC) >= 0.05
+      ? `按 ${formatDecimal(supply.setting.step, 1)} °C 步进实际下发 ${celsius(setpoint)}`
+      : undefined;
     list.push({
       id: `supply:${recommendation.id}`,
       source: 'supply',
       title,
+      ...(stepHint ? { subtitle: stepHint } : {}),
       kind: '供水温度',
       estimate: `日省约 ${formatDecimal(recommendation.saving.energyKWhPerDay, 0)} kWh`,
       proposedAt: recommendation.createdAt,

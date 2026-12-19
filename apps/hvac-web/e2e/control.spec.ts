@@ -325,10 +325,10 @@ test('control mode and asset locks show operator display names without fallback 
   await expect(page.getByText('周敏').first()).toBeVisible();
 });
 
-test('unit column header shows active power from bound HVAC_POWER_METER and falls back when stale', async ({ page, gateway }) => {
+test('unit column header shows active power from bound HVAC_POWER_METER and falls back to chiller power or empty when stale', async ({ page, gateway }) => {
   await page.goto(`/operations/control?site=${SITE_ID}`);
   const unitRegion = page.getByRole('region', { name: 'CHILLER-01' });
-  await expect(unitRegion).toContainText('暂无读数');
+  await expect(unitRegion).toContainText('功率 155.7 kW');
 
   const meter = gateway.assetModel.devices.find((d: { code: string }) => d.code === 'hvac-meter');
   meter.deviceType = 'HVAC_POWER_METER';
@@ -353,9 +353,16 @@ test('unit column header shows active power from bound HVAC_POWER_METER and fall
   powerVal.value = 186.24;
 
   await page.reload();
-  await expect(page.getByRole('region', { name: 'CHILLER-01' })).toContainText('186.2 kW');
+  await expect(page.getByRole('region', { name: 'CHILLER-01' })).toContainText('电表 186.2 kW');
 
   powerVal.freshness = 'STALE';
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'CHILLER-01' })).toContainText('功率 155.7 kW');
+
+  const chillerPowerPoint = gateway.assetModel.telemetryPoints.find((p: { sourceKey: string }) => p.sourceKey === 'chiller.power');
+  const chillerSnap = gateway.snapshots.items.find((item: { deviceId: string }) => item.deviceId === chillerPowerPoint?.reportingDeviceId);
+  const chillerPowerVal = chillerSnap?.snapshot.values.find((entry: { key: string }) => entry.key === 'power');
+  if (chillerPowerVal) chillerPowerVal.freshness = 'STALE';
   await page.reload();
   await expect(page.getByRole('region', { name: 'CHILLER-01' })).toContainText('暂无读数');
 });

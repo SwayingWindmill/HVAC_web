@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { AssistantRequestError } from '@/api/agent-sessions';
 import { resolveDefaultOrFirstSiteId } from '@/app/shell-runtime-helpers';
 import type { Site } from '@/api/generated/platformGateway.gen';
 import type { AgentUsageDay } from '@/api/generated/operationsAgentSessions.gen';
 import { Panel } from '@/blocks/panel';
+import { StateCard } from '@/blocks/state/state-card';
 import { InfoTip } from '@/components/info-tip';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -72,6 +74,19 @@ export function AssistantUsage({ sites, defaultSiteId, canRead, active }: {
   const totalAsked = days.reduce((sum, day) => sum + asked(day), 0);
   const totalUnfinished = days.reduce((sum, day) => sum + day.failed + day.cancelled, 0);
 
+  if (forbidden) {
+    return (
+      <Panel aria-label="AI 助手使用情况">
+        <StateCard
+          icon={ShieldAlert}
+          tone="warning"
+          title={<h2 className="text-base font-semibold">当前账号没有查看操作记录的权限，无法查看 AI 助手的使用情况</h2>}
+          description="如需查看 AI 助手使用情况，请联系管理员开通操作记录查看权限。"
+        />
+      </Panel>
+    );
+  }
+
   return (
     <Panel aria-label="AI 助手使用情况">
       <div className="flex h-12 items-center gap-3 border-b border-divider px-4">
@@ -88,8 +103,7 @@ export function AssistantUsage({ sites, defaultSiteId, canRead, active }: {
         ) : null}
         <span className="ml-auto text-xs text-muted-foreground">按站点当地日期，每天从 0 点算起</span>
       </div>
-      {forbidden ? <Notice>当前账号没有查看操作记录的权限，看不到 AI 助手的使用情况</Notice>
-        : site === undefined ? <Notice>没有授权站点</Notice>
+      {site === undefined ? <Notice>没有授权站点</Notice>
         : usage.isPending ? <div className="flex flex-col gap-2 p-4"><Skeleton className="h-9" /><Skeleton className="h-9" /><Skeleton className="h-9" /></div>
         : usage.isError ? <Notice>AI 助手的使用情况暂时无法读取</Notice>
         : totalAsked === 0 ? <Notice>最近 14 天没有人用 AI 助手</Notice>
