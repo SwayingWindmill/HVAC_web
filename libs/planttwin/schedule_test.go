@@ -255,3 +255,155 @@ func TestEvaluateOperatingScheduleExceptions(t *testing.T) {
 		t.Fatalf("expected UNCONFIGURED before future OVERTIME_COOLING when weekly slots empty, got %+v err=%v", ev, err)
 	}
 }
+
+func TestEvaluateOperatingScheduleActiveWindowAndMinutesUntilClose(t *testing.T) {
+	assertNilWindow := func(t *testing.T, label string, ev ScheduleEvaluation) {
+		t.Helper()
+		if ev.ActiveSlotStart != nil || ev.ActiveSlotEnd != nil || ev.MinutesUntilClose != nil {
+			t.Fatalf("%s: expected nil active window fields, got start=%v end=%v mins=%v",
+				label, ev.ActiveSlotStart, ev.ActiveSlotEnd, ev.MinutesUntilClose)
+		}
+	}
+
+	loc, _ := time.LoadLocation("Asia/Shanghai")
+	sched := OperatingSchedule{
+		Timezone:            "Asia/Shanghai",
+		PreCoolLeadMinutes:  30,
+		CoastDownLagMinutes: 15,
+		Slots: []ScheduleSlot{
+			{DayOfWeek: 1, StartMinute: 8 * 60, EndMinute: 12 * 60},
+			{DayOfWeek: 1, StartMinute: 12 * 60, EndMinute: 15 * 60},
+			{DayOfWeek: 1, StartMinute: 14 * 60, EndMinute: 22 * 60},
+			{DayOfWeek: 2, StartMinute: 22 * 60, EndMinute: 24 * 60},
+			{DayOfWeek: 3, StartMinute: 0, EndMinute: 6 * 60},
+			{DayOfWeek: 4, StartMinute: 21 * 60, EndMinute: 5 * 60},
+			{DayOfWeek: 6, StartMinute: 22 * 60, EndMinute: 24 * 60},
+			{DayOfWeek: 7, StartMinute: 0, EndMinute: 8 * 60},
+		},
+		Exceptions: []ScheduleException{
+			{ID: "exc-sun", Title: "周日检修", Kind: ExceptionMaintenanceWindow, StartDate: "2026-11-22", EndDate: "2026-11-22"},
+		},
+	}
+
+	evMon, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 16, 10, 0), sched)
+	if err != nil {
+		t.Fatalf("Monday eval err: %v", err)
+	}
+	wantStart := time.Date(2026, 11, 16, 8, 0, 0, 0, loc)
+	wantEnd := time.Date(2026, 11, 16, 22, 0, 0, 0, loc)
+	if evMon.ActiveSlotStart == nil || !evMon.ActiveSlotStart.Equal(wantStart) ||
+		evMon.ActiveSlotEnd == nil || !evMon.ActiveSlotEnd.Equal(wantEnd) ||
+		evMon.MinutesUntilClose == nil || *evMon.MinutesUntilClose != 720 {
+		t.Fatalf("got start=%v end=%v mins=%v, want %v..%v 720m",
+			evMon.ActiveSlotStart, evMon.ActiveSlotEnd, evMon.MinutesUntilClose, wantStart, wantEnd)
+	}
+
+	evCeil, err := EvaluateOperatingSchedule(time.Date(2026, 11, 16, 21, 59, 30, 0, loc), sched)
+	if err != nil || evCeil.MinutesUntilClose == nil || *evCeil.MinutesUntilClose != 1 {
+		t.Fatalf("expected MinutesUntilClose=1 at 21:59:30, got %v err=%v", evCeil.MinutesUntilClose, err)
+	}
+
+	evCross, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 17, 23, 0), sched)
+	if err != nil {
+		t.Fatalf("cross-midnight eval err: %v", err)
+	}
+	wantCrossStart := time.Date(2026, 11, 17, 22, 0, 0, 0, loc)
+	wantCrossEnd := time.Date(2026, 11, 18, 6, 0, 0, 0, loc)
+	if evCross.ActiveSlotStart == nil || !evCross.ActiveSlotStart.Equal(wantCrossStart) ||
+		evCross.ActiveSlotEnd == nil || !evCross.ActiveSlotEnd.Equal(wantCrossEnd) ||
+		evCross.MinutesUntilClose == nil || *evCross.MinutesUntilClose != 420 {
+		t.Fatalf("cross-midnight got start=%v end=%v mins=%v, want %v..%v 420m",
+			evCross.ActiveSlotStart, evCross.ActiveSlotEnd, evCross.MinutesUntilClose, wantCrossStart, wantCrossEnd)
+	}
+
+	schedWithUnsplitHoliday := sched
+	schedWithUnsplitHoliday.Exceptions = append(append([]ScheduleException(nil), sched.Exceptions...), ScheduleException{
+		ID: "exc-fri", Title: "周五公休", Kind: ExceptionHolidayShutdown, StartDate: "2026-11-20", EndDate: "2026-11-20",
+	})
+	evClamped, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 19, 22, 30), schedWithUnsplitHoliday)
+	if err != nil {
+		t.Fatalf("clamped holiday eval err: %v", err)
+	}
+	wantMidnight := time.Date(2026, 11, 20, 0, 0, 0, 0, loc)
+	if evClamped.ActiveSlotEnd == nil || !evClamped.ActiveSlotEnd.Equal(wantMidnight) ||
+		evClamped.MinutesUntilClose == nil || *evClamped.MinutesUntilClose != 90 {
+		t.Fatalf("expected unsplit slot clamped to Fri 00:00 (90m), got end=%v mins=%v",
+			evClamped.ActiveSlotEnd, evClamped.MinutesUntilClose)
+	}
+
+	evSat, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 21, 23, 15), sched)
+	if err != nil {
+		t.Fatalf("sat eval err: %v", err)
+	}
+	wantSunMid := time.Date(2026, 11, 22, 0, 0, 0, 0, loc)
+	if evSat.ActiveSlotEnd == nil || !evSat.ActiveSlotEnd.Equal(wantSunMid) ||
+		evSat.MinutesUntilClose == nil || *evSat.MinutesUntilClose != 45 {
+		t.Fatalf("expected split slot stopped at Sun 00:00 (45m), got end=%v mins=%v",
+			evSat.ActiveSlotEnd, evSat.MinutesUntilClose)
+	}
+
+	otSched := OperatingSchedule{
+		Timezone: "Asia/Shanghai",
+		Slots: []ScheduleSlot{
+			{DayOfWeek: 5, StartMinute: 22 * 60, EndMinute: 5 * 60},
+		},
+		Exceptions: []ScheduleException{
+			{
+				ID:               "exc-sat-ot",
+				Title:            "周六加班",
+				Kind:             ExceptionOvertimeCooling,
+				StartDate:        "2026-11-21",
+				EndDate:          "2026-11-21",
+				ReplacementSlots: []ScheduleSlot{{StartMinute: 0, EndMinute: 2 * 60}},
+			},
+		},
+	}
+	wantOTEnd := time.Date(2026, 11, 21, 2, 0, 0, 0, loc)
+	evOTClamped, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 20, 22, 30), otSched)
+	if err != nil {
+		t.Fatalf("overtime clamped eval err: %v", err)
+	}
+	if evOTClamped.ActiveSlotEnd == nil || !evOTClamped.ActiveSlotEnd.Equal(wantOTEnd) ||
+		evOTClamped.MinutesUntilClose == nil || *evOTClamped.MinutesUntilClose != 210 {
+		t.Fatalf("expected unsplit slot clamped to Sat 02:00 (210m), got end=%v mins=%v",
+			evOTClamped.ActiveSlotEnd, evOTClamped.MinutesUntilClose)
+	}
+	if evAfterOT, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 21, 2, 30), otSched); err != nil || evAfterOT.OperatingState != OperatingStateOutsideSchedule {
+		t.Fatalf("expected Sat 02:30 outside schedule, got %+v err=%v", evAfterOT, err)
+	}
+
+	otGapSched := otSched
+	otGapSched.Exceptions = []ScheduleException{
+		{
+			ID:        "exc-sat-ot-gap",
+			Title:     "周六分段加班",
+			Kind:      ExceptionOvertimeCooling,
+			StartDate: "2026-11-21",
+			EndDate:   "2026-11-21",
+			ReplacementSlots: []ScheduleSlot{
+				{StartMinute: 0, EndMinute: 2 * 60},
+				{StartMinute: 4 * 60, EndMinute: 8 * 60},
+			},
+		},
+	}
+	evOTGap, err := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 20, 22, 30), otGapSched)
+	if err != nil {
+		t.Fatalf("overtime gap eval err: %v", err)
+	}
+	if evOTGap.ActiveSlotEnd == nil || !evOTGap.ActiveSlotEnd.Equal(wantOTEnd) ||
+		evOTGap.MinutesUntilClose == nil || *evOTGap.MinutesUntilClose != 210 {
+		t.Fatalf("expected unsplit slot not bridging gap to 08:00 (want Sat 02:00, 210m), got end=%v mins=%v",
+			evOTGap.ActiveSlotEnd, evOTGap.MinutesUntilClose)
+	}
+
+	evOut, _ := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 16, 6, 0), sched)
+	assertNilWindow(t, "OUTSIDE_SCHEDULE", evOut)
+	evPre, _ := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 16, 7, 45), sched)
+	assertNilWindow(t, "PRE_COOL", evPre)
+	evCoast, _ := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 16, 22, 5), sched)
+	assertNilWindow(t, "COAST_DOWN", evCoast)
+	evExc, _ := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 22, 10, 0), sched)
+	assertNilWindow(t, "EXCEPTION_CLOSED", evExc)
+	evUnconf, _ := EvaluateOperatingSchedule(shanghaiAt(2026, 11, 16, 10, 0), OperatingSchedule{Timezone: "Asia/Shanghai"})
+	assertNilWindow(t, "UNCONFIGURED", evUnconf)
+}
