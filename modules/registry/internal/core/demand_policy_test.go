@@ -164,7 +164,12 @@ func TestDemandPolicyValidation(t *testing.T) {
 		{"invalid billing mode", func() SiteDemandPolicyMutation { m := valid; m.BillingMode = "DAILY_MAX"; return m }},
 		{"negative monthly rate", func() SiteDemandPolicyMutation { m := valid; m.MonthlyDemandRatePerKW = -1; return m }},
 		{"zero contract demand", func() SiteDemandPolicyMutation { m := valid; m.ContractDemandKW = &zeroContract; return m }},
-		{"contract demand rounds to zero", func() SiteDemandPolicyMutation { m := valid; m.ContractDemandKW = &subScaleContract; m.TargetDemandKW = 0; return m }},
+		{"contract demand rounds to zero", func() SiteDemandPolicyMutation {
+			m := valid
+			m.ContractDemandKW = &subScaleContract
+			m.TargetDemandKW = 0
+			return m
+		}},
 		{"target exceeds contract", func() SiteDemandPolicyMutation { m := valid; m.TargetDemandKW = 1300; return m }},
 		{"rounded target exceeds rounded contract", func() SiteDemandPolicyMutation {
 			m := valid
