@@ -549,7 +549,7 @@ const schemaRequirements: Record<string, readonly [readonly string[], (readonly 
   StagingDiagnostic: [['scope', 'status', 'reason', 'detail'], ['assetId', 'assetCode']],
   StagingRecommendationDraft: [
     ['id', 'kind', 'confirmationMode', 'requiresSupervisorReview', 'requiresTotp', 'suggestedCapability', 'targetAssetId', 'targetAssetType', 'predictedPowerSavingKW', 'estimatedHourlySavingKWh', 'estimatedShiftSavingKWh', 'shiftHours', 'rationale', 'preconditions'],
-    ['suggestedCommandPointId', 'targetAssetCode', 'targetAssetName', 'powerSavingBasis', 'currentTotalPowerKW', 'projectedTotalPowerKW', 'currentCoolingLoadKW', 'remainingCapacityKW', 'headroomMarginFraction', 'copBefore', 'projectedCopAfter', 'continuousIdleSeconds', 'continuousIdleMinutes', 'servedChillerIds', 'interlockSafetyStatement', 'extrapolated'],
+    ['suggestedCommandPointId', 'targetAssetCode', 'targetAssetName', 'powerSavingBasis', 'currentTotalPowerKW', 'projectedTotalPowerKW', 'currentCoolingLoadKW', 'remainingCapacityKW', 'headroomMarginFraction', 'copBefore', 'projectedCopAfter', 'continuousIdleSeconds', 'continuousIdleMinutes', 'servedChillerIds', 'interlockSafetyStatement', 'extrapolated', 'coastMinutes', 'projectedCloseZoneTempC', 'zoneTempMaxC'],
   ],
   StagingEvaluation: [['tenantId', 'siteId', 'evaluatedAt', 'confirmationMode', 'recommendations', 'diagnostics'], ['siteControlMode']],
   OptimizationPreparationResponseCoefficient: [['status', 'calibratedAt']],

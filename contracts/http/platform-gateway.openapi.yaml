@@ -21625,7 +21625,8 @@
             "enum": [
               "CHILLER_STAGE_DOWN",
               "IDLE_AUXILIARY_STOP",
-              "OFF_HOURS_STOP"
+              "OFF_HOURS_STOP",
+              "PRE_CLOSE_COAST_STOP"
             ]
           },
           "confirmationMode": {
@@ -21721,6 +21722,15 @@
           },
           "extrapolated": {
             "type": "boolean"
+          },
+          "coastMinutes": {
+            "type": "integer"
+          },
+          "projectedCloseZoneTempC": {
+            "type": "number"
+          },
+          "zoneTempMaxC": {
+            "type": "number"
           },
           "rationale": {
             "type": "string"

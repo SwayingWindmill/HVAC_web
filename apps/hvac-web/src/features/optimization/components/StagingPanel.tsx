@@ -55,6 +55,8 @@ function RecommendationRow({ item, target, sent, siteId, timeZone, paused, onCon
         { label: '预计省', value: `${formatKW(item.savingKW)} kW · 本班约 ${kwh(item.shiftKWh)} kWh` },
         ...(item.capacity ? [{ label: '停机后', value: `剩余能力 ${formatKW(item.capacity.remainingKW)} kW，余量 ${item.capacity.headroomPercent}%` }] : []),
         ...(item.idleMinutes !== null ? [{ label: '已空转', value: `${formatDecimal(item.idleMinutes, 0)} 分钟` }] : []),
+        ...(item.kind === 'PRE_CLOSE_COAST_STOP' && item.coastMinutes !== null ? [{ label: '余冷滑行', value: `${formatDecimal(item.coastMinutes, 0)} 分钟` }] : []),
+        ...(item.kind === 'PRE_CLOSE_COAST_STOP' && item.projectedCloseZoneTempC !== null ? [{ label: '预计打烊室温', value: `${formatDecimal(item.projectedCloseZoneTempC, 1)} °C` }] : []),
         { label: '风险', value: item.requiresSupervisorReview ? '高风险 · 主管批准后下发' : '高风险' },
       ],
       requiresCode: item.requiresTotp,
@@ -83,9 +85,13 @@ function RecommendationRow({ item, target, sent, siteId, timeZone, paused, onCon
         {item.cop ? <Fact label="冷站能效">{`${formatDecimal(item.cop.before, 1)} → ${formatDecimal(item.cop.after, 1)}`}</Fact> : null}
         {item.idleMinutes !== null ? <Fact label="对应主机已停">{`${formatDecimal(item.idleMinutes, 0)} 分钟`}</Fact> : null}
         {item.kind === 'OFF_HOURS_STOP' ? <Fact label="运行计划">停机时段</Fact> : null}
+        {item.kind === 'PRE_CLOSE_COAST_STOP' && item.coastMinutes !== null ? <Fact label="余冷滑行">{`${formatDecimal(item.coastMinutes, 0)} 分钟`}</Fact> : null}
+        {item.kind === 'PRE_CLOSE_COAST_STOP' && item.projectedCloseZoneTempC !== null ? <Fact label="预计打烊室温">{`${formatDecimal(item.projectedCloseZoneTempC, 1)} °C`}</Fact> : null}
       </dl>
       {sequence ? (
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Link2 className="size-3" aria-hidden="true" />一键顺序停：主机先停，冷却塔、冷却泵、冷冻泵随后</span>
+      ) : item.kind === 'PRE_CLOSE_COAST_STOP' ? (
+        <span className="text-xs text-muted-foreground">停机期间保持冷冻水泵继续循环至打烊，利用管网余冷平稳降温</span>
       ) : null}
       {sent ? (
         <div className="flex flex-wrap items-center gap-2">
