@@ -140,7 +140,7 @@ func buildSongyaxuanSamples(from time.Time, swapMeters, swapSupRet, freezeCounte
 			Sample{DeviceID: tMod, Key: "t18", Minute: ts, PointType: "TELEMETRY", ValueType: "NUMBER", Unit: "Cel", Quality: "GOOD", Number: sup, HasNumber: true},
 			Sample{DeviceID: tMod, Key: "t16", Minute: ts, PointType: "TELEMETRY", ValueType: "NUMBER", Unit: "Cel", Quality: "GOOD", Number: ret, HasNumber: true},
 		)
-		if !(degradeProbe && m >= 300 && m < 540) && m%15 == 0 {
+		if (!degradeProbe || m < 300 || m >= 540) && m%15 == 0 {
 			temp := 24.0 + 0.5*math.Sin(float64(m)/60.0)
 			if degradeProbe && m == 600 {
 				temp = 85.0

@@ -53,9 +53,10 @@ func checkMeterSlaveMismatch(twin planttwin.SiteTwin, idx sampleIndex) Commissio
 				cand.runMask = ds.run
 				prev := int8(-1)
 				for _, v := range ds.run {
-					if v == 1 {
+					switch v {
+					case 1:
 						cand.onCount++
-					} else if v == 0 {
+					case 0:
 						cand.offCount++
 					}
 					if prev != -1 && v != -1 && v != prev {
