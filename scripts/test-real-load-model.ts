@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demandSummary, demandWindows, quarterHours } from '../apps/hvac-web/src/features/load/demand-model.ts';
 import { forecastBetween, forecastPeak, hourlyForecast, parseLoadForecast } from '../apps/hvac-web/src/features/load/forecast-model.ts';
-import { billsDemand, demandOutlook, expensiveSpans, loadCurveRows, loadDays, meteredHourPeak, nearestQuarter, outlookHours } from '../apps/hvac-web/src/features/load/load-model.ts';
+import { activeDemandCeilingKW, billsDemand, demandHeadroomKW, demandOutlook, demandShavingCandidateCitation, expensiveSpans, loadCurveRows, loadDays, meteredHourPeak, nearestQuarter, outlookHours } from '../apps/hvac-web/src/features/load/load-model.ts';
 
 type QuarterBucket = Parameters<typeof quarterHours>[0][number];
 type ForecastResponse = Parameters<typeof parseLoadForecast>[0];
@@ -198,4 +198,88 @@ test('a new highest counts only in billed periods when the Tariff bills demand, 
   assert.deepEqual(billed.near.map((item) => item.span), ['14:00–15:00', '09:00–10:00']);
   assert.equal(demandOutlook(hours, 250, false).over?.span, '14:00–15:00');
   assert.equal(demandOutlook([], 250, true).highest, null);
+});
+
+test('effectiveCeilingKW overrides monthPeakKW when positive, and policy/headroom helpers guard disabled or missing data', () => {
+  const hour = (span: string, loadKW: number, billed = true) => ({
+    day: 'today' as const, span, at: span, loadKW, lowerKW: null, upperKW: null, period: billed ? 'PEAK' as const : 'FLAT' as const, billed, previousKW: null,
+  });
+  const hours = [hour('10:00–11:00', 220), hour('14:00–15:00', 240)];
+  // Below month peak 250, but above effective policy ceiling 230.
+  assert.equal(demandOutlook(hours, 250, true, 230).over?.span, '14:00–15:00');
+  assert.deepEqual(demandOutlook(hours, 250, true, 230).near.map((item) => item.span), ['14:00–15:00', '10:00–11:00']);
+  // Zero/undefined falls back to monthPeakKW.
+  assert.equal(demandOutlook(hours, 250, true, 0).over, null);
+  assert.equal(demandOutlook(hours, 250, true, undefined).over, null);
+
+  assert.equal(activeDemandCeilingKW(null, 250), undefined);
+  assert.equal(activeDemandCeilingKW({ enabled: false, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 300, contractDemandKW: 400 }, 250), undefined);
+  assert.equal(activeDemandCeilingKW({ enabled: true, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 300, contractDemandKW: 280 }, 250), 280);
+  assert.equal(activeDemandCeilingKW({ enabled: true, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 220, contractDemandKW: 400 }, 250), 250);
+
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 500, projectedDemandKw: 520, elapsedAvgKw: 480 }), -20);
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 500, elapsedAvgKw: 460 }), 40);
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 0, projectedDemandKw: 460 }), null);
+});
+
+test('demandShavingCandidateCitation builds bounded DEMAND_SHAVING citations without boundaryDeviceId', () => {
+  const stage = demandShavingCandidateCitation({
+    action: {
+      kind: 'DEMAND_STAGE_CAP',
+      tier: 1,
+      powerReductionKw: 120.4,
+      estimatedPeakReductionKw: 95,
+      avoidedMonthlyDemandChargeCny: 3800,
+      rationale: 'stop lag chiller',
+    },
+    assetId: 'asset-ch-2',
+    assetName: '2# 离心冷机'.repeat(20),
+    evaluatedAt: '2026-10-11T06:15:00Z',
+    evaluationId: 'eval-uuid-1',
+    timeZone: zone,
+  });
+  assert.equal(stage?.source, 'DEMAND_SHAVING');
+  assert.equal(stage?.kind, 'CONTROL_SEQUENCE');
+  assert.equal(stage?.referenceId, 'eval-uuid-1:DEMAND_STAGE_CAP:asset-ch-2');
+  assert.ok(stage && [...stage.name].length <= 100);
+  assert.ok(stage && [...stage.evidence!].length <= 200);
+  assert.ok(stage && [...stage.description!].length <= 2000);
+  assert.equal(stage?.boundaryDeviceId, undefined);
+
+  const trim = demandShavingCandidateCitation({
+    action: {
+      kind: 'DEMAND_SETPOINT_TRIM',
+      tier: 2,
+      targetSupplyTempC: 8.5,
+      powerReductionKw: 45.2,
+      estimatedPeakReductionKw: 40,
+      avoidedMonthlyDemandChargeCny: 1600,
+      rationale: 'trim setpoint',
+    },
+    assetId: 'asset-ch-1',
+    assetName: '1# 冷机',
+    evaluatedAt: '2026-10-11T06:15:00Z',
+    timeZone: zone,
+  });
+  assert.equal(trim?.source, 'DEMAND_SHAVING');
+  assert.equal(trim?.kind, 'SETPOINT_RESET');
+  assert.equal(trim?.referenceId, '2026-10-11T06:15:00Z:DEMAND_SETPOINT_TRIM:asset-ch-1');
+  assert.match(trim?.name ?? '', /8\.5 °C/);
+  assert.equal(trim?.boundaryDeviceId, undefined);
+
+  const stagger = demandShavingCandidateCitation({
+    action: {
+      kind: 'STAGGER_CHILLER_START',
+      tier: 0,
+      powerReductionKw: 0,
+      estimatedPeakReductionKw: 0,
+      avoidedMonthlyDemandChargeCny: 0,
+      rationale: 'hold start',
+    },
+    assetId: 'asset-ch-3',
+    assetName: '3# 冷机',
+    evaluatedAt: '2026-10-11T06:15:00Z',
+    timeZone: zone,
+  });
+  assert.equal(stagger, null);
 });

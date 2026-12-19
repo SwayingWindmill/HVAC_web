@@ -6,6 +6,7 @@ import { intelligencePaths, type SiteAssetModel } from '@/api/generated/platform
 import { createS2TelemetryClient, type DeviceHistoryAggregateBucket } from '@/api/generated/s2Telemetry.gen';
 import { alignDemandEndToQuarter, demandChunkWindows, quarterHours, type QuarterHour } from './demand-model';
 import { parseLoadForecast, type LoadForecast, type PublishedForecast } from './forecast-model';
+import type { DemandShavingEvaluation } from './load-model';
 
 const forecastQualitySchema = z.enum(['VALID', 'FALLBACK']);
 
@@ -135,6 +136,81 @@ export function siteLoadForecastQuery(siteId: string) {
     },
     // A new forecast is published every hour; five minutes keeps the page close to it.
     refetchInterval: 5 * 60_000,
+    retry: false,
+  });
+}
+
+const demandShavingStatusSchema = z.enum([
+  'DISABLED',
+  'NORMAL',
+  'FORECAST_WARNING',
+  'FORECAST_BREACH',
+  'LIVE_SURGE_IMMINENT',
+  'INSUFFICIENT_DATA',
+]);
+
+const demandShavingEvaluationSchema: z.ZodType<DemandShavingEvaluation> = z.object({
+  id: z.string().optional(),
+  tenantId: z.string(),
+  siteId: z.string(),
+  evaluatedAt: z.string(),
+  status: demandShavingStatusSchema,
+  billingMode: z.enum(['NONE', 'MONTHLY_MAX_KW', 'TOU_PERIOD_MAX_KW']),
+  effectiveCeilingKw: z.number(),
+  warningThresholdKw: z.number(),
+  monthMeteredPeakKw: z.number(),
+  currentBucketStart: z.string().optional(),
+  elapsedMinutes: z.number().optional(),
+  elapsedAvgKw: z.number().optional(),
+  livePowerKw: z.number().optional(),
+  projectedDemandKw: z.number().optional(),
+  requiredReductionKw: z.number(),
+  marginalDemandRatePerKw: z.number(),
+  actuationTier: z.enum(['READ_ONLY', 'RELAY_STAGING_ONLY', 'CONTINUOUS_MODULATION']),
+  suppressedReason: z.string().optional(),
+  forecastAlerts: z.array(z.object({
+    forecastFor: z.string(),
+    loadKw: z.number(),
+    severity: z.string(),
+    excessKw: z.number(),
+    marginalDemandRatePerKw: z.number(),
+  })),
+  actions: z.array(z.object({
+    kind: z.enum(['STAGGER_CHILLER_START', 'DEMAND_STAGE_CAP', 'DEMAND_SETPOINT_TRIM']),
+    tier: z.number().int().min(1),
+    targetAssetId: z.string().optional(),
+    targetAssetCode: z.string().optional(),
+    targetAssetName: z.string().optional(),
+    suggestedCapability: z.string().optional(),
+    suggestedCommandPointId: z.string().optional(),
+    holdUntil: z.string().optional(),
+    setpointDeltaC: z.number().optional(),
+    targetSupplyTempC: z.number().optional(),
+    powerReductionKw: z.number(),
+    estimatedPeakReductionKw: z.number(),
+    avoidedMonthlyDemandChargeCny: z.number(),
+    vfdTrimRecommended: z.boolean().optional(),
+    rationale: z.string(),
+  })),
+});
+
+/** Latest persisted demand-shaving evaluation; null when none has been published yet. */
+export function siteDemandShavingQuery(siteId: string) {
+  return queryOptions({
+    queryKey: ['demand-shaving', siteId, 'latest'] as const,
+    queryFn: async ({ signal }): Promise<DemandShavingEvaluation | null> => {
+      const result = await gatewayRequest(
+        gatewayPath('/api/v1/sites/{siteId}/optimization/demand-shaving/latest', { siteId }),
+        {
+          signal,
+          parse: (payload) => demandShavingEvaluationSchema.parse(payload),
+        },
+      );
+      if (result.kind === 'ok') return result.value;
+      if (result.kind === 'notPublished') return null;
+      return null;
+    },
+    refetchInterval: 60_000,
     retry: false,
   });
 }

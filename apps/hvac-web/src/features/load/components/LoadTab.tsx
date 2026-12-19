@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { NEAR_PEAK_SHARE, type OutlookHour } from '../load-model';
 import type { LoadReading, LoadState } from '../use-load-outlook';
 import { DailyPeaks } from './DailyPeaks';
+import { DemandShavingCard } from './DemandShavingCard';
 import { LoadCurve } from './LoadCurve';
 import { NearPeakHours } from './NearPeakHours';
 
@@ -43,19 +44,21 @@ function QuarterProgress({ start, now }: { readonly start: string; readonly now:
   );
 }
 
-/** The page's status row while the tab is open: the hour that would pass the month's highest, or how close the nearest comes. */
+/** The page's status row while the tab is open: the hour that would pass the effective ceiling (or month's highest). */
 export function loadStatus(load: LoadState, siteId: string) {
   if (load.state !== 'ready' || !load.monthPeak || load.forecastState !== null || !load.outlook) return undefined;
-  const { monthPeak, outlook, timeZone } = load;
+  const { monthPeak, effectiveCeilingKW, outlook, timeZone } = load;
+  const ceilingKW = effectiveCeilingKW ?? monthPeak.demandKW;
+  const lineLabel = effectiveCeilingKW !== undefined ? '需量控制上限' : '本月最高';
   const over = outlook.over;
   return over ? {
     tone: 'minor' as const,
-    text: `${DAY_LABEL[over.day]} ${over.span} 预计 ${formatDecimal(over.loadKW, 1)} kW，超过本月最高 ${formatDecimal(over.loadKW - monthPeak.demandKW, 1)} kW${billedNote(over)}`,
+    text: `${DAY_LABEL[over.day]} ${over.span} 预计 ${formatDecimal(over.loadKW, 1)} kW，超过${lineLabel} ${formatDecimal(over.loadKW - ceilingKW, 1)} kW${billedNote(over)}`,
     action: <ScheduleLink hour={over} siteId={siteId} timeZone={timeZone} />,
   } : {
     tone: 'normal' as const,
-    text: `今天剩余和明天的预测都低于本月最高 ${formatDecimal(monthPeak.demandKW, 1)} kW`
-      + (outlook.highest ? `，最接近的是${DAY_LABEL[outlook.highest.day]} ${outlook.highest.span}，低 ${formatDecimal(monthPeak.demandKW - outlook.highest.loadKW, 1)} kW` : ''),
+    text: `今天剩余和明天的预测都低于${lineLabel} ${formatDecimal(ceilingKW, 1)} kW`
+      + (outlook.highest ? `，最接近的是${DAY_LABEL[outlook.highest.day]} ${outlook.highest.span}，低 ${formatDecimal(ceilingKW - outlook.highest.loadKW, 1)} kW` : ''),
   };
 }
 
@@ -176,25 +179,40 @@ function ReadyPanel({ load }: { readonly load: LoadReading }) {
   );
 }
 
-/** Below the tab: the forecast hours close to the month's highest, then this month's highest day by day. */
-export function LoadBreakdown({ load, siteId }: { readonly load: LoadState; readonly siteId: string }) {
+/** Below the tab: demand-shaving cockpit when published, forecast hours close to the ceiling, then daily peaks. */
+export function LoadBreakdown({ load, siteId, csrfToken }: {
+  readonly load: LoadState;
+  readonly siteId: string;
+  readonly csrfToken?: string;
+}) {
   if (load.state !== 'ready') return null;
-  const { monthPeak, outlook, hours, timeZone, forecastState } = load;
+  const { monthPeak, effectiveCeilingKW, demandShaving, assetModel, now, outlook, hours, timeZone, forecastState } = load;
+  const ceilingKW = effectiveCeilingKW ?? monthPeak?.demandKW ?? 0;
   const nearShown = outlook ? nearestRows(outlook.near, outlook.over) : [];
   const over = outlook?.over ?? null;
   return (
     <div className="flex flex-col gap-4">
+      {demandShaving ? (
+        <DemandShavingCard
+          evaluation={demandShaving}
+          assetModel={assetModel}
+          now={now}
+          siteId={siteId}
+          timeZone={timeZone}
+          csrfToken={csrfToken}
+        />
+      ) : null}
       {monthPeak && outlook && forecastState === null ? (
         <Panel aria-label="接近本月最高的时段">
           <PanelHeader
             title="接近本月最高的时段"
-            caption={`预测达到本月最高的 ${formatDecimal(NEAR_PEAK_SHARE * 100, 0)}%（${formatDecimal(monthPeak.demandKW * NEAR_PEAK_SHARE, 0)} kW）的小时 · ${outlook.near.length > nearShown.length ? `共 ${outlook.near.length} 小时，列出最高的 ${nearShown.length} 小时` : `${hours.length} 小时预测中有 ${outlook.near.length} 小时`}`}
+            caption={`预测达到${effectiveCeilingKW !== undefined ? '需量上限' : '本月最高'}的 ${formatDecimal(NEAR_PEAK_SHARE * 100, 0)}%（${formatDecimal(ceilingKW * NEAR_PEAK_SHARE, 0)} kW）的小时 · ${outlook.near.length > nearShown.length ? `共 ${outlook.near.length} 小时，列出最高的 ${nearShown.length} 小时` : `${hours.length} 小时预测中有 ${outlook.near.length} 小时`}`}
             wrap
           />
           {outlook.near.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted-foreground">今天剩余和明天没有接近本月最高的时段</p>
           ) : (
-            <NearPeakHours hours={nearShown} monthPeakKW={monthPeak.demandKW} over={over} action={over ? <ScheduleLink hour={over} siteId={siteId} timeZone={timeZone} /> : null} />
+            <NearPeakHours hours={nearShown} monthPeakKW={ceilingKW} over={over} action={over ? <ScheduleLink hour={over} siteId={siteId} timeZone={timeZone} /> : null} />
           )}
         </Panel>
       ) : null}

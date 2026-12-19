@@ -137,6 +137,7 @@ hvac_s1|infra/registry/postgres/init/site-commissioning-inspections.sql
 hvac_s1|infra/registry/postgres/init/mv-candidate-command-adoption.sql
 hvac_s1|infra/registry/postgres/init/site-demand-policies.sql
 hvac_s1|infra/registry/postgres/init/optimization-demand-evaluations.sql
+hvac_s1|infra/registry/postgres/init/mv-monthly-demand-savings.sql
 hvac_s2|infra/telemetry/postgres/init/001-s2-telemetry-baseline.sql
 hvac_s2|infra/telemetry/postgres/init/002-s2-telemetry-runtime-snapshot.sql
 hvac_s2|infra/telemetry/postgres/init/003-s2-telemetry-ingest.sql

@@ -38,6 +38,9 @@ func matchPublicSavingsRoute(method, path string) (publicSavingsRoute, bool) {
 	case len(segments) == 3 && segments[2] == "summary":
 		route.internalPath = "/summary"
 		return route, method == http.MethodGet
+	case len(segments) == 3 && segments[2] == "demand-months":
+		route.internalPath = "/demand-months"
+		return route, method == http.MethodGet
 	case len(segments) == 3 && segments[2] == "measures":
 		route.internalPath = "/measures"
 		route.write = method == http.MethodPost

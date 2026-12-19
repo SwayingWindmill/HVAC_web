@@ -3,7 +3,7 @@ import { InfoTip } from '@/components/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { siteSavingsRate, type SavingsTotals } from '../savings-model';
+import { siteSavingsRate, type DemandSavingsSummary, type SavingsTotals } from '../savings-model';
 import { money, OTHERS_COLOR, type MeasureColor } from './savings-presentation';
 
 export interface Share {
@@ -14,11 +14,12 @@ export interface Share {
 }
 
 /**
- * The month at the top: what the Site saved, which measures it came from (one bar, each measure's share in its
- * colour), and what all measures have saved since the first one was counted.
+ * The month at the top: energy savings (kept strictly energy-only), verified monthly demand-charge
+ * savings alongside it, the measure share bar, and cumulative energy savings.
  */
-export function MonthSummary({ totals, pending, failed, shares, lifetime, since }: {
+export function MonthSummary({ totals, demandSavings, pending, failed, shares, lifetime, since }: {
   readonly totals: SavingsTotals | undefined;
+  readonly demandSavings?: DemandSavingsSummary | null;
   readonly pending: boolean;
   readonly failed: boolean;
   readonly shares: readonly Share[];
@@ -26,6 +27,7 @@ export function MonthSummary({ totals, pending, failed, shares, lifetime, since 
   readonly since: string | null;
 }) {
   const counted = totals !== undefined && totals.days > 0;
+  const hasDemand = demandSavings !== undefined && demandSavings !== null && demandSavings.monthCount > 0;
   const rate = counted ? siteSavingsRate(totals) : null;
   const grey = shares.filter((share) => share.color === OTHERS_COLOR);
   const legend: Share[] = [...shares.filter((share) => share.color !== OTHERS_COLOR), ...(grey.length > 0
@@ -35,7 +37,7 @@ export function MonthSummary({ totals, pending, failed, shares, lifetime, since 
     <Panel role="region" aria-label="本月节能成效" className="flex-row flex-wrap items-center gap-x-10 gap-y-4 px-5 py-4">
       <div className="flex min-w-40 flex-col gap-0.5">
         <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          本月已省
+          本月已省 · 电度电费节省
           <InfoTip>节电量 = 未实施措施时的预计用电（按当天实际供冷量调整）− 实际用电；电费按逐时分时电度电价，不含需量电费。每天 02:00 统计前一天</InfoTip>
         </span>
         {pending ? <Skeleton className="h-8 w-32" /> : (
@@ -45,6 +47,21 @@ export function MonthSummary({ totals, pending, failed, shares, lifetime, since 
           {failed ? '节能统计暂时无法获取' : pending ? '\u00a0' : counted
             ? `节电 ${money(totals.avoidedKWh)} kWh · 节电率 ${rate === null ? '—' : `${formatDecimal(rate * 100, 1)}%`} · 已统计 ${totals.days} 天`
             : '本月暂无统计结果'}
+        </span>
+      </div>
+
+      <div className="flex min-w-40 flex-col gap-0.5 sm:border-l sm:border-divider sm:pl-6">
+        <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+          基本需量电费节省
+          <InfoTip>按已核实的削峰指令与两部制需量单价单独计算，不重复计入电度电费节省与日度节电量</InfoTip>
+        </span>
+        {pending ? <Skeleton className="h-8 w-28" /> : (
+          <span className="text-metric-lg font-semibold tabular-nums">{hasDemand ? `¥${money(demandSavings.avoidedDemandCostCny)}` : '—'}</span>
+        )}
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {failed ? '需量核证暂时无法获取' : pending ? ' ' : hasDemand
+            ? `削减 ${formatDecimal(demandSavings.avoidedDemandKw, 1)} kW · 核证指令 ${demandSavings.verifiedShavingCommands} 次`
+            : '本月暂无需量削峰核证记录'}
         </span>
       </div>
 

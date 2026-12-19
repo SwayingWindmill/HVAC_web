@@ -93,10 +93,64 @@ export interface Measure {
   readonly updatedAt: string;
 }
 
+export type DemandBillingMode = 'NONE' | 'MONTHLY_MAX_KW' | 'TOU_PERIOD_MAX_KW';
+
+export const DEMAND_BILLING_MODE_LABEL: Readonly<Record<DemandBillingMode, string>> = {
+  NONE: '不计需量费',
+  MONTHLY_MAX_KW: '按月最大需量',
+  TOU_PERIOD_MAX_KW: '分时时段最大需量',
+};
+
+export interface DemandSavingsSummary {
+  readonly monthCount: number;
+  readonly avoidedDemandKw: number;
+  readonly avoidedDemandCostCny: number;
+  readonly verifiedShavingCommands: number;
+}
+
+export interface MonthlyDemandSaving {
+  readonly tenantId?: string;
+  readonly siteId?: string;
+  readonly billingMonth: string;
+  readonly billingMode: DemandBillingMode;
+  readonly counterfactualPeakKw: number;
+  readonly targetCeilingKw: number;
+  readonly actualBilledPeakKw: number;
+  readonly avoidedDemandKw: number;
+  readonly demandRatePerKw: number;
+  readonly avoidedDemandCostCny: number;
+  readonly verifiedShavingCommands: number;
+  readonly verifiedAt: string;
+}
+
 export interface SavingsSummary {
   readonly from: string;
   readonly to: string;
   readonly totals: SavingsTotals;
+  readonly demandSavings?: DemandSavingsSummary;
+}
+
+export function hasDemandSavings(summary: Pick<SavingsSummary, 'demandSavings'> | undefined | null): boolean {
+  return Boolean(summary?.demandSavings && summary.demandSavings.monthCount > 0);
+}
+
+/** Totals verified demand-charge savings rows across all returned months without touching energy-only Totals. */
+export function sumDemandMonths(months: readonly MonthlyDemandSaving[]): DemandSavingsSummary | null {
+  if (months.length === 0) return null;
+  let avoidedDemandKw = 0;
+  let avoidedDemandCostCny = 0;
+  let verifiedShavingCommands = 0;
+  for (const row of months) {
+    avoidedDemandKw += Number.isFinite(row.avoidedDemandKw) ? Math.max(0, row.avoidedDemandKw) : 0;
+    avoidedDemandCostCny += Number.isFinite(row.avoidedDemandCostCny) ? Math.max(0, row.avoidedDemandCostCny) : 0;
+    verifiedShavingCommands += Number.isFinite(row.verifiedShavingCommands) ? Math.max(0, row.verifiedShavingCommands) : 0;
+  }
+  return {
+    monthCount: months.length,
+    avoidedDemandKw: Math.round(avoidedDemandKw * 100) / 100,
+    avoidedDemandCostCny: Math.round(avoidedDemandCostCny * 100) / 100,
+    verifiedShavingCommands,
+  };
 }
 
 export const KIND_LABEL: Record<MeasureKind, string> = {
