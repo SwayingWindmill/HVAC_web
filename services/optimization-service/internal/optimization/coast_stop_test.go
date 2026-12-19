@@ -1,7 +1,6 @@
 package optimization
 
 import (
-	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -32,9 +31,9 @@ func baseCoastSnapshot(at time.Time, sched *planttwin.OperatingSchedule) Staging
 			{DeviceID: "room", PointKey: "banquet_room_temperature", Value: 23.6, Quality: "GOOD", SampledAt: fresh},
 		},
 		CommandPointIDs: map[string]string{
-			canonicalCommandPointKey("chiller-a", SuggestedCapabilityStop):             "pt-chiller-a-stop",
-			canonicalCommandPointKey("chiller-b", SuggestedCapabilityStop):             "pt-chiller-b-stop",
-			canonicalCommandPointKey("chiller-c", SuggestedCapabilityStop):             "pt-chiller-c-stop",
+			canonicalCommandPointKey("chiller-a", SuggestedCapabilityStop): "pt-chiller-a-stop",
+			canonicalCommandPointKey("chiller-b", SuggestedCapabilityStop): "pt-chiller-b-stop",
+			canonicalCommandPointKey("chiller-c", SuggestedCapabilityStop): "pt-chiller-c-stop",
 		},
 		Chillers: []ChillerUnitInput{
 			{
@@ -488,7 +487,7 @@ func BenchmarkPreCloseCoastStop288Frames(b *testing.B) {
 	for n := 0; n < b.N; n++ {
 		for i := range frames {
 			if _, err := EvaluateStaging(frames[i], policy); err != nil {
-				b.Fatal(fmt.Sprintf("frame %d: %v", i, err))
+				b.Fatalf("frame %d: %v", i, err)
 			}
 		}
 	}
