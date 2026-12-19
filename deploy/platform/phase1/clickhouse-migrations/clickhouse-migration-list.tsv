@@ -25,3 +25,4 @@ clickhouse|infra/telemetry/clickhouse/init/024-energy-runtime-wiring.sql
 clickhouse|infra/telemetry/clickhouse/init/025-clickhouse-complete-governance.sql
 clickhouse|infra/telemetry/clickhouse/init/026-counter-deltas-single-pass-and-grants.sql
 clickhouse|infra/telemetry/clickhouse/init/027-energy-query-acceleration.sql
+clickhouse|infra/telemetry/clickhouse/init/028-forecast-series-v1-view.sql

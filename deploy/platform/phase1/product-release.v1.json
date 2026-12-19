@@ -28,7 +28,7 @@
     "migrationManifest": "deploy/platform/phase1/migrations/manifest.v1.json",
     "migrationManifestSha256": "7397c1d36ae6080f6299501884785f42d6ad76762ab673917dfdf33a837b1826",
     "clickhouseMigrationManifest": "deploy/platform/phase1/clickhouse-migrations/clickhouse-manifest.v1.json",
-    "clickhouseMigrationManifestSha256": "893ccb7afc9c262823ca6b4eb8719e33886cf698343ad2fb368916af0ed01d16",
+    "clickhouseMigrationManifestSha256": "055751479a6348f8e612a686f28d8c244c407f970be1738a6eba14fb6c0e3801",
     "compatibilityMode": "exact-product-and-manifest",
     "skipAllowed": false,
     "requiredDatabases": [
