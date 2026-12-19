@@ -633,10 +633,12 @@ test('buildMeterReconciliationModel reconciles valid vs suspect hourly buckets, 
   assert.equal(mainRow.validEnergyKwh, 2220);
   assert.equal(mainRow.suspectEnergyKwh, 25);
   assert.equal(mainRow.trendsSearch.points, `${MAIN_METER_DEVICE_ID}:active_power`);
+  assert.match(mainRow.primaryReadingValue, /,/);
   assert.equal(mainRow.openWorkOrder, null);
 
   const subRow = model.rows.find((row) => row.deviceCode === 'chiller-01');
   assert.ok(subRow);
+  assert.match(subRow.primaryReadingValue, /^45,210/);
   assert.equal(subRow.meterRoleLabel, '设备电表');
   assert.equal(subRow.counterPolicyLabel, '清零重置后继续累计');
   assert.deepEqual(subRow.diagnosticNotes, [
@@ -1142,6 +1144,7 @@ test('all 14 quality reason codes, protocol/pair formatters, and Chinese gateway
 
   assert.equal(formatSourceChannel({ protocol: 'MODBUS_RTU', address: 'UID20:30401' }), 'Modbus RTU · UID20:30401');
   assert.equal(formatSourceChannel({ protocol: 'COPIES' }), '共享通道');
+  assert.equal(formatSourceChannel({ protocol: 'SIMULATED' }), '模拟数据源');
   assert.equal(formatSourceChannel({}), '未登记通道');
 
   assert.equal(formatProbePairLabel('header-chw'), '冷冻水总管供回水');
@@ -1474,6 +1477,19 @@ test('concentrator 200-slot EID duplicate guard, batch fill, diff, and error mes
     retryable: false,
   });
   assert.match(describeConcentratorError(revokedError), /接入凭据已停用/);
+
+  const forbiddenError = new PlatformApiError({
+    type: 'about:blank',
+    title: 'Forbidden',
+    status: 403,
+    detail: 'device.write required',
+    instance: '/api/v1/gateways/g/concentrators/1/params',
+    code: 'CREDENTIAL_FORBIDDEN',
+    traceId: '0'.repeat(32),
+    retryable: false,
+  });
+  const forbiddenText = describeConcentratorError(forbiddenError);
+  assert.doesNotMatch(forbiddenText, /device\.read|device\.write|403/);
 
   assert.match(
     describeConcentratorError(new Error('unknown failure'), '参数写入集中器 Flash 失败'),

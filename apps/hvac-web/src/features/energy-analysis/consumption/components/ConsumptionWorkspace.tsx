@@ -72,13 +72,14 @@ export function ConsumptionWorkspace() {
   const period: EnergyPeriod = search.period ?? "today";
   const metric: ConsumptionMetric = search.metric ?? "electricityKWh";
   const view: ConsumptionView = search.view ?? "detail";
-  const previousLabel = PREVIOUS_LABEL[period];
-  const query = useEnergyComparison(period);
+  const showsLoad = metric === "load";
+  const metricsPeriod: EnergyPeriod = showsLoad ? "today" : period;
+  const previousLabel = PREVIOUS_LABEL[metricsPeriod];
+  const query = useEnergyComparison(metricsPeriod);
   const tariff = useQuery(siteTariffQuery(site.id));
-  const destination = useEnergyBreakdown(period);
+  const destination = useEnergyBreakdown(metricsPeriod);
   const { load, forecast, refresh: refreshLoad } = useLoadOutlook({ siteId: site.id, timeZone: site.timezone, csrfToken: principal.session.csrfToken });
   const loadTab = useMemo(() => loadMetricTab(load), [load]);
-  const showsLoad = metric === "load";
   const comparison = query.data;
   const capabilities = principal.authorization.capabilities;
   const canOpenIntegrations = capabilities.includes("site.list") && (capabilities.includes("device.read") || capabilities.includes("asset.read"));
@@ -196,7 +197,15 @@ export function ConsumptionWorkspace() {
               </div>
             </Panel>
           ) : (
-            <PeriodChart comparison={comparison} previousLabel={previousLabel} metric={metric} onMetricChange={(next) => setSearch({ metric: next })} timeZone={site.timezone} load={loadTab} />
+            <PeriodChart
+              comparison={comparison}
+              previousLabel={previousLabel}
+              metric={metric}
+              onMetricChange={(next) => setSearch(showsLoad && next !== "load" ? { metric: next, period: "today" } : { metric: next })}
+              timeZone={site.timezone}
+              load={loadTab}
+              showTodayPrefix={showsLoad}
+            />
           )}
         </>
       )}

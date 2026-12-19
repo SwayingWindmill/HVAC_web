@@ -47,8 +47,15 @@ test('Lane 1 & 2: default gateways tab regression and light theme concentrators 
   await expect(channelsTable).toContainText('CH 03');
   await expect(channelsTable).toContainText('CH 08');
   await expect(channelsTable).toContainText('严重欠压 (<2450 mV)');
+  await expect(channelsTable).not.toContainText('— mV');
+  await expect(channelsTable).not.toContainText('— dBm');
 
-  // Verify 200-slot EID pagination caps DOM rows <= 50 simultaneously
+  // Sub-tab switching keeps vertical height compact (< 2500px vs old 4800px stacked view)
+  const channelsScrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(channelsScrollHeight).toBeLessThan(2600);
+
+  // Switch to 200-slot EID sub-tab and verify pagination caps DOM rows <= 50 simultaneously
+  await page.getByRole('tab', { name: '200 槽 EID 映射' }).click();
   const eidDomRows = await page.locator('table[aria-label="200 槽 EID 映射"] tbody tr').count();
   expect(eidDomRows).toBeLessThanOrEqual(50);
   expect(eidDomRows).toBe(25);
@@ -149,6 +156,7 @@ test('Lane 5: protected RS485 UIDs {2,3,4,5,10,31} block reads and param edits i
   await page.getByRole('button', { name: '恢复 UID 1' }).click();
   await expect(page.getByLabel('无线集中器概览')).toBeVisible();
 
+  await page.getByRole('tab', { name: '串口与射频参数' }).click();
   const modbusIdInput = page.getByLabel(/Modbus 从站地址/);
   await modbusIdInput.fill('5');
   await expect(
@@ -169,6 +177,7 @@ test('Lane 6: parameter edit -> diff dialog -> CSRF-verified Flash commit and au
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=concentrators`);
   await expect(page.getByLabel('无线集中器概览')).toBeVisible();
 
+  await page.getByRole('tab', { name: '串口与射频参数' }).click();
   await page.getByLabel(/数据主动上报周期/).fill('15');
   await page.getByLabel(/射频发射功率/).fill('22');
 
@@ -193,6 +202,7 @@ test('Lane 6: parameter edit -> diff dialog -> CSRF-verified Flash commit and au
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('已将 2 项参数写入集中器 Flash')).toBeVisible();
   await expect(page.getByLabel('无线集中器概览')).toContainText('433 MHz · SF9 · 22 dBm');
+  await page.getByRole('tab', { name: '近期变更记录' }).click();
   await expect(page.getByRole('table', { name: '近期集中器变更记录' })).toContainText(
     '松雅轩现场提高 LoRa 发射功率至 22 dBm',
   );
@@ -218,6 +228,7 @@ test('Lane 7 & 8: 200-slot EID duplicate guard, batch fill, diff dialog commit, 
   gateway.principalOverride = grantDeviceWritePrincipal();
 
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=concentrators`);
+  await page.getByRole('tab', { name: '200 槽 EID 映射' }).click();
   await expect(page.getByRole('table', { name: '200 槽 EID 映射' })).toBeVisible();
 
   // Lane 7: Duplicate non-zero EID (50 already bound on slot 1) triggers conflict alert & disables write
@@ -252,6 +263,10 @@ test('Lane 7 & 8: 200-slot EID duplicate guard, batch fill, diff dialog commit, 
   await dialog.getByRole('button', { name: '确认写入 EID 到 Flash' }).click();
 
   await expect(dialog).toHaveCount(0);
+  const domRowsAfter = await page.locator('table[aria-label="200 槽 EID 映射"] tbody tr').count();
+  expect(domRowsAfter).toBeLessThanOrEqual(50);
+
+  await page.getByRole('tab', { name: '近期变更记录' }).click();
   await expect(page.getByRole('table', { name: '近期集中器变更记录' })).toContainText(
     '松雅轩补绑 24 至 26 槽无线温度探头 EID',
   );
@@ -266,9 +281,6 @@ test('Lane 7 & 8: 200-slot EID duplicate guard, batch fill, diff dialog commit, 
   expect(eidWrite?.body?.slots).toHaveLength(200);
   expect(eidWrite?.body?.slots[23]).toEqual({ slot: 24, eid: 101 });
   expect(eidWrite?.body?.slots[25]).toEqual({ slot: 26, eid: 103 });
-
-  const domRowsAfter = await page.locator('table[aria-label="200 槽 EID 映射"] tbody tr').count();
-  expect(domRowsAfter).toBeLessThanOrEqual(50);
 
   await captureVerifyScreenshot(page, 'pr4/lane8-eid-commit.png');
 });
@@ -295,19 +307,23 @@ test('Lane 9 & 10: read-only / no-read operator guard and full-page visual audit
   };
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=concentrators`);
   await expect(page.getByText('当前账号无权读取无线集中器')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('device.read');
   expect(concentratorGetCount).toBe(0);
 
   // Default principal.json includes device.read without device.write
   gateway.principalOverride = null;
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=concentrators`);
   await expect(
-    page.getByText(/当前账号仅有查看权限（缺少 device.write）/),
+    page.getByText(/当前账号仅有查看权限，无法修改集中器参数或映射/),
   ).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('device.write');
   await expect(page.getByLabel('无线集中器概览')).toContainText('22 / 23 路');
+  await page.getByRole('tab', { name: '串口与射频参数' }).click();
   await expect(page.getByLabel(/射频发射功率/)).toBeDisabled();
+  await expect(page.getByRole('button', { name: '预览参数变更' })).toBeDisabled();
+  await page.getByRole('tab', { name: '200 槽 EID 映射' }).click();
   await expect(page.getByLabel('槽位 1 EID')).toBeDisabled();
   await expect(page.getByRole('button', { name: '批量填充区间' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: '预览参数变更' })).toBeDisabled();
   expect(gateway.writes.filter((entry) => entry.path.includes('/concentrators/'))).toEqual([]);
 
   await captureVerifyScreenshot(page, 'pr4/lane9-readonly.png');
@@ -334,6 +350,7 @@ test('Lane 11: offline gateway stages concentrator params into config shadow whe
   await page.goto(`/settings/integrations?site=${SITE_ID}&view=concentrators`);
   await expect(page.getByLabel('无线集中器概览')).toContainText('433 MHz · SF9 · 20 dBm');
 
+  await page.getByRole('tab', { name: '串口与射频参数' }).click();
   await page.getByLabel(/射频发射功率/).fill('22');
   await page.getByRole('button', { name: '预览参数变更' }).click();
   const dialog = page.getByRole('dialog', { name: '确认下发串口与射频参数到集中器 Flash？' });
@@ -348,6 +365,7 @@ test('Lane 11: offline gateway stages concentrator params into config shadow whe
   await dialog.getByRole('button', { name: '确认写入或离线暂存' }).click();
   await expect(dialog).toHaveCount(0);
 
+  await page.getByRole('tab', { name: '近期变更记录' }).click();
   await expect(page.getByRole('table', { name: '近期集中器变更记录' })).toContainText('已暂存待同步');
   await captureVerifyScreenshot(page, 'p1-web-governance/p1-concentrator-staged-light.png');
 

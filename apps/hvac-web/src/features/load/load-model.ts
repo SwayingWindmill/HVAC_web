@@ -1,5 +1,7 @@
 import type { SiteTariff } from '../../api/generated/platformGateway.gen';
+import { formatDecimal, formatTime } from '../../lib/operator-format.ts';
 import { siteMidnight, wallTime } from '../../lib/site-time.ts';
+import type { CandidateCitation } from '../control/command-api.ts';
 import { daySchedule, periodAt, type PeriodCode } from '../tariff/tariff-model.ts';
 import type { QuarterHour } from './demand-model.ts';
 import type { LoadForecastPoint } from './forecast-model.ts';
@@ -285,4 +287,53 @@ export function activeDemandCeilingKW(
     ceiling = Math.min(ceiling, policy.contractDemandKW);
   }
   return ceiling > 0 ? ceiling : undefined;
+}
+
+function clipRunes(value: string, maxRunes: number): string {
+  const trimmed = value.trim();
+  const chars = [...trimmed];
+  return chars.length <= maxRunes ? trimmed : chars.slice(0, maxRunes).join('');
+}
+
+/** Builds the backend M&V adoption citation attached to a confirmed demand-shaving command. */
+export function demandShavingCandidateCitation({
+  action,
+  assetId,
+  assetName,
+  evaluatedAt,
+  evaluationId,
+  timeZone,
+}: {
+  readonly action: DemandShavingAction;
+  readonly assetId: string;
+  readonly assetName: string;
+  readonly evaluatedAt: string;
+  readonly evaluationId?: string;
+  readonly timeZone: string;
+}): CandidateCitation | null {
+  const evalRef = evaluationId?.trim() || evaluatedAt;
+  const clock = formatTime(evaluatedAt, timeZone).slice(-5);
+  const kwText = formatDecimal(action.powerReductionKw, 1);
+  if (action.kind === 'DEMAND_STAGE_CAP') {
+    return {
+      source: 'DEMAND_SHAVING',
+      referenceId: clipRunes(`${evalRef}:DEMAND_STAGE_CAP:${assetId}`, 200),
+      name: clipRunes(`需量削峰限功率 · 停运 ${assetName}`, 100),
+      kind: 'CONTROL_SEQUENCE',
+      description: clipRunes(`按 ${clock} 需量削峰建议停运 ${assetName}，预计压降功率 ${kwText} kW，指令执行成功后自动生成措施`, 2000),
+      evidence: clipRunes(`${clock} 需量削峰评估`, 200),
+    };
+  }
+  if (action.kind === 'DEMAND_SETPOINT_TRIM' && action.targetSupplyTempC !== undefined && Number.isFinite(action.targetSupplyTempC)) {
+    const tempText = formatDecimal(action.targetSupplyTempC, 1);
+    return {
+      source: 'DEMAND_SHAVING',
+      referenceId: clipRunes(`${evalRef}:DEMAND_SETPOINT_TRIM:${assetId}`, 200),
+      name: clipRunes(`需量削峰供水温度上调至 ${tempText} °C`, 100),
+      kind: 'SETPOINT_RESET',
+      description: clipRunes(`按 ${clock} 需量削峰建议将冷冻水供水温度微调至 ${tempText} °C，预计压降功率 ${kwText} kW，指令执行成功后自动生成措施`, 2000),
+      evidence: clipRunes(`${clock} 需量削峰评估`, 200),
+    };
+  }
+  return null;
 }

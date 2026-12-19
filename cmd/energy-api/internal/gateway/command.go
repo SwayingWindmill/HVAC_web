@@ -57,12 +57,13 @@ type commandController struct {
 }
 
 type createCommandRequest struct {
-	AssetID          string                         `json:"assetId"`
-	CommandPointID   string                         `json:"commandPointId"`
-	Parameters       commandmodel.CommandParameters `json:"parameters"`
-	DeliveryMode     commandmodel.DeliveryMode      `json:"deliveryMode,omitempty"`
-	TTLSeconds       *int                           `json:"ttlSeconds,omitempty"`
-	VerificationCode string                         `json:"verificationCode,omitempty"`
+	AssetID           string                         `json:"assetId"`
+	CommandPointID    string                         `json:"commandPointId"`
+	Parameters        commandmodel.CommandParameters `json:"parameters"`
+	DeliveryMode      commandmodel.DeliveryMode      `json:"deliveryMode,omitempty"`
+	TTLSeconds        *int                           `json:"ttlSeconds,omitempty"`
+	VerificationCode  string                         `json:"verificationCode,omitempty"`
+	CandidateCitation *CandidateCitationInput        `json:"candidateCitation,omitempty"`
 }
 
 type commandCurrentState struct {
@@ -308,7 +309,7 @@ func (h *handler) createCommand(writer http.ResponseWriter, request *http.Reques
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&input) != nil || ensureCommandJSONEOF(decoder) != nil ||
-		!isLowerUUIDv7(input.AssetID) || !isLowerUUIDv7(input.CommandPointID) {
+		!isLowerUUIDv7(input.AssetID) || !isLowerUUIDv7(input.CommandPointID) || !validateCandidateCitation(input.CandidateCitation) {
 		h.emitCommandRejected(request, session, commandCreateAuditTargetID(input.AssetID, input.CommandPointID, request.URL.Path), "远程控制指令", "COMMAND_SUBMITTED", "COMMAND_REQUEST_INVALID")
 		writeProblem(writer, request, http.StatusBadRequest, "COMMAND_REQUEST_INVALID", "Command request invalid", "The Command request is invalid.", false, nil)
 		return
@@ -394,6 +395,9 @@ func (h *handler) createCommand(writer http.ResponseWriter, request *http.Reques
 			"parameters":     parametersSummaryMap(view.Parameters),
 		},
 	})
+	if input.CandidateCitation != nil {
+		h.forwardCandidateDispatch(request.Context(), request, session, view.SiteID, view, *input.CandidateCitation)
+	}
 	writer.Header().Set("Location", "/api/v1/commands/"+view.CommandID)
 	writer.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(writer, http.StatusAccepted, view)

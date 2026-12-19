@@ -12,6 +12,7 @@ import {
   DEMAND_STATUS_LABEL,
   DEMAND_SUPPRESSED_LABEL,
   demandHeadroomKW,
+  demandShavingCandidateCitation,
   type DemandShavingAction,
   type DemandShavingEvaluation,
   type DemandShavingStatus,
@@ -58,6 +59,7 @@ function buildPendingDemandCommand(
   targets: readonly ControlTarget[],
   timeZone: string,
   evaluatedAt: string,
+  evaluationId?: string,
 ): PendingCommand | null {
   if (action.kind === 'DEMAND_STAGE_CAP' && action.targetAssetId) {
     const target = targets.find((candidate) => candidate.assetId === action.targetAssetId);
@@ -66,6 +68,14 @@ function buildPendingDemandCommand(
       (!action.suggestedCommandPointId || candidate.pointId === action.suggestedCommandPointId),
     );
     if (!target || !stopAction) return null;
+    const candidateCitation = demandShavingCandidateCitation({
+      action,
+      assetId: target.assetId,
+      assetName: target.assetName,
+      evaluatedAt,
+      evaluationId,
+      timeZone,
+    });
     return {
       target,
       title: `停运 ${target.assetName} 以削峰限功率？`,
@@ -75,6 +85,7 @@ function buildPendingDemandCommand(
       requiresCode: true,
       acknowledgement: '我已核实当前冷机负荷与室内温度余量，确认停运该冷机削峰',
       submitLabel: '确认下发',
+      ...(candidateCitation ? { candidateCitation } : {}),
       facts: [
         { label: '预计压降功率', value: `${formatDecimal(action.powerReductionKw, 1)} kW` },
         { label: '预估避免月需量费', value: `¥${formatDecimal(action.avoidedMonthlyDemandChargeCny, 0)}` },
@@ -87,6 +98,14 @@ function buildPendingDemandCommand(
       const setting = target.settings.find((candidate) => candidate.capability === 'SET_CHILLED_WATER_TEMPERATURE_SETPOINT');
       if (!setting) continue;
       if (targetTemp < setting.minimum || targetTemp > setting.maximum) continue;
+      const candidateCitation = demandShavingCandidateCitation({
+        action,
+        assetId: target.assetId,
+        assetName: target.assetName,
+        evaluatedAt,
+        evaluationId,
+        timeZone,
+      });
       return {
         target,
         title: `调整供水温度至 ${formatDecimal(targetTemp, 1)} °C？`,
@@ -96,6 +115,7 @@ function buildPendingDemandCommand(
         change: { from: null, to: targetTemp, unit: setting.unit },
         acknowledgement: '我已核实当前供水温度与室内舒适余量，确认微调削峰',
         submitLabel: '确认下发',
+        ...(candidateCitation ? { candidateCitation } : {}),
         facts: [
           { label: '预计压降功率', value: `${formatDecimal(action.powerReductionKw, 1)} kW` },
           { label: '预估避免月需量费', value: `¥${formatDecimal(action.avoidedMonthlyDemandChargeCny, 0)}` },
@@ -238,7 +258,7 @@ export function DemandShavingCard({
             </div>
             <ul className="flex flex-col gap-2.5">
               {evaluation.actions.map((action, index) => {
-                const cmd = !suppressedText && csrfToken ? buildPendingDemandCommand(action, targets, timeZone, evaluation.evaluatedAt) : null;
+                const cmd = !suppressedText && csrfToken ? buildPendingDemandCommand(action, targets, timeZone, evaluation.evaluatedAt, evaluation.id) : null;
                 return (
                   <li
                     key={`${action.kind}-${action.targetAssetId ?? index}`}

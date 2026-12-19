@@ -34,7 +34,7 @@ export function MonthSummary({ totals, demandSavings, pending, failed, shares, l
     ? [{ id: 'others', name: `其他 ${grey.length} 项`, cost: grey.reduce((sum, share) => sum + share.cost, 0), color: OTHERS_COLOR }] : [])];
   const shareTotal = legend.reduce((sum, share) => sum + Math.max(0, share.cost), 0);
   return (
-    <Panel role="region" aria-label="本月节能成效" className="flex-row flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
+    <Panel role="region" aria-label="本月节能成效" className="flex-row flex-wrap items-center gap-x-10 gap-y-4 px-5 py-4">
       <div className="flex min-w-40 flex-col gap-0.5">
         <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           本月已省 · 电度电费节省
@@ -44,7 +44,7 @@ export function MonthSummary({ totals, demandSavings, pending, failed, shares, l
           <span className="text-metric-lg font-semibold tabular-nums">{counted ? `¥${money(totals.avoidedCost)}` : '—'}</span>
         )}
         <span className="text-xs text-muted-foreground tabular-nums">
-          {failed ? '节能统计暂时无法获取' : pending ? ' ' : counted
+          {failed ? '节能统计暂时无法获取' : pending ? '\u00a0' : counted
             ? `节电 ${money(totals.avoidedKWh)} kWh · 节电率 ${rate === null ? '—' : `${formatDecimal(rate * 100, 1)}%`} · 已统计 ${totals.days} 天`
             : '本月暂无统计结果'}
         </span>
@@ -65,8 +65,14 @@ export function MonthSummary({ totals, demandSavings, pending, failed, shares, l
         </span>
       </div>
 
+      <div className="flex flex-col gap-0.5 border-l border-divider pl-8">
+        <span className="text-xs font-medium text-muted-foreground">累计节省</span>
+        <span className="text-title font-semibold tabular-nums">{lifetime ? `¥${money(lifetime.cost)}` : '—'}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{lifetime ? `${money(lifetime.kwh)} kWh${since ? ` · ${since} 起` : ''}` : '暂无统计结果'}</span>
+      </div>
+
       {counted && shareTotal > 0 ? (
-        <div className="order-last flex min-w-0 basis-full flex-col gap-2 @4xl/main:order-none @4xl/main:basis-0 @4xl/main:flex-1">
+        <div className="order-last flex min-w-60 basis-full flex-col gap-2 @4xl/main:order-none @4xl/main:basis-0 @4xl/main:flex-1 @4xl/main:border-l @4xl/main:border-divider @4xl/main:pl-8">
           <span className="text-xs text-muted-foreground">按措施构成</span>
           <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={legend.map((share) => `${share.name} ¥${money(share.cost)}`).join('，')}>
             {legend.filter((share) => share.cost > 0).map((share) => (
@@ -84,12 +90,6 @@ export function MonthSummary({ totals, demandSavings, pending, failed, shares, l
           </ul>
         </div>
       ) : null}
-
-      <div className="ml-auto flex flex-col gap-0.5 text-right">
-        <span className="text-xs font-medium text-muted-foreground">累计节省</span>
-        <span className="text-title font-semibold tabular-nums">{lifetime ? `¥${money(lifetime.cost)}` : '—'}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">{lifetime ? `${money(lifetime.kwh)} kWh${since ? ` · ${since} 起` : ''}` : '暂无统计结果'}</span>
-      </div>
     </Panel>
   );
 }

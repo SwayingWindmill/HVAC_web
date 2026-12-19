@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "web-arbitrary-style-token-ratchet",
-  "maxTotal": 275,
+  "maxTotal": 271,
   "legacyFileCaps": {
     "apps/hvac-web/src/features/alarms/components/AlarmDetailPane.tsx": 3,
     "apps/hvac-web/src/features/alarms/components/AlarmListRow.tsx": 3,
@@ -16,7 +16,7 @@
     "apps/hvac-web/src/features/alarms/components/AlarmRulesTable.tsx": 3,
     "apps/hvac-web/src/features/assistant/components/AssistantPanel.tsx": 1,
     "apps/hvac-web/src/features/assistant/components/AssistantThread.tsx": 3,
-    "apps/hvac-web/src/features/benchmark/components/BenchmarkWorkspace.tsx": 7,
+    "apps/hvac-web/src/features/benchmark/components/BenchmarkWorkspace.tsx": 6,
     "apps/hvac-web/src/features/breakdown/components/EnergyDestination.tsx": 6,
     "apps/hvac-web/src/features/connectivity/GatewayAutonomyEditorSection.tsx": 1,
     "apps/hvac-web/src/features/connectivity/GatewayBACnetObjectRow.tsx": 3,
@@ -43,7 +43,6 @@
     "apps/hvac-web/src/features/integrations/components/OtaCampaignCreateDialog.tsx": 3,
     "apps/hvac-web/src/features/load/components/DailyPeaks.tsx": 4,
     "apps/hvac-web/src/features/load/components/LoadCurve.tsx": 3,
-    "apps/hvac-web/src/features/notifications/NotificationCenter.tsx": 2,
     "apps/hvac-web/src/features/operations/digital-twin/components/TwinCorners.tsx": 10,
     "apps/hvac-web/src/features/operations/realtime/components/RecentEventsPanel.tsx": 3,
     "apps/hvac-web/src/features/operations/realtime/device-presentation.tsx": 1,
@@ -55,7 +54,7 @@
     "apps/hvac-web/src/features/system/registry-admin/RegistryAdministration.tsx": 3,
     "apps/hvac-web/src/features/system/registry-admin/RegistryImportExportWorkbench.tsx": 1,
     "apps/hvac-web/src/features/system/registry-admin/resource-table-columns.tsx": 3,
-    "apps/hvac-web/src/features/system/SystemManagement.tsx": 7,
+    "apps/hvac-web/src/features/system/SystemManagement.tsx": 6,
     "apps/hvac-web/src/features/system/users/UserAdministration.tsx": 2,
     "apps/hvac-web/src/features/tariff/components/TouCostDetail.tsx": 3,
     "apps/hvac-web/src/features/work-orders/components/WorkOrderDetail.tsx": 3

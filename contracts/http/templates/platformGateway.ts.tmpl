@@ -917,7 +917,10 @@ export const intelligencePaths = {
   siteLoadForecast: '__SITE_LOAD_FORECAST_PATH__',
   siteFddFindings: '__SITE_FDD_FINDINGS_PATH__',
   siteFddLowDeltaT: '__SITE_FDD_LOW_DELTA_T_PATH__',
+  siteFddBypassMixing: '__SITE_FDD_BYPASS_MIXING_PATH__',
   siteFddLowDeltaTRule: '__SITE_FDD_LOW_DELTA_T_RULE_PATH__',
+  siteCommissioningInspect: '__SITE_COMMISSIONING_INSPECT_PATH__',
+  siteCommissioningLatest: '__SITE_COMMISSIONING_LATEST_PATH__',
   siteSavingsMeasures: '__SITE_SAVINGS_MEASURES_PATH__',
   siteSavingsMeasure: '__SITE_SAVINGS_MEASURE_PATH__',
   siteSavingsImplement: '__SITE_SAVINGS_IMPLEMENT_PATH__',
@@ -2795,7 +2798,7 @@ export const stagingDiagnosticSchema = z.object({
 
 export const stagingRecommendationDraftSchema = z.object({
   id: z.string(),
-  kind: z.enum(['CHILLER_STAGE_DOWN', 'IDLE_AUXILIARY_STOP', 'OFF_HOURS_STOP']),
+  kind: z.enum(['CHILLER_STAGE_DOWN', 'IDLE_AUXILIARY_STOP', 'OFF_HOURS_STOP', 'PRE_CLOSE_COAST_STOP']),
   confirmationMode: z.enum(['MANUAL_CONFIRM']),
   requiresSupervisorReview: z.boolean(),
   requiresTotp: z.boolean(),
@@ -2822,6 +2825,9 @@ export const stagingRecommendationDraftSchema = z.object({
   servedChillerIds: z.array(z.string()).optional(),
   interlockSafetyStatement: z.string().optional(),
   extrapolated: z.boolean().optional(),
+  coastMinutes: z.number().int().optional(),
+  projectedCloseZoneTempC: z.number().optional(),
+  zoneTempMaxC: z.number().optional(),
   rationale: z.string(),
   preconditions: z.array(z.string()),
 }).strict();

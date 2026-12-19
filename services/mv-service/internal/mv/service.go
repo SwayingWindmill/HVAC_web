@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -124,14 +125,18 @@ type ControlTickSource interface {
 }
 
 type Service struct {
-	store   Store
-	history HourlySource
-	clocks  ClockSource
-	rates   RateSource
-	ticks   ControlTickSource
-	demand  DemandSavingsStore
-	now     func() time.Time
-	newID   func(time.Time) (string, error)
+	store       Store
+	history     HourlySource
+	clocks      ClockSource
+	rates       RateSource
+	ticks       ControlTickSource
+	demand      DemandSavingsStore
+	dispatches  CandidateDispatchStore
+	commands    CommandStatusSource
+	siteLocksMu sync.Mutex
+	siteLocks   map[adoptionSiteKey]*sync.Mutex
+	now         func() time.Time
+	newID       func(time.Time) (string, error)
 }
 
 func NewService(store Store, history HourlySource, clocks ClockSource, rates RateSource, now func() time.Time, newID func(time.Time) (string, error)) (*Service, error) {
@@ -146,7 +151,11 @@ func NewService(store Store, history HourlySource, clocks ClockSource, rates Rat
 	if source, ok := store.(DemandSavingsStore); ok {
 		demand = source
 	}
-	return &Service{store: store, history: history, clocks: clocks, rates: rates, ticks: ticks, demand: demand, now: now, newID: newID}, nil
+	var dispatches CandidateDispatchStore
+	if ds, ok := store.(CandidateDispatchStore); ok {
+		dispatches = ds
+	}
+	return &Service{store: store, history: history, clocks: clocks, rates: rates, ticks: ticks, demand: demand, dispatches: dispatches, now: now, newID: newID}, nil
 }
 
 // WithControlTickSource attaches a ControlTickSource for evaluating control-mode COP comparisons.

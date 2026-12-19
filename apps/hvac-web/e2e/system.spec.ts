@@ -23,10 +23,20 @@ function grantRegistryAdminPrincipal() {
 
 test('asset and point registration opens from the system overview', async ({ page }) => {
   await page.goto('/system');
+  await expect(page.getByRole('region', { name: '平台服务' })).toContainText('现场到页面的完整数据通道见');
+  await expect(page.getByRole('region', { name: '系统概况' })).toContainText('按功能归类为 14 项');
+
+  await page.getByRole('tab', { name: '用户与角色', exact: true }).click();
+  await expect(page.getByRole('region', { name: '运维人员的权限' })).toContainText('共 20 项权限（按功能合并展示为以下 14 项）');
+
   await page.getByRole('tab', { name: '设备与点位登记', exact: true }).click();
 
   await expect(page).toHaveURL(/tab=registry/);
   await expect(page.getByRole('tabpanel')).toContainText('资源与绑定');
+  await expect(page.getByRole('tabpanel')).toContainText('8 台设备 · 1 个现场网关');
+  await expect(page.getByRole('tabpanel')).toContainText('当前账号仅有查看权限，无法编辑站点设备与点位');
+  await page.getByRole('tab', { name: /设备 / }).click();
+  await expect(page.getByRole('button', { name: '标记为退役…' }).first()).toBeDisabled();
 });
 
 test('opening system management from a Site page leaves the Site scope', async ({ page }) => {
@@ -100,7 +110,9 @@ test('the AI 助手 tab shows each day of answers and that day\'s failed steps i
 
 test('the AI 助手 tab says so when the account cannot read records', async ({ page }) => {
   await page.goto('/system?tab=assistant');
-  await expect(page.getByRole('tabpanel')).toContainText('当前账号没有查看操作记录的权限');
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('当前账号没有查看操作记录的权限，无法查看 AI 助手的使用情况');
+  await expect(panel.getByRole('combobox', { name: '站点' })).toHaveCount(0);
 });
 
 test('站点与组织 shows authorized site summaries, registered device counts, zero overflow at 1440px, and links to 设备与点位登记', async ({ page }) => {
@@ -132,13 +144,15 @@ test('站点与组织 shows authorized site summaries, registered device counts,
   await row.getByRole('button', { name: '设备与点位登记' }).click();
   await expect(page).toHaveURL(/tab=registry/);
   await expect(page.getByRole('tabpanel')).toContainText('资源与绑定');
+  await expect(page.getByRole('tabpanel')).toContainText('8 台设备 · 1 个现场网关');
 });
 
 test('操作记录 refuses to query or search when the account lacks audit.read', async ({ page, gateway }) => {
   await page.goto('/system?tab=audit');
   const panel = page.getByRole('tabpanel');
   await expect(panel).toContainText('当前账号没有查看操作记录的权限');
-  await expect(panel.getByRole('textbox', { name: '搜索操作记录', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('textbox', { name: '搜索操作记录', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('radiogroup', { name: '按业务域筛选操作记录' })).toHaveCount(0);
   expect(gateway.writes.filter((write) => write.path === '/api/v1/audit/search')).toHaveLength(0);
 });
 

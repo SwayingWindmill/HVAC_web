@@ -74,7 +74,7 @@ export function CommandSearch({ open, onOpenChange, onNavigate, onToggleAssistan
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="搜索" description="搜索页面、设备或快捷操作">
       <CommandInput autoFocus placeholder="输入页面、设备或操作名称，如 能耗、冷机…" />
-      <CommandList className="max-h-[420px]">
+      <CommandList className="max-h-[420px] pb-2">
         <CommandEmpty>没有匹配的页面、设备或操作。</CommandEmpty>
         {visibleGroups.map((group) => (
           <CommandGroup key={group.id} heading={group.label}>

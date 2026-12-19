@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts';
 import { listWorkOrders } from '@/api/work-orders';
-import { HORIZONTAL_GRID, ChartContainer, ChartEmptySlotTooltip, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { HORIZONTAL_GRID, ChartContainer, ChartEmptySlotTooltip, ChartTooltip } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -187,10 +187,10 @@ export function DayTrend({ device, picker = 'select', height = 'h-52' }: {
   const data = fillGaugeSlots(slots, recorded).map((bucket) => ({
     at: bucket.startMs,
     average: bucket.average === null ? null : Number(bucket.average.toFixed(2)),
-    range: bucket.minimum !== null && bucket.maximum !== null
-      ? [Number(bucket.minimum.toFixed(2)), Number(bucket.maximum.toFixed(2))]
-      : null,
+    min: bucket.minimum === null ? null : Number(bucket.minimum.toFixed(2)),
+    max: bucket.maximum === null ? null : Number(bucket.maximum.toFixed(2)),
   }));
+  const dataByAt = new Map(data.map((bucket) => [bucket.at, bucket]));
 
   const pickerControl = picker === 'chips' ? (
     <ToggleGroup
@@ -203,7 +203,11 @@ export function DayTrend({ device, picker = 'select', height = 'h-52' }: {
       className="flex-wrap justify-start"
     >
       {targets.map((target) => (
-        <ToggleGroupItem key={target.id} value={target.id} className="px-2.5 text-xs">
+        <ToggleGroupItem
+          key={target.id}
+          value={target.id}
+          className="px-2.5 text-xs data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary"
+        >
           {target.label}
         </ToggleGroupItem>
       ))}
@@ -226,7 +230,6 @@ export function DayTrend({ device, picker = 'select', height = 'h-52' }: {
           className={`aspect-auto ${height} w-full`}
           config={{
             average: { label: `平均${unit ? `（${unit}）` : ''}`, color: 'var(--chart-1)' },
-            range: { label: '最小–最大', color: 'var(--chart-1)' },
           }}
         >
           <ComposedChart accessibilityLayer data={data} margin={{ left: 4, right: 8 }}>
@@ -245,22 +248,44 @@ export function DayTrend({ device, picker = 'select', height = 'h-52' }: {
             <ChartTooltip
               cursor={{ strokeDasharray: '3 3' }}
               content={(tooltipProps) => {
-                const hasValue = tooltipProps.payload?.some((entry) => entry.value !== null && entry.value !== undefined);
-                if (tooltipProps.active && !hasValue && tooltipProps.label !== undefined) {
+                const slot = tooltipProps.label !== undefined ? dataByAt.get(Number(tooltipProps.label)) : undefined;
+                if (tooltipProps.active && (!slot || slot.average === null) && tooltipProps.label !== undefined) {
                   return <ChartEmptySlotTooltip label={formatHour(tooltipProps.label)} />;
                 }
+                if (!tooltipProps.active || !slot || slot.average === null) return null;
                 return (
-                  <ChartTooltipContent
-                    active={tooltipProps.active}
-                    payload={tooltipProps.payload}
-                    label={tooltipProps.label}
-                    labelFormatter={formatHour}
-                  />
+                  <div className="grid min-w-36 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
+                    <div className="font-medium">{formatHour(slot.at)}</div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <span className="size-2 shrink-0 rounded-xs bg-primary" />
+                        平均
+                      </span>
+                      <span className="font-mono font-medium text-foreground tabular-nums">
+                        {slot.average}{unit ? ` ${unit}` : ''}
+                      </span>
+                    </div>
+                    {slot.min !== null && slot.max !== null ? (
+                      <div className="flex items-center justify-between gap-4 text-muted-foreground">
+                        <span>最小–最大</span>
+                        <span className="font-mono tabular-nums">
+                          {slot.min}–{slot.max}{unit ? ` ${unit}` : ''}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
                 );
               }}
             />
-            <Area isAnimationActive={false} connectNulls={false} dataKey="range" stroke="none" fill="var(--color-range)" fillOpacity={0.15} />
-            <Line isAnimationActive={false} connectNulls={false} dataKey="average" stroke="var(--color-average)" strokeWidth={2} dot={false} />
+            <Line
+              isAnimationActive={false}
+              connectNulls={false}
+              dataKey="average"
+              stroke="var(--color-average)"
+              strokeWidth={2}
+              dot={{ r: 2, fill: 'var(--color-average)', strokeWidth: 0 }}
+              activeDot={{ r: 4 }}
+            />
           </ComposedChart>
         </ChartContainer>
       )}

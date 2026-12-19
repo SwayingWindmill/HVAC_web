@@ -232,6 +232,12 @@ export function plantUnits(
   return { units, others: targets.filter((target) => !claimed.has(target.assetId)) };
 }
 
+export type UnitPowerReading = {
+  readonly source: 'meter' | 'chiller';
+  readonly reading: PlantReading;
+  readonly kw: number;
+};
+
 /** Active power reading for one unit's meter, or null when offline, stale, or absent. */
 export function unitActivePower(meter: Pick<PlantDevice, 'reading'> | undefined): PlantReading | null {
   if (!meter) return null;
@@ -240,6 +246,25 @@ export function unitActivePower(meter: Pick<PlantDevice, 'reading'> | undefined)
     if (reading && reading.state === 'PRESENT' && (reading.current || reading.lowConfidence) && reading.numeric !== null) {
       return reading;
     }
+  }
+  return null;
+}
+
+/**
+ * Resolve a unit's active power reading from its dedicated meter first, falling back to the
+ * chiller's own active power reading so unit cards stay consistent with plant totals.
+ */
+export function resolveUnitPower(
+  unit: Pick<PlantUnit, 'powerMeterDeviceId' | 'chiller'>,
+  devices: ReadonlyMap<string, Pick<PlantDevice, 'reading'>>,
+): UnitPowerReading | null {
+  const meter = unitActivePower(unit.powerMeterDeviceId ? devices.get(unit.powerMeterDeviceId) : undefined);
+  if (meter && meter.numeric !== null) {
+    return { source: 'meter', reading: meter, kw: Math.max(0, meter.numeric) };
+  }
+  const chiller = unitActivePower(devices.get(unit.chiller.deviceId));
+  if (chiller && chiller.numeric !== null) {
+    return { source: 'chiller', reading: chiller, kw: Math.max(0, chiller.numeric) };
   }
   return null;
 }

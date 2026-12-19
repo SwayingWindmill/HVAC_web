@@ -117,9 +117,12 @@ services:
       - ../connectivity/postgres/init/gateway-shadow-cluster-and-schedule.sql:/docker-entrypoint-initdb.d/1060.sql:ro
       - ./postgres/init/point-normal-range.sql:/docker-entrypoint-initdb.d/1070.sql:ro
       - ./postgres/init/iam-tenant-default-site.sql:/docker-entrypoint-initdb.d/1080.sql:ro
-      - ./postgres/init/site-demand-policies.sql:/docker-entrypoint-initdb.d/1090.sql:ro
-      - ./postgres/init/optimization-demand-evaluations.sql:/docker-entrypoint-initdb.d/1100.sql:ro
-      - ./postgres/init/mv-monthly-demand-savings.sql:/docker-entrypoint-initdb.d/1110.sql:ro
+      - ./postgres/init/fdd-stopped-branch-bypass-rule.sql:/docker-entrypoint-initdb.d/1090.sql:ro
+      - ./postgres/init/site-commissioning-inspections.sql:/docker-entrypoint-initdb.d/1100.sql:ro
+      - ./postgres/init/mv-candidate-command-adoption.sql:/docker-entrypoint-initdb.d/1110.sql:ro
+      - ./postgres/init/site-demand-policies.sql:/docker-entrypoint-initdb.d/1120.sql:ro
+      - ./postgres/init/optimization-demand-evaluations.sql:/docker-entrypoint-initdb.d/1130.sql:ro
+      - ./postgres/init/mv-monthly-demand-savings.sql:/docker-entrypoint-initdb.d/1140.sql:ro
     ports:
       - "127.0.0.1:${S1_POSTGRES_HOST_PORT:-55432}:5432"
     healthcheck:

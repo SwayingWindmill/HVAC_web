@@ -19,7 +19,6 @@ import (
 	"github.com/quanlaihe/hvac-web/libs/observability"
 	"github.com/quanlaihe/hvac-web/libs/ownershipregistry"
 	"github.com/quanlaihe/hvac-web/libs/registryauth"
-	"github.com/quanlaihe/hvac-web/libs/workordermodel"
 )
 
 const (
@@ -86,24 +85,6 @@ type publicIntelligenceRoute struct {
 	publicPath string
 }
 
-type fddLinkRequest struct {
-	AlarmID     string `json:"alarmId"`
-	WorkOrderID string `json:"workOrderId"`
-}
-
-// An operator's low-delta-T evaluation names the loop; FDD's rule in effect says the rest.
-type fddLowDeltaTEvaluationRequest struct {
-	AssetID  string `json:"assetId"`
-	DeviceID string `json:"deviceId"`
-}
-
-type fddLowDeltaTEvaluationUpstream struct {
-	TenantID string `json:"tenantId"`
-	SiteID   string `json:"siteId"`
-	AssetID  string `json:"assetId"`
-	DeviceID string `json:"deviceId"`
-}
-
 func newIntelligenceController(config *IntelligenceConfig) *intelligenceController {
 	if config == nil {
 		return nil
@@ -130,17 +111,8 @@ func matchPublicIntelligenceRoute(method, path string) (publicIntelligenceRoute,
 	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/forecast/pv", "{siteId}"); ok {
 		return publicIntelligenceRoute{owner: ownershipregistry.OwnerForecast, siteID: siteID, target: "pv", method: http.MethodGet, publicPath: "/api/v1/sites/{siteId}/forecast/pv"}, method == http.MethodGet
 	}
-	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/fdd/findings", "{siteId}"); ok {
-		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "fdd", method: http.MethodGet, publicPath: "/api/v1/sites/{siteId}/fdd/findings"}, method == http.MethodGet
-	}
-	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/fdd/rules/low-delta-t", "{siteId}"); ok {
-		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "fdd-rule", method: http.MethodGet, publicPath: "/api/v1/sites/{siteId}/fdd/rules/low-delta-t"}, method == http.MethodGet
-	}
-	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/fdd/evaluate/low-delta-t", "{siteId}"); ok {
-		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, target: "fdd-evaluate", method: http.MethodPost, publicPath: "/api/v1/sites/{siteId}/fdd/evaluate/low-delta-t"}, method == http.MethodPost
-	}
-	if siteID, findingID, ok := matchFDDLinkPath(path); ok {
-		return publicIntelligenceRoute{owner: ownershipregistry.OwnerFDD, siteID: siteID, findingID: findingID, target: "fdd-link", method: http.MethodPatch, publicPath: "/api/v1/sites/{siteId}/fdd/findings/{findingId}/links"}, method == http.MethodPatch
+	if route, allowed, matched := matchPublicFDDRoute(method, path); matched {
+		return route, allowed
 	}
 	if siteID, ok := matchSinglePathParameter(path, "/api/v1/sites/{siteId}/optimization/recommendations/latest", "{siteId}"); ok {
 		return publicIntelligenceRoute{owner: ownershipregistry.OwnerOptimization, siteID: siteID, target: "optimization-latest", method: http.MethodGet, publicPath: "/api/v1/sites/{siteId}/optimization/recommendations/latest"}, method == http.MethodGet
@@ -211,26 +183,6 @@ func IsOptimizationAutoCommandPath(path string) bool {
 	return ok
 }
 
-func matchFDDLinkPath(path string) (string, string, bool) {
-	remainder, ok := strings.CutPrefix(path, "/api/v1/sites/")
-	if !ok || strings.HasSuffix(remainder, "/") {
-		return "", "", false
-	}
-	segments := strings.Split(remainder, "/")
-	if len(segments) != 5 || segments[1] != "fdd" || segments[2] != "findings" || segments[4] != "links" {
-		return "", "", false
-	}
-	siteID, err := url.PathUnescape(segments[0])
-	if err != nil || !isLowerUUIDv7(siteID) {
-		return "", "", false
-	}
-	findingID, err := url.PathUnescape(segments[3])
-	if err != nil || !isLowerUUIDv7(findingID) {
-		return "", "", false
-	}
-	return siteID, findingID, true
-}
-
 func dispatchIntelligenceRoute(h *handler, writer http.ResponseWriter, request *http.Request, route publicIntelligenceRoute) {
 	decision := routeDecisionFromContext(request.Context())
 	if decision.SelectedOwner != route.owner {
@@ -271,15 +223,7 @@ func dispatchIntelligenceRoute(h *handler, writer http.ResponseWriter, request *
 		return
 	}
 	if route.owner == ownershipregistry.OwnerFDD {
-		if route.target == "fdd-evaluate" {
-			h.serveFDDEvaluation(writer, request, session, route)
-			return
-		}
-		if route.target == "fdd-link" {
-			h.serveFDDLink(writer, request, session, route)
-			return
-		}
-		h.serveFDDRead(writer, request, session, route)
+		dispatchFDDRoute(h, writer, request, session, route)
 		return
 	}
 	if h.dispatchOptimizationRoute(writer, request, session, route) {
@@ -350,183 +294,6 @@ func (h *handler) serveForecast(writer http.ResponseWriter, request *http.Reques
 	internalPath := "/v1/sites/" + url.PathEscape(route.siteID) + "/forecast/" + route.target
 	raw, status, err := h.executeOwner(request, session, forecastOwner, h.intelligence.forecastBaseURL, route.siteID, forecastReadAction, http.MethodGet, internalPath, nil)
 	h.writeIntelligenceResult(writer, request, raw, status, err)
-}
-
-// serveFDDRead reads a Site's FDD findings, or the low-delta-T rule in effect, on site.read.
-func (h *handler) serveFDDRead(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
-	if h.intelligence.fddBaseURL == "" {
-		writeRouteWithoutOwner(writer, request)
-		return
-	}
-	if !isLowerUUIDv7(route.siteID) {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested FDD resource was not found.", false, nil)
-		return
-	}
-	allowedSites, ok := h.authorizeIntelligenceSitesWithWriter(writer, request, session)
-	if !ok {
-		return
-	}
-	if _, allowed := allowedSites[route.siteID]; !allowed {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested FDD resource was not found.", false, nil)
-		return
-	}
-	internalPath := "/v1/sites/" + url.PathEscape(route.siteID) + "/fdd/findings"
-	if route.target == "fdd-rule" {
-		internalPath = "/v1/sites/" + url.PathEscape(route.siteID) + "/fdd/rules/low-delta-t"
-	} else if rawQuery := strings.TrimSpace(request.URL.RawQuery); rawQuery != "" {
-		internalPath += "?" + rawQuery
-	}
-	raw, status, err := h.executeOwner(request, session, fddOwner, h.intelligence.fddBaseURL, route.siteID, fddReadAction, http.MethodGet, internalPath, nil)
-	h.writeIntelligenceResult(writer, request, raw, status, err)
-}
-
-func (h *handler) serveFDDLink(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
-	if h.intelligence.fddBaseURL == "" {
-		writeRouteWithoutOwner(writer, request)
-		return
-	}
-	if !isLowerUUIDv7(route.siteID) || !isLowerUUIDv7(route.findingID) {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested FDD finding was not found.", false, nil)
-		return
-	}
-	allowedSites, ok := h.authorizeIntelligenceSitesWithWriter(writer, request, session)
-	if !ok {
-		return
-	}
-	if _, allowed := allowedSites[route.siteID]; !allowed {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested FDD finding was not found.", false, nil)
-		return
-	}
-	raw, err := readBoundedBody(request.Body, maximumIntelligenceRequestBytes)
-	if err != nil {
-		writeProblem(writer, request, http.StatusBadRequest, "FDD_LINK_REQUEST_INVALID", "FDD link request invalid", "The FDD link request is too large or unreadable.", false, nil)
-		return
-	}
-	var input fddLinkRequest
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&input) != nil || ensureIntelligenceJSONEOF(decoder) != nil || input.AlarmID == "" || input.WorkOrderID == "" {
-		writeProblem(writer, request, http.StatusBadRequest, "FDD_LINK_REQUEST_INVALID", "FDD link request invalid", "The FDD link request must identify both the Alarm and its Work Order.", false, nil)
-		return
-	}
-	if !isLowerUUIDv7(input.AlarmID) || !isLowerUUIDv7(input.WorkOrderID) {
-		writeProblem(writer, request, http.StatusUnprocessableEntity, "FDD_LINK_SOURCE_INVALID", "FDD link source invalid", "The Alarm and Work Order sources must be valid identities.", false, nil)
-		return
-	}
-	scope, failure := h.resolveAlarmScope(request, session, input.AlarmID)
-	if failure != nil {
-		if failure.status == http.StatusForbidden || failure.status == http.StatusNotFound {
-			writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The Alarm source was not found.", false, nil)
-			return
-		}
-		writeProblem(writer, request, http.StatusServiceUnavailable, "FDD_LINK_SOURCE_UNAVAILABLE", "FDD link source unavailable", "The Alarm owner could not resolve the source.", true, nil)
-		return
-	}
-	if scope.TenantID != session.TenantID || scope.SiteID != route.siteID {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The Alarm source was not found.", false, nil)
-		return
-	}
-	if failure := h.validateFDDWorkOrder(request, session, route.siteID, input.WorkOrderID, input.AlarmID); failure != nil {
-		if failure.status == http.StatusForbidden || failure.status == http.StatusNotFound {
-			writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The Work Order source was not found for this Alarm.", false, nil)
-			return
-		}
-		writeProblem(writer, request, http.StatusServiceUnavailable, "FDD_LINK_SOURCE_UNAVAILABLE", "FDD link source unavailable", "The Work Order owner could not resolve the source.", true, nil)
-		return
-	}
-	internalPath := "/v1/sites/" + url.PathEscape(route.siteID) + "/fdd/findings/" + url.PathEscape(route.findingID) + "/links"
-	responseBody, status, callErr := h.executeOwner(request, session, fddOwner, h.intelligence.fddBaseURL, route.siteID, fddWriteAction, http.MethodPatch, internalPath, raw)
-	h.writeIntelligenceResult(writer, request, responseBody, status, callErr)
-}
-
-func (h *handler) validateFDDWorkOrder(request *http.Request, session bffSession, siteID, workOrderID, alarmID string) *workOrderFailure {
-	if h.workOrder == nil || h.workOrder.operations == nil {
-		failure := workOrderUnavailable("The Work Order read service is not configured.")
-		return &failure
-	}
-	route := publicWorkOrderRoute{
-		kind: publicWorkOrderDetail, template: "/api/v1/sites/{siteId}/work-orders/{workOrderId}",
-		siteID: siteID, workOrderID: workOrderID, action: workordermodel.ActionRead,
-	}
-	decision, failure := h.authorizeWorkOrder(request, session, route, nil, nil)
-	if failure != nil {
-		return failure
-	}
-	site, err := h.resolveAuthoritativeSiteForDomain(request, session, siteID)
-	if err != nil || site.TenantID != session.TenantID {
-		unavailable := workOrderUnavailable("The authoritative Tenant scope for this Site could not be resolved.")
-		return &unavailable
-	}
-	readContext, failure := h.signWorkOrderReadContext(session, route, decision, site.TenantID, h.identity.config.ExecutingWorkloadSPIFFE)
-	if failure != nil {
-		return failure
-	}
-	body, status, failure := h.executeWorkOrderRead(request, route, readContext)
-	if failure != nil {
-		return failure
-	}
-	if status == http.StatusNotFound || status == http.StatusForbidden {
-		denied := workOrderDenied()
-		return &denied
-	}
-	if status != http.StatusOK {
-		unavailable := workOrderUnavailable("Work Order Service could not resolve the requested source.")
-		return &unavailable
-	}
-	var workOrder workordermodel.WorkOrder
-	if decodeStrictWorkOrderJSON(body, &workOrder) != nil || workOrder.Validate() != nil || workOrder.TenantID != session.TenantID || workOrder.SiteID != siteID || workOrder.WorkOrderID != workOrderID {
-		unavailable := workOrderUnavailable("Work Order Service returned an invalid source projection.")
-		return &unavailable
-	}
-	if workOrderOriginatesFromAlarm(workOrder, alarmID) {
-		return nil
-	}
-	denied := workOrderDenied()
-	return &denied
-}
-
-func workOrderOriginatesFromAlarm(workOrder workordermodel.WorkOrder, alarmID string) bool {
-	for _, reference := range workOrder.SourceReferences {
-		if reference.Domain == workordermodel.SourceAlarm && reference.Relationship == workordermodel.RelationshipOrigin && reference.ResourceID == alarmID {
-			return true
-		}
-	}
-	return false
-}
-
-func (h *handler) serveFDDEvaluation(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
-	if !isLowerUUIDv7(route.siteID) || h.intelligence.fddBaseURL == "" {
-		writeProblem(writer, request, http.StatusServiceUnavailable, "FDD_EVALUATION_UNAVAILABLE", "FDD evaluation unavailable", "The production FDD evaluation path is not configured.", true, nil)
-		return
-	}
-	allowedSites, ok := h.authorizeIntelligenceSitesWithWriter(writer, request, session)
-	if !ok {
-		return
-	}
-	if _, allowed := allowedSites[route.siteID]; !allowed {
-		writeProblem(writer, request, http.StatusNotFound, "RESOURCE_NOT_FOUND", "Resource not found", "The requested Site was not found.", false, nil)
-		return
-	}
-	raw, err := readBoundedBody(request.Body, maximumIntelligenceRequestBytes)
-	if err != nil {
-		writeProblem(writer, request, http.StatusBadRequest, "FDD_EVALUATION_REQUEST_INVALID", "FDD evaluation request invalid", "The FDD evaluation request is too large or unreadable.", false, nil)
-		return
-	}
-	var input fddLowDeltaTEvaluationRequest
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&input) != nil || ensureIntelligenceJSONEOF(decoder) != nil {
-		writeProblem(writer, request, http.StatusBadRequest, "FDD_EVALUATION_REQUEST_INVALID", "FDD evaluation request invalid", "The FDD evaluation request body is invalid.", false, nil)
-		return
-	}
-	// FDD reads the loop evidence itself (ADR 0020); the Gateway only decides the Site.
-	upstreamBody, err := json.Marshal(fddLowDeltaTEvaluationUpstream{TenantID: session.TenantID, SiteID: route.siteID, AssetID: input.AssetID, DeviceID: input.DeviceID})
-	if err != nil {
-		writeProblem(writer, request, http.StatusBadRequest, "FDD_EVALUATION_REQUEST_INVALID", "FDD evaluation request invalid", "The FDD evaluation request could not be encoded.", false, nil)
-		return
-	}
-	responseBody, status, callErr := h.executeOwner(request, session, fddOwner, h.intelligence.fddBaseURL, route.siteID, fddWriteAction, http.MethodPost, "/v1/fdd/evaluate/low-delta-t", upstreamBody)
-	h.writeIntelligenceResult(writer, request, responseBody, status, callErr)
 }
 
 // ownerContext signs the context an intelligence owner serves: one action on one Tenant and Site,
@@ -688,23 +455,6 @@ type armAutoControlLeaseCoreRequest struct {
 type revokeAutoControlLeasePublicRequest struct {
 	Reason           string `json:"reason"`
 	ExpectedRevision *int64 `json:"expectedRevision,omitempty"`
-}
-
-type optimizationAutoCommandRequest struct {
-	TenantID             string                         `json:"tenantId"`
-	DeviceID             string                         `json:"deviceId"`
-	PointID              string                         `json:"pointId"`
-	Capability           commandmodel.Capability        `json:"capability"`
-	Parameters           commandmodel.CommandParameters `json:"parameters,omitempty"`
-	VerificationPointKey string                         `json:"verificationPointKey"`
-	IdempotencyKey       string                         `json:"idempotencyKey"`
-	IsRollback           bool                           `json:"isRollback,omitempty"`
-	PreconditionMode     commandmodel.PreconditionMode  `json:"preconditionMode,omitempty"`
-	BypassReason         string                         `json:"bypassReason,omitempty"`
-	PriorityTier         commandmodel.PriorityTier      `json:"priorityTier,omitempty"`
-	CommandSource        commandmodel.CommandSource     `json:"commandSource,omitempty"`
-	CurrentState         commandCurrentState            `json:"currentState"`
-	CommandGrant         string                         `json:"commandGrant"`
 }
 
 func (h *handler) serveAutoControlLeaseRead(writer http.ResponseWriter, request *http.Request, session bffSession, route publicIntelligenceRoute) {
@@ -931,7 +681,7 @@ func (h *handler) serveOptimizationAutoCommand(writer http.ResponseWriter, reque
 	profile, supported := commandmodel.CapabilityProfileFor(input.Capability)
 	if !isLowerUUIDv7(input.TenantID) || !isLowerUUIDv7(input.DeviceID) || !isLowerUUIDv7(input.PointID) ||
 		strings.TrimSpace(input.IdempotencyKey) == "" || strings.TrimSpace(input.VerificationPointKey) == "" ||
-		!supported || !commandmodel.ParametersValid(input.Capability, input.Parameters) {
+		!supported || !commandmodel.ParametersValid(input.Capability, input.Parameters) || !validateCandidateCitation(input.CandidateCitation) {
 		writeProblem(writer, request, http.StatusBadRequest, "COMMAND_REQUEST_INVALID", "Command request invalid", "The automated Command target or parameters are invalid.", false, nil)
 		return
 	}
@@ -1028,6 +778,9 @@ func (h *handler) serveOptimizationAutoCommand(writer http.ResponseWriter, reque
 	if cmdFailure != nil {
 		h.writeCommandFailure(writer, request, *cmdFailure)
 		return
+	}
+	if !input.IsRollback && input.CandidateCitation != nil {
+		h.forwardWorkloadCandidateDispatch(ctx, request, input.TenantID, route.siteID, claims.PrincipalID, view, *input.CandidateCitation)
 	}
 	if location != "" {
 		writer.Header().Set("Location", location)

@@ -455,12 +455,9 @@ export function AlarmDetailPane({ alarmId, empty, deviceNames, creatingWorkOrder
           <section className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold">关联工单</h3>
             {workOrders.data.items.length === 0 ? (
-              <div className="flex flex-col items-start gap-2">
-                <p className="text-xs text-muted-foreground">尚未创建工单</p>
-                {canCreateWorkOrder ? (
-                  <Button variant="outline" size="sm" onClick={() => onCreatingWorkOrderChange(true)}><Plus data-icon="inline-start" />由此告警创建工单</Button>
-                ) : null}
-              </div>
+              <p className="text-xs text-muted-foreground">
+                {canCreateWorkOrder ? '尚未关联工单，可从上方操作栏「创建工单」发起处理。' : '尚未创建工单'}
+              </p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {workOrders.data.items.map((workOrder) => (

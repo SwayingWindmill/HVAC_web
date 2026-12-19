@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { gatewayPath, gatewayRequest, valueOf } from '@/api/gateway-client';
 import { intelligencePaths } from '@/api/generated/platformGateway.gen';
 import type { Finding, RuleRevision } from './diagnostics-model';
+import { parseCommissioningInspection, type CommissioningInspection } from './commissioning-model';
 
 const findingSchema: z.ZodType<Finding> = z.object({
   id: z.string(),
@@ -15,6 +16,7 @@ const findingSchema: z.ZodType<Finding> = z.object({
   valueUnit: z.string(),
   confidence: z.number(),
   createdAt: z.string(),
+  diagnosticDetail: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 const findingsResponseSchema = z.object({ items: z.array(findingSchema) });
@@ -22,6 +24,7 @@ const findingsResponseSchema = z.object({ items: z.array(findingSchema) });
 export const diagnosticsKeys = {
   findings: (siteId: string) => ['fdd', siteId, 'findings'] as const,
   rule: (siteId: string) => ['fdd', siteId, 'rules', 'low-delta-t'] as const,
+  commissioning: (siteId: string) => ['fdd', siteId, 'commissioning', 'latest'] as const,
 };
 
 const UNAVAILABLE = '诊断服务暂时不可用';
@@ -102,4 +105,38 @@ export async function evaluateRule(
     case 'FINDING':
       return { status: payload.status, observedValue: payload.deltaTC, rule: payload.rule, window: payload.window, finding: payload.finding };
   }
+}
+
+/** Reads the most recent commissioning inspection for the Site, returning null when none exists yet. */
+export function commissioningLatestQuery(siteId: string) {
+  return queryOptions({
+    queryKey: diagnosticsKeys.commissioning(siteId),
+    queryFn: async ({ signal }): Promise<CommissioningInspection | null> => {
+      const result = await gatewayRequest(gatewayPath(intelligencePaths.siteCommissioningLatest, { siteId }), {
+        signal,
+        parse: parseCommissioningInspection,
+      });
+      if (result.kind === 'notPublished' || (result.kind === 'refused' && result.problem.status === 404)) {
+        return null;
+      }
+      return valueOf(result, { unavailable: '调试体检服务暂时不可用' });
+    },
+    retry: false,
+  });
+}
+
+/** Runs a fresh 24-hour commissioning inspection for the Site and persists its report. */
+export async function runCommissioningInspection(siteId: string, csrfToken: string): Promise<CommissioningInspection> {
+  return valueOf(
+    await gatewayRequest(gatewayPath(intelligencePaths.siteCommissioningInspect, { siteId }), {
+      method: 'POST',
+      csrfToken,
+      body: {},
+      parse: parseCommissioningInspection,
+    }),
+    {
+      unavailable: '调试体检服务暂时不可用',
+      refused: (problem) => problem.detail ?? '调试体检未完成，请稍后重试',
+    },
+  );
 }

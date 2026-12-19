@@ -66,6 +66,7 @@ func NewHTTPHandler(service *Service, auth AuthConfig) (http.Handler, error) {
 	mux.HandleFunc("POST /v1/sites/{siteId}/savings/measures/{measureId}/implement", guard(WriteAction, handler.implement))
 	mux.HandleFunc("POST /v1/sites/{siteId}/savings/measures/{measureId}/refit", guard(WriteAction, handler.refit))
 	mux.HandleFunc("POST /v1/sites/{siteId}/savings/measures/{measureId}/end", guard(WriteAction, handler.end))
+	mux.HandleFunc("POST /v1/sites/{siteId}/savings/candidate-dispatches", guard(WriteAction, handler.registerCandidateDispatch))
 	mux.HandleFunc("GET /v1/sites/{siteId}/savings/summary", guard(ReadAction, handler.summary))
 	mux.HandleFunc("GET /v1/sites/{siteId}/savings/demand-months", guard(ReadAction, handler.demandMonths))
 	return mux, nil

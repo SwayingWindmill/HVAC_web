@@ -14,6 +14,25 @@ export interface Finding {
   readonly valueUnit: string;
   readonly confidence: number;
   readonly createdAt: string;
+  readonly diagnosticDetail?: Record<string, unknown> | null;
+}
+
+export interface BypassMixingDetail {
+  readonly meanBypassRatioPct: number;
+  readonly meanMixingSpreadK: number;
+  readonly meanEvapLeavingTempC: number;
+  readonly meanHeaderSupplyTempC: number;
+  readonly meanHeaderReturnTempC: number;
+  readonly runningChillerCount: number;
+  readonly stoppedUnisolatedChillerCount: number;
+  readonly unisolatedBranchCount: number;
+  readonly wastedPumpPowerKw: number;
+  readonly chillerLiftPenaltyKw: number;
+  readonly wastedPowerKw: number;
+  readonly estimatedAnnualWasteKwh: number;
+  readonly estimatedAnnualWasteCny: number;
+  readonly estimatedRetrofitCostCny: number;
+  readonly staticPaybackMonths: number;
 }
 
 /** What a rule is to an operator; its threshold and window are FDD's, read as a RuleRevision. */
@@ -61,7 +80,78 @@ export const METER_IMBALANCE_RULE: DiagnosticRule = {
   ],
 };
 
-export const RULES: readonly DiagnosticRule[] = [LOW_DELTA_T, METER_IMBALANCE_RULE];
+export const STOPPED_BRANCH_BYPASS_RULE: DiagnosticRule = {
+  findingType: 'STOPPED_BRANCH_BYPASS_MIXING',
+  title: '停机冷机支路混水',
+  watches: '总供水温度相对于运行冷机出水温度的混水比例',
+  designValue: 12,
+  unit: '%',
+  meaning: '停机冷机支路未有效隔离，回水经停机冷机反向混入供水总管，导致总供水温度抬高、运行冷机被迫降温增耗且水泵无效输送水量增加。',
+  causes: [
+    '并行冷机支路未安装电动隔离蝶阀或止回阀失效',
+    '部分负荷停机后，未关断对应支路的手动或电动隔离阀',
+  ],
+  actions: [
+    '现场核实停机冷机支路是否存在回水倒流或管路温升',
+    '评估在未隔离冷机支路加装联动电动隔离蝶阀',
+    '确认各运行冷机出水温度与总管供水温度测点准确',
+  ],
+};
+
+export const RULES: readonly DiagnosticRule[] = [LOW_DELTA_T, METER_IMBALANCE_RULE, STOPPED_BRANCH_BYPASS_RULE];
+
+function readFiniteNumber(entries: ReadonlyMap<string, unknown>, key: string): number | null {
+  const value = entries.get(key);
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Parses structured bypass-mixing diagnostic detail from an FDD finding. */
+export function parseBypassMixingDetail(detail: unknown): BypassMixingDetail | null {
+  if (typeof detail !== 'object' || detail === null || Array.isArray(detail)) return null;
+  const entries = new Map<string, unknown>(Object.entries(detail));
+  const meanBypassRatioPct = readFiniteNumber(entries, 'meanBypassRatioPct');
+  const meanMixingSpreadK = readFiniteNumber(entries, 'meanMixingSpreadK');
+  const meanEvapLeavingTempC = readFiniteNumber(entries, 'meanEvapLeavingTempC');
+  const meanHeaderSupplyTempC = readFiniteNumber(entries, 'meanHeaderSupplyTempC');
+  const meanHeaderReturnTempC = readFiniteNumber(entries, 'meanHeaderReturnTempC');
+  const runningChillerCount = readFiniteNumber(entries, 'runningChillerCount');
+  const stoppedUnisolatedChillerCount = readFiniteNumber(entries, 'stoppedUnisolatedChillerCount');
+  const unisolatedBranchCount = readFiniteNumber(entries, 'unisolatedBranchCount');
+  const wastedPumpPowerKw = readFiniteNumber(entries, 'wastedPumpPowerKw');
+  const chillerLiftPenaltyKw = readFiniteNumber(entries, 'chillerLiftPenaltyKw');
+  const wastedPowerKw = readFiniteNumber(entries, 'wastedPowerKw');
+  const estimatedAnnualWasteKwh = readFiniteNumber(entries, 'estimatedAnnualWasteKwh');
+  const estimatedAnnualWasteCny = readFiniteNumber(entries, 'estimatedAnnualWasteCny');
+  const estimatedRetrofitCostCny = readFiniteNumber(entries, 'estimatedRetrofitCostCny');
+  const staticPaybackMonths = readFiniteNumber(entries, 'staticPaybackMonths');
+  if (
+    meanBypassRatioPct === null || meanMixingSpreadK === null || meanEvapLeavingTempC === null
+    || meanHeaderSupplyTempC === null || meanHeaderReturnTempC === null
+    || runningChillerCount === null || stoppedUnisolatedChillerCount === null || unisolatedBranchCount === null
+    || wastedPumpPowerKw === null || chillerLiftPenaltyKw === null || wastedPowerKw === null
+    || estimatedAnnualWasteKwh === null || estimatedAnnualWasteCny === null
+    || estimatedRetrofitCostCny === null || staticPaybackMonths === null
+  ) {
+    return null;
+  }
+  return {
+    meanBypassRatioPct,
+    meanMixingSpreadK,
+    meanEvapLeavingTempC,
+    meanHeaderSupplyTempC,
+    meanHeaderReturnTempC,
+    runningChillerCount,
+    stoppedUnisolatedChillerCount,
+    unisolatedBranchCount,
+    wastedPumpPowerKw,
+    chillerLiftPenaltyKw,
+    wastedPowerKw,
+    estimatedAnnualWasteKwh,
+    estimatedAnnualWasteCny,
+    estimatedRetrofitCostCny,
+    staticPaybackMonths,
+  };
+}
 
 /**
  * When the plant counts as operating for the rule (spec docs/specs/fdd-rule-definition.md): FDD

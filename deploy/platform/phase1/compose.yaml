@@ -712,6 +712,7 @@ services:
       MV_CLICKHOUSE_READER_PASSWORD: ${MV_CLICKHOUSE_READER_PASSWORD:-}
       MV_IAM_URL: https://iam-service:8444
       MV_QUERY_URL: https://telemetry-query-service:18447
+      MV_GATEWAY_URL: https://platform-gateway:8452
       MV_TLS_CERT: /run/hvac/pki/mv/tls.crt
       MV_TLS_KEY: /run/hvac/pki/mv/tls.key
       MV_TLS_CA: /run/hvac/pki/ca.crt
