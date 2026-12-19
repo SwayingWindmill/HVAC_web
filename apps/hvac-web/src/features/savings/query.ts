@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { failureStatus, gatewayPath, gatewayRequest, ROUTE_MISSING_MESSAGE } from '@/api/gateway-client';
 import { intelligencePaths } from '@/api/generated/platformGateway.gen';
-import type { Measure, MeasureKind, SavingsSummary } from './savings-model';
+import type { Measure, MeasureKind, MonthlyDemandSaving, SavingsSummary } from './savings-model';
 
 export class SavingsRequestError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string) {
@@ -14,6 +14,7 @@ export const savingsKeys = {
   measures: (siteId: string) => ['savings', siteId, 'measures'] as const,
   measure: (siteId: string, measureId: string) => ['savings', siteId, 'measures', measureId] as const,
   summary: (siteId: string, from: string, to: string) => ['savings', siteId, 'summary', from, to] as const,
+  demandMonths: (siteId: string) => ['savings', siteId, 'demand-months'] as const,
 };
 
 // The owner's refusals, in the words of the operator who has to act on them.
@@ -66,6 +67,16 @@ export function summaryQuery(siteId: string, from: string, to: string) {
   return queryOptions({
     queryKey: savingsKeys.summary(siteId, from, to),
     queryFn: ({ signal }) => read<SavingsSummary>(`${path(intelligencePaths.siteSavingsSummary, siteId)}?from=${from}&to=${to}`, signal),
+    retry: false,
+  });
+}
+
+/** Verified monthly demand-charge savings rows for the Site. */
+export function demandMonthsQuery(siteId: string) {
+  return queryOptions({
+    queryKey: savingsKeys.demandMonths(siteId),
+    queryFn: ({ signal }) =>
+      read<{ months: MonthlyDemandSaving[] }>(path(intelligencePaths.siteSavingsDemandMonths, siteId), signal).then((payload) => payload.months),
     retry: false,
   });
 }

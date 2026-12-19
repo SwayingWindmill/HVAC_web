@@ -214,7 +214,7 @@ export function ConsumptionWorkspace() {
           />
         </>
       )}
-      breakdown={showsLoad ? <LoadBreakdown load={load} siteId={site.id} /> : (
+      breakdown={showsLoad ? <LoadBreakdown load={load} siteId={site.id} csrfToken={principal.session.csrfToken} /> : (
         <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-5">
           <div className="min-w-0 *:h-full @5xl/main:col-span-2"><CompositionPanel result={destination} previousLabel={previousLabel} /></div>
           <div className="min-w-0 *:h-full @5xl/main:col-span-3"><RhythmPanel /></div>

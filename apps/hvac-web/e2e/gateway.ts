@@ -1222,6 +1222,28 @@ export class Gateway {
   readonly utilityBills: Json[] = [];
   /** Manual accounting recalculation jobs queued for the Site. */
   readonly accountingRecalcJobs: Json[] = [];
+  /** Site demand control policy (disabled by default at revision 0, matching the Registry owner). */
+  demandPolicy: Json = {
+    tenantId: principal.context.tenantId,
+    siteId: SITE_ID,
+    enabled: false,
+    billingMode: 'NONE',
+    monthlyDemandRatePerKW: 0,
+    contractDemandKW: null,
+    targetDemandKW: 0,
+    warningShare: 0.9,
+    staggerStartIntervalMinutes: 15,
+    note: '',
+    revision: 0,
+    updatedBy: null,
+    updatedByDisplay: '',
+    createdAt: null,
+    updatedAt: null,
+  };
+  /** Latest demand-shaving evaluation snapshot (null returns 404). */
+  demandShavingEvaluation: Json | null = null;
+  /** Verified monthly demand-charge savings rows returned by M&V. */
+  demandMonths: Json[] = [];
   /** Site-level calendar overrides for TOU holiday/special workday resolution. */
   accountingHolidays: Json[] = [
     {
@@ -3023,6 +3045,9 @@ export class Gateway {
       const days = this.measures.flatMap((measure) => measure.days).filter((day: Json) => day.day >= from && day.day <= to);
       return { body: { from, to, totals: totalsOf(days) } };
     }
+    if (method === 'GET' && path === `${base}/demand-months`) {
+      return { body: { months: this.demandMonths } };
+    }
     if (method === 'POST' && path === `${base}/measures`) {
       if (body?.evidenceCommandId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.evidenceCommandId)) {
         return refuse(400, 'SAVINGS_REQUEST_INVALID');
@@ -3945,6 +3970,37 @@ export class Gateway {
     if (recalcReply) return recalcReply;
     const holidaysReply = this.accountingHolidaysEndpoint(method, path, query, body, csrfToken, now);
     if (holidaysReply) return holidaysReply;
+    if (path === `/api/v1/sites/${SITE_ID}/accounting/demand-policy`) {
+      if (method === 'GET') return { body: this.demandPolicy };
+      if (method === 'PUT' && body) {
+        const meta = (body.meta as Json | undefined) ?? {};
+        if (meta.expectedRevision !== this.demandPolicy.revision) {
+          return { status: 409, body: { type: 'about:blank', title: 'Revision conflict', status: 409, detail: 'revision mismatch', instance: path, code: 'REGISTRY_REVISION_CONFLICT', traceId: '0'.repeat(32), retryable: false } };
+        }
+        this.demandPolicy = {
+          ...this.demandPolicy,
+          enabled: Boolean(body.enabled),
+          billingMode: body.billingMode,
+          monthlyDemandRatePerKW: body.monthlyDemandRatePerKW,
+          contractDemandKW: body.contractDemandKW ?? null,
+          targetDemandKW: body.targetDemandKW,
+          warningShare: body.warningShare ?? this.demandPolicy.warningShare,
+          staggerStartIntervalMinutes: body.staggerStartIntervalMinutes ?? this.demandPolicy.staggerStartIntervalMinutes,
+          note: body.note ?? '',
+          revision: Number(this.demandPolicy.revision) + 1,
+          updatedBy: MY_ID,
+          updatedByDisplay: 'E2E Admin',
+          createdAt: this.demandPolicy.createdAt ?? now,
+          updatedAt: now,
+        };
+        return { body: this.demandPolicy };
+      }
+    }
+    if (method === 'GET' && path === `/api/v1/sites/${SITE_ID}/optimization/demand-shaving/latest`) {
+      return this.demandShavingEvaluation
+        ? { body: this.demandShavingEvaluation }
+        : { status: 404, body: { type: 'about:blank', title: 'Not published', status: 404, detail: 'No demand-shaving evaluation yet.', instance: path, code: 'INTELLIGENCE_NOT_PUBLISHED', traceId: '0'.repeat(32), retryable: false } };
+    }
     const meterRatiosReply = this.accountingMeterRatiosEndpoint(method, path, query, body, csrfToken, now);
     if (meterRatiosReply) return meterRatiosReply;
     const counterAuditReply = this.accountingCounterAuditEndpoint(method, path, query);

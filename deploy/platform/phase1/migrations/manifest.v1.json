@@ -158,7 +158,8 @@
         "infra/registry/postgres/init/point-normal-range.sql",
         "infra/registry/postgres/init/iam-tenant-default-site.sql",
         "infra/registry/postgres/init/site-demand-policies.sql",
-        "infra/registry/postgres/init/optimization-demand-evaluations.sql"
+        "infra/registry/postgres/init/optimization-demand-evaluations.sql",
+        "infra/registry/postgres/init/mv-monthly-demand-savings.sql"
       ]
     },
     {

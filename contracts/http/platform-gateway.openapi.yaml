@@ -6796,6 +6796,31 @@
         }
       }
     },
+    "/api/v1/sites/{siteId}/savings/demand-months": {
+      "get": {
+        "operationId": "getSiteSavingsDemandMonths",
+        "summary": "List verified monthly demand-charge savings rows for a Site",
+        "x-architecture-status": "ACTIVE",
+        "x-owner": "mv-service",
+        "x-public-ingress": "platform-gateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/V212Success"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/V212Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/V212Error"
+          }
+        }
+      }
+    },
     "/api/v1/sites/{siteId}/reports/monthly": {
       "get": {
         "operationId": "listSiteMonthlyReportsV212",

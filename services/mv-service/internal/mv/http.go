@@ -67,6 +67,7 @@ func NewHTTPHandler(service *Service, auth AuthConfig) (http.Handler, error) {
 	mux.HandleFunc("POST /v1/sites/{siteId}/savings/measures/{measureId}/refit", guard(WriteAction, handler.refit))
 	mux.HandleFunc("POST /v1/sites/{siteId}/savings/measures/{measureId}/end", guard(WriteAction, handler.end))
 	mux.HandleFunc("GET /v1/sites/{siteId}/savings/summary", guard(ReadAction, handler.summary))
+	mux.HandleFunc("GET /v1/sites/{siteId}/savings/demand-months", guard(ReadAction, handler.demandMonths))
 	return mux, nil
 }
 
@@ -299,15 +300,36 @@ func (handler *HTTPHandler) end(writer http.ResponseWriter, request *http.Reques
 }
 
 // summary totals the Site's verified days in [from, to], given as Site-local dates.
+// Energy-only totals remain strictly separate from monthly demandSavings.
 func (handler *HTTPHandler) summary(writer http.ResponseWriter, request *http.Request) {
 	site := siteOf(request)
 	query := request.URL.Query()
-	totals, err := handler.service.Savings(request.Context(), site.TenantID, site.SiteID, query.Get("from"), query.Get("to"))
+	from, to := query.Get("from"), query.Get("to")
+	totals, err := handler.service.Savings(request.Context(), site.TenantID, site.SiteID, from, to)
 	if err != nil {
 		writeMVError(writer, err)
 		return
 	}
-	writeMVJSON(writer, http.StatusOK, map[string]any{"from": query.Get("from"), "to": query.Get("to"), "totals": viewOfTotals(totals)})
+	body := map[string]any{"from": from, "to": to, "totals": viewOfTotals(totals)}
+	if months, dErr := handler.service.DemandMonths(request.Context(), site.TenantID, site.SiteID); dErr == nil {
+		if demandSummary := SummarizeDemandSavings(months, from, to); demandSummary != nil {
+			body["demandSavings"] = demandSummary
+		}
+	}
+	writeMVJSON(writer, http.StatusOK, body)
+}
+
+func (handler *HTTPHandler) demandMonths(writer http.ResponseWriter, request *http.Request) {
+	site := siteOf(request)
+	months, err := handler.service.DemandMonths(request.Context(), site.TenantID, site.SiteID)
+	if err != nil {
+		writeMVError(writer, err)
+		return
+	}
+	if months == nil {
+		months = []MonthlyDemandResult{}
+	}
+	writeMVJSON(writer, http.StatusOK, map[string]any{"months": months})
 }
 
 func decodeMVJSON(body io.Reader, target any) error {

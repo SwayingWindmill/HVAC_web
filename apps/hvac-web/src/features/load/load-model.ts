@@ -152,15 +152,26 @@ export interface DemandOutlook {
 }
 
 /**
- * Whether the rest of today and tomorrow are forecast to set a new highest for the month. Where the
- * Tariff bills demand, only hours in a billed period count: a new highest elsewhere costs nothing.
+ * Whether the rest of today and tomorrow are forecast to pass the demand ceiling. When a site
+ * demand policy supplies a positive `effectiveCeilingKW`, it governs warnings and breaches;
+ * otherwise the month's highest metered quarter-hour is used. Where the Tariff bills demand,
+ * only hours in a billed period count: a new peak elsewhere costs nothing.
  */
-export function demandOutlook(hours: readonly OutlookHour[], monthPeakKW: number, demandBilled: boolean): DemandOutlook {
+export function demandOutlook(
+  hours: readonly OutlookHour[],
+  monthPeakKW: number,
+  demandBilled: boolean,
+  effectiveCeilingKW?: number,
+): DemandOutlook {
+  const ceilingKW =
+    effectiveCeilingKW !== undefined && Number.isFinite(effectiveCeilingKW) && effectiveCeilingKW > 0
+      ? effectiveCeilingKW
+      : monthPeakKW;
   const counted = demandBilled ? hours.filter((hour) => hour.billed) : hours;
   const highest = counted.reduce<OutlookHour | null>((best, hour) => (!best || hour.loadKW > best.loadKW ? hour : best), null);
   return {
-    near: hours.filter((hour) => hour.loadKW >= monthPeakKW * NEAR_PEAK_SHARE).sort((left, right) => right.loadKW - left.loadKW),
-    over: highest && highest.loadKW > monthPeakKW ? highest : null,
+    near: hours.filter((hour) => hour.loadKW >= ceilingKW * NEAR_PEAK_SHARE).sort((left, right) => right.loadKW - left.loadKW),
+    over: highest && highest.loadKW > ceilingKW ? highest : null,
     highest,
   };
 }
@@ -168,4 +179,110 @@ export function demandOutlook(hours: readonly OutlookHour[], monthPeakKW: number
 /** Whether any period of the Tariff carries a demand rate. */
 export function billsDemand(tariff: SiteTariff | undefined): boolean {
   return Boolean(tariff?.periods.some((period) => period.demandRatePerKW > 0));
+}
+
+export type DemandShavingStatus =
+  | 'DISABLED'
+  | 'NORMAL'
+  | 'FORECAST_WARNING'
+  | 'FORECAST_BREACH'
+  | 'LIVE_SURGE_IMMINENT'
+  | 'INSUFFICIENT_DATA';
+
+export type DemandShavingActionKind =
+  | 'STAGGER_CHILLER_START'
+  | 'DEMAND_STAGE_CAP'
+  | 'DEMAND_SETPOINT_TRIM';
+
+export interface DemandForecastAlert {
+  readonly forecastFor: string;
+  readonly loadKw: number;
+  readonly severity: string;
+  readonly excessKw: number;
+  readonly marginalDemandRatePerKw: number;
+}
+
+export interface DemandShavingAction {
+  readonly kind: DemandShavingActionKind;
+  readonly tier: number;
+  readonly targetAssetId?: string;
+  readonly targetAssetCode?: string;
+  readonly targetAssetName?: string;
+  readonly suggestedCapability?: string;
+  readonly suggestedCommandPointId?: string;
+  readonly holdUntil?: string;
+  readonly setpointDeltaC?: number;
+  readonly targetSupplyTempC?: number;
+  readonly powerReductionKw: number;
+  readonly estimatedPeakReductionKw: number;
+  readonly avoidedMonthlyDemandChargeCny: number;
+  readonly vfdTrimRecommended?: boolean;
+  readonly rationale: string;
+}
+
+export interface DemandShavingEvaluation {
+  readonly id?: string;
+  readonly tenantId: string;
+  readonly siteId: string;
+  readonly evaluatedAt: string;
+  readonly status: DemandShavingStatus;
+  readonly billingMode: 'NONE' | 'MONTHLY_MAX_KW' | 'TOU_PERIOD_MAX_KW';
+  readonly effectiveCeilingKw: number;
+  readonly warningThresholdKw: number;
+  readonly monthMeteredPeakKw: number;
+  readonly currentBucketStart?: string;
+  readonly elapsedMinutes?: number;
+  readonly elapsedAvgKw?: number;
+  readonly livePowerKw?: number;
+  readonly projectedDemandKw?: number;
+  readonly requiredReductionKw: number;
+  readonly marginalDemandRatePerKw: number;
+  readonly actuationTier: 'READ_ONLY' | 'RELAY_STAGING_ONLY' | 'CONTINUOUS_MODULATION';
+  readonly suppressedReason?: string;
+  readonly forecastAlerts: readonly DemandForecastAlert[];
+  readonly actions: readonly DemandShavingAction[];
+}
+
+export const DEMAND_STATUS_LABEL: Readonly<Record<DemandShavingStatus, string>> = {
+  DISABLED: '未启用',
+  NORMAL: '运行平稳',
+  FORECAST_WARNING: '预测接近上限',
+  FORECAST_BREACH: '预测预计超限',
+  LIVE_SURGE_IMMINENT: '当前窗口超限风险',
+  INSUFFICIENT_DATA: '数据不足',
+};
+
+export const DEMAND_ACTION_LABEL: Readonly<Record<DemandShavingActionKind, string>> = {
+  STAGGER_CHILLER_START: '错峰启动冷机',
+  DEMAND_SETPOINT_TRIM: '微调供水温度',
+  DEMAND_STAGE_CAP: '冷机减台限功率',
+};
+
+export const DEMAND_SUPPRESSED_LABEL: Readonly<Record<string, string>> = {
+  LOCAL_MANUAL: '当前处于就地手动模式，暂不提供一键下发',
+  REMOTE_MANUAL: '当前处于远程手动模式，请确认现场条件后操作',
+  SHUTDOWN: '冷站当前处于停机状态，暂不执行削峰指令',
+};
+
+/** Headroom (kW) between the projected or elapsed demand and the effective ceiling; negative means over ceiling. */
+export function demandHeadroomKW(evaluation: Pick<DemandShavingEvaluation, 'effectiveCeilingKw' | 'projectedDemandKw' | 'elapsedAvgKw'>): number | null {
+  if (!Number.isFinite(evaluation.effectiveCeilingKw) || evaluation.effectiveCeilingKw <= 0) return null;
+  const reference = evaluation.projectedDemandKw ?? evaluation.elapsedAvgKw;
+  if (reference === undefined || !Number.isFinite(reference)) return null;
+  return evaluation.effectiveCeilingKw - reference;
+}
+
+/** Policy ceiling used by the load curve/outlook when enabled and positive; otherwise undefined. */
+export function activeDemandCeilingKW(
+  policy: { readonly enabled: boolean; readonly billingMode: string; readonly targetDemandKW: number; readonly contractDemandKW: number | null } | null | undefined,
+  monthPeakKW: number,
+): number | undefined {
+  if (!policy || !policy.enabled || policy.billingMode === 'NONE') return undefined;
+  const target = Number.isFinite(policy.targetDemandKW) && policy.targetDemandKW > 0 ? policy.targetDemandKW : 0;
+  const peak = Number.isFinite(monthPeakKW) && monthPeakKW > 0 ? monthPeakKW : 0;
+  let ceiling = Math.max(target, peak);
+  if (policy.contractDemandKW !== null && Number.isFinite(policy.contractDemandKW) && policy.contractDemandKW > 0) {
+    ceiling = Math.min(ceiling, policy.contractDemandKW);
+  }
+  return ceiling > 0 ? ceiling : undefined;
 }

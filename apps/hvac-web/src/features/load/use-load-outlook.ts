@@ -2,12 +2,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { siteAssetModelQuery } from '@/api/site-asset-model';
 import { siteTariffQuery } from '@/api/site-tariff';
+import type { SiteAssetModel } from '@/api/generated/platformGateway.gen';
+import { siteDemandPolicyQuery } from '@/features/billing/query';
 import { periodWindow, previousWindow, siteDayKey } from '@/features/energy-analysis/consumption/model';
 import type { SiteTariffWithCalendar } from '@/features/tariff/tariff-model';
 import { useNow } from '@/hooks/use-now';
 import { demandSummary, type DemandSummary } from './demand-model';
 import { forecastBetween, forecastPeak } from './forecast-model';
 import {
+  activeDemandCeilingKW,
   billsDemand,
   demandOutlook,
   expensiveSpans,
@@ -16,11 +19,12 @@ import {
   nearestQuarter,
   outlookHours,
   type DemandOutlook,
+  type DemandShavingEvaluation,
   type LoadCurveRow,
   type LoadDays,
   type OutlookHour,
 } from './load-model';
-import { plantPowerPoint, siteLoadForecastQuery, useDemandChunks } from './query';
+import { plantPowerPoint, siteDemandShavingQuery, siteLoadForecastQuery, useDemandChunks } from './query';
 import type { DailyPeakBar } from './components/DailyPeaks';
 
 /** Everything the load tab shows, once the plant meter's quarter-hours are read. */
@@ -29,6 +33,9 @@ export interface LoadReading {
   readonly timeZone: string;
   readonly summary: DemandSummary;
   readonly monthPeak: DemandSummary['month'];
+  readonly effectiveCeilingKW: number | undefined;
+  readonly demandShaving: DemandShavingEvaluation | null;
+  readonly assetModel: SiteAssetModel | undefined;
   readonly days: LoadDays;
   readonly rows: readonly LoadCurveRow[];
   readonly spans: ReturnType<typeof expensiveSpans>;
@@ -67,6 +74,8 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
   const demand = useDemandChunks({ siteId, timezone: timeZone, csrfToken, point, from: demandFrom, to: nowDate, now: nowDate, refetchIntervalMs: 60_000 });
   const forecast = useQuery(siteLoadForecastQuery(siteId));
   const tariff = useQuery(siteTariffQuery(siteId));
+  const demandPolicy = useQuery(siteDemandPolicyQuery(siteId));
+  const demandShaving = useQuery(siteDemandShavingQuery(siteId));
   const prices = tariff.data ?? undefined;
   const demandBilled = billsDemand(prices);
 
@@ -83,7 +92,14 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
   const spans = useMemo(() => (prices ? expensiveSpans(prices, days, timeZone) : []), [prices, days, timeZone]);
   const hours = useMemo(() => outlookHours(ahead, quarters, days, prices, timeZone), [ahead, quarters, days, prices, timeZone]);
   const monthPeak = summary?.month ?? null;
-  const outlook = useMemo(() => (monthPeak ? demandOutlook(hours, monthPeak.demandKW, demandBilled) : null), [hours, monthPeak, demandBilled]);
+  const effectiveCeilingKW = useMemo(
+    () => (monthPeak ? activeDemandCeilingKW(demandPolicy.data, monthPeak.demandKW) : undefined),
+    [demandPolicy.data, monthPeak],
+  );
+  const outlook = useMemo(
+    () => (monthPeak ? demandOutlook(hours, monthPeak.demandKW, demandBilled, effectiveCeilingKW) : null),
+    [hours, monthPeak, demandBilled, effectiveCeilingKW],
+  );
   const bars = useMemo((): DailyPeakBar[] => {
     const todayKey = siteDayKey(nowDate, timeZone);
     const metered = (summary?.dailyPeaks ?? []).map((day): DailyPeakBar => ({
@@ -102,12 +118,33 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['forecast', siteId] });
     void queryClient.invalidateQueries({ queryKey: ['demand-chunk', siteId] });
+    void queryClient.invalidateQueries({ queryKey: ['demand-shaving', siteId] });
+    void queryClient.invalidateQueries({ queryKey: ['accounting-demand-policy', siteId] });
   };
 
   const load: LoadState = registry.isPending || tariff.isPending || (point !== null && demand.isPending) ? { state: 'pending' }
     : point === null ? { state: 'noMeter' }
       : demand.isError || !summary ? { state: 'error', retry: () => void demand.refetch() }
-        : { state: 'ready', now, timeZone, summary, monthPeak, days, rows, spans, hours, outlook, tomorrowPeak, bars, prices, demandBilled, forecastState };
+        : {
+            state: 'ready',
+            now,
+            timeZone,
+            summary,
+            monthPeak,
+            effectiveCeilingKW,
+            demandShaving: demandShaving.data ?? null,
+            assetModel: registry.data,
+            days,
+            rows,
+            spans,
+            hours,
+            outlook,
+            tomorrowPeak,
+            bars,
+            prices,
+            demandBilled,
+            forecastState,
+          };
 
   return { load, forecast: forecast.data ?? null, refresh };
 }

@@ -67,6 +67,7 @@ export const billingKeys = {
   holidaysRoot: (siteId: string) => ['accounting-holidays', siteId] as const,
   holidays: (siteId: string, year?: number) =>
     ['accounting-holidays', siteId, year ?? 'ALL'] as const,
+  demandPolicy: (siteId: string) => ['accounting-demand-policy', siteId] as const,
   meterRatiosRoot: (siteId: string) => ['accounting-meter-ratios', siteId] as const,
   meterRatios: (
     siteId: string,
@@ -104,6 +105,16 @@ export function siteAccountingHolidaysQuery(siteId: string, year?: number, enabl
     queryFn: ({ signal }) => listSiteAccountingHolidays(siteId, { year, signal }),
     select: (items): readonly SiteCalendarHoliday[] =>
       [...items].sort((left, right) => left.holidayDate.localeCompare(right.holidayDate)),
+    enabled: Boolean(siteId) && enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function siteDemandPolicyQuery(siteId: string, enabled = true) {
+  return queryOptions({
+    queryKey: billingKeys.demandPolicy(siteId),
+    queryFn: async ({ signal }) => (await platformGatewayClient.getSiteDemandPolicy(siteId, { signal })).data,
     enabled: Boolean(siteId) && enabled,
     staleTime: 30_000,
     retry: false,

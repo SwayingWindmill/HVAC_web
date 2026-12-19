@@ -129,6 +129,7 @@ type Service struct {
 	clocks  ClockSource
 	rates   RateSource
 	ticks   ControlTickSource
+	demand  DemandSavingsStore
 	now     func() time.Time
 	newID   func(time.Time) (string, error)
 }
@@ -141,7 +142,11 @@ func NewService(store Store, history HourlySource, clocks ClockSource, rates Rat
 	if source, ok := store.(ControlTickSource); ok {
 		ticks = source
 	}
-	return &Service{store: store, history: history, clocks: clocks, rates: rates, ticks: ticks, now: now, newID: newID}, nil
+	var demand DemandSavingsStore
+	if source, ok := store.(DemandSavingsStore); ok {
+		demand = source
+	}
+	return &Service{store: store, history: history, clocks: clocks, rates: rates, ticks: ticks, demand: demand, now: now, newID: newID}, nil
 }
 
 // WithControlTickSource attaches a ControlTickSource for evaluating control-mode COP comparisons.
@@ -370,7 +375,58 @@ func (service *Service) verifyDay(ctx context.Context, measure Measure, clock Si
 // VerifyDueDays verifies every settled Site-local day that has no result yet or had incomplete
 // hours (for self-healing after backfill gaps), for each measure on the Site with a trusted baseline.
 func (service *Service) VerifyDueDays(ctx context.Context, tenantID, siteID string, until time.Time) error {
-	return service.verifyMeasureDays(ctx, tenantID, siteID, until, nil, nil, false)
+	if err := service.verifyMeasureDays(ctx, tenantID, siteID, until, nil, nil, false); err != nil {
+		return err
+	}
+	return service.verifyDueDemandMonths(ctx, tenantID, siteID, until)
+}
+
+// VerifyDemandMonth evaluates and persists demand-charge savings for one billing month when qualifying shaving exists.
+func (service *Service) VerifyDemandMonth(ctx context.Context, tenantID, siteID, billingMonth string, verifiedAt time.Time) error {
+	if service.demand == nil {
+		return nil
+	}
+	dCtx, err := service.demand.LoadDemandSavingsContext(ctx, tenantID, siteID, billingMonth)
+	if err != nil {
+		return fmt.Errorf("load demand savings context for %s: %w", billingMonth, err)
+	}
+	result, ok := EvaluateMonthlyDemandSavings(dCtx, billingMonth, verifiedAt)
+	if !ok {
+		return nil
+	}
+	result.TenantID, result.SiteID = tenantID, siteID
+	return service.demand.SaveMonthlyDemandResult(ctx, result)
+}
+
+func (service *Service) verifyDueDemandMonths(ctx context.Context, tenantID, siteID string, until time.Time) error {
+	if service.demand == nil {
+		return nil
+	}
+	clock, err := service.clocks.SiteClock(ctx, tenantID, siteID)
+	if err != nil {
+		return fmt.Errorf("read Site clock: %w", err)
+	}
+	settled := until.Add(-SettlingDelay).In(clock.Location)
+	months := []string{settled.Format("2006-01")}
+	if settled.Day() <= 3 {
+		prev := time.Date(settled.Year(), settled.Month()-1, 1, 0, 0, 0, 0, clock.Location)
+		months = append(months, prev.Format("2006-01"))
+	}
+	verifiedAt := service.now().UTC()
+	for _, month := range months {
+		if err := service.VerifyDemandMonth(ctx, tenantID, siteID, month, verifiedAt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DemandMonths lists persisted monthly demand-charge verification rows for a Site.
+func (service *Service) DemandMonths(ctx context.Context, tenantID, siteID string) ([]MonthlyDemandResult, error) {
+	if service.demand == nil {
+		return []MonthlyDemandResult{}, nil
+	}
+	return service.demand.ListMonthlyDemandResults(ctx, tenantID, siteID)
 }
 
 // ReverifyDays idempotently recomputes and upserts settled reporting days overlapping [from, to)

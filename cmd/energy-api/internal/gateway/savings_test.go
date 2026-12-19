@@ -23,6 +23,7 @@ func TestSavingsRoutesNameTheOwnerPathAndWhetherTheyWrite(t *testing.T) {
 		{http.MethodPost, base + "/measures/" + measureID + "/refit", "/measures/" + measureID + "/refit", true},
 		{http.MethodPost, base + "/measures/" + measureID + "/end", "/measures/" + measureID + "/end", true},
 		{http.MethodGet, base + "/summary", "/summary", false},
+		{http.MethodGet, base + "/demand-months", "/demand-months", false},
 	} {
 		route, ok := matchPublicSavingsRoute(test.method, test.path)
 		if !ok || route.siteID != siteID || route.internalPath != test.internalPath || route.write != test.write {
@@ -31,6 +32,7 @@ func TestSavingsRoutesNameTheOwnerPathAndWhetherTheyWrite(t *testing.T) {
 	}
 	for _, test := range []struct{ method, path string }{
 		{http.MethodPost, base + "/summary"},
+		{http.MethodPost, base + "/demand-months"},
 		{http.MethodPost, base + "/measures/" + measureID},
 		{http.MethodGet, base + "/measures/" + measureID + "/implement"},
 		{http.MethodPost, base + "/measures/" + measureID + "/approve"},

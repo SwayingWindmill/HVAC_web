@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demandSummary, demandWindows, quarterHours } from '../apps/hvac-web/src/features/load/demand-model.ts';
 import { forecastBetween, forecastPeak, hourlyForecast, parseLoadForecast } from '../apps/hvac-web/src/features/load/forecast-model.ts';
-import { billsDemand, demandOutlook, expensiveSpans, loadCurveRows, loadDays, meteredHourPeak, nearestQuarter, outlookHours } from '../apps/hvac-web/src/features/load/load-model.ts';
+import { activeDemandCeilingKW, billsDemand, demandHeadroomKW, demandOutlook, expensiveSpans, loadCurveRows, loadDays, meteredHourPeak, nearestQuarter, outlookHours } from '../apps/hvac-web/src/features/load/load-model.ts';
 
 type QuarterBucket = Parameters<typeof quarterHours>[0][number];
 type ForecastResponse = Parameters<typeof parseLoadForecast>[0];
@@ -198,4 +198,26 @@ test('a new highest counts only in billed periods when the Tariff bills demand, 
   assert.deepEqual(billed.near.map((item) => item.span), ['14:00–15:00', '09:00–10:00']);
   assert.equal(demandOutlook(hours, 250, false).over?.span, '14:00–15:00');
   assert.equal(demandOutlook([], 250, true).highest, null);
+});
+
+test('effectiveCeilingKW overrides monthPeakKW when positive, and policy/headroom helpers guard disabled or missing data', () => {
+  const hour = (span: string, loadKW: number, billed = true) => ({
+    day: 'today' as const, span, at: span, loadKW, lowerKW: null, upperKW: null, period: billed ? 'PEAK' as const : 'FLAT' as const, billed, previousKW: null,
+  });
+  const hours = [hour('10:00–11:00', 220), hour('14:00–15:00', 240)];
+  // Below month peak 250, but above effective policy ceiling 230.
+  assert.equal(demandOutlook(hours, 250, true, 230).over?.span, '14:00–15:00');
+  assert.deepEqual(demandOutlook(hours, 250, true, 230).near.map((item) => item.span), ['14:00–15:00', '10:00–11:00']);
+  // Zero/undefined falls back to monthPeakKW.
+  assert.equal(demandOutlook(hours, 250, true, 0).over, null);
+  assert.equal(demandOutlook(hours, 250, true, undefined).over, null);
+
+  assert.equal(activeDemandCeilingKW(null, 250), undefined);
+  assert.equal(activeDemandCeilingKW({ enabled: false, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 300, contractDemandKW: 400 }, 250), undefined);
+  assert.equal(activeDemandCeilingKW({ enabled: true, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 300, contractDemandKW: 280 }, 250), 280);
+  assert.equal(activeDemandCeilingKW({ enabled: true, billingMode: 'MONTHLY_MAX_KW', targetDemandKW: 220, contractDemandKW: 400 }, 250), 250);
+
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 500, projectedDemandKw: 520, elapsedAvgKw: 480 }), -20);
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 500, elapsedAvgKw: 460 }), 40);
+  assert.equal(demandHeadroomKW({ effectiveCeilingKw: 0, projectedDemandKw: 460 }), null);
 });

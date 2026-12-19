@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boundaryLabel, costBasis, dayRows, fitChecks, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures } from '../apps/hvac-web/src/features/savings/savings-model.ts';
+import { boundaryLabel, costBasis, dayRows, fitChecks, hasDemandSavings, instantFromSiteInput, cumulativeCost, expectationRatio, measureActions, monthToDate, payback, savedBetween, savingsRate, siteInputValue, siteSavingsRate, sortMeasures, sumDemandMonths } from '../apps/hvac-web/src/features/savings/savings-model.ts';
 import { candidateStatus, candidateStatusLabel, candidateSteps, executedAt, measureStage, measureSteps, measuresIn, type CandidateCommand, type CandidateState } from '../apps/hvac-web/src/features/conservation/conservation-model.ts';
 
 type Measure = Parameters<typeof measureActions>[0];
@@ -203,4 +203,23 @@ test("a measure's steps follow its own record: planned, implemented on a failed 
   assert.deepEqual(ended.map((step) => step.state), ['done', 'done', 'done', 'done']);
   assert.equal(ended[0].note, '来自已执行的控制指令');
   assert.equal(ended[3].note, '已核实 6 天 · 已结束');
+});
+
+test('monthly demand-charge savings aggregate separately without altering energy-only Totals', () => {
+  assert.equal(hasDemandSavings(undefined), false);
+  assert.equal(hasDemandSavings({ demandSavings: { monthCount: 0, avoidedDemandKw: 0, avoidedDemandCostCny: 0, verifiedShavingCommands: 0 } }), false);
+  assert.equal(hasDemandSavings({ demandSavings: { monthCount: 1, avoidedDemandKw: 15, avoidedDemandCostCny: 570, verifiedShavingCommands: 2 } }), true);
+  assert.equal(sumDemandMonths([]), null);
+  assert.deepEqual(sumDemandMonths([
+    {
+      billingMonth: '2026-09', billingMode: 'MONTHLY_MAX_KW', counterfactualPeakKw: 520, targetCeilingKw: 500,
+      actualBilledPeakKw: 505, avoidedDemandKw: 15.25, demandRatePerKw: 40, avoidedDemandCostCny: 610,
+      verifiedShavingCommands: 1, verifiedAt: '2026-10-01T00:00:00Z',
+    },
+    {
+      billingMonth: '2026-10', billingMode: 'TOU_PERIOD_MAX_KW', counterfactualPeakKw: 540, targetCeilingKw: 500,
+      actualBilledPeakKw: 529.5, avoidedDemandKw: 10.5, demandRatePerKw: 38, avoidedDemandCostCny: 399,
+      verifiedShavingCommands: 2, verifiedAt: '2026-10-20T00:00:00Z',
+    },
+  ]), { monthCount: 2, avoidedDemandKw: 25.75, avoidedDemandCostCny: 1009, verifiedShavingCommands: 3 });
 });

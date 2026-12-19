@@ -15,7 +15,7 @@ import { MonthSummary, type Share } from '@/features/savings/components/MonthSum
 import { measureColors, money } from '@/features/savings/components/savings-presentation';
 import { measureQuery, SavingsRequestError, summaryQuery } from '@/features/savings/query';
 import {
-  boundaryLabel, expectationRatio, KIND_LABEL, monthToDate, payback, REASON_TEXT, savedBetween, savingsRate, sortMeasures,
+  boundaryLabel, expectationRatio, hasDemandSavings, KIND_LABEL, monthToDate, payback, REASON_TEXT, savedBetween, savingsRate, sortMeasures,
   type Measure,
 } from '@/features/savings/savings-model';
 import { measureSteps, measuresIn, STAGE_LABEL, type MeasureStage } from '../conservation-model';
@@ -208,9 +208,10 @@ export function MeasuresView({ stage, tabs, registerButton, measures, selectedId
       }}
       main={(
         <TabsContent value={stage} className="flex min-w-0 flex-1 flex-col gap-4">
-          {verified && list.length > 0 ? (
+          {verified && (list.length > 0 || hasDemandSavings(summary.data)) ? (
             <MonthSummary
               totals={summary.data?.totals}
+              demandSavings={summary.data?.demandSavings ?? null}
               pending={summary.isPending}
               failed={summary.isError}
               shares={shares}
