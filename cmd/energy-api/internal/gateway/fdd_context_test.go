@@ -125,3 +125,64 @@ func TestFDDBypassMixingRouteMatchesAndForwards(t *testing.T) {
 		t.Fatalf("expected 400 for invalid assetId, got %d", badResp.Code)
 	}
 }
+
+func TestCommissioningRoutesMatchAndForward(t *testing.T) {
+	fixture := newOperationsGatewayFixture(t, 30)
+	inspectRoute, allowed := matchPublicIntelligenceRoute(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/commissioning/inspect")
+	if !allowed || inspectRoute.target != "commissioning-inspect" || inspectRoute.publicPath != "/api/v1/sites/{siteId}/commissioning/inspect" {
+		t.Fatalf("unexpected inspect match: allowed=%v route=%+v", allowed, inspectRoute)
+	}
+	if _, getAllowed := matchPublicIntelligenceRoute(http.MethodGet, "/api/v1/sites/"+fixture.siteID+"/commissioning/inspect"); getAllowed {
+		t.Fatal("GET must not be allowed on commissioning inspect route")
+	}
+	latestRoute, latestAllowed := matchPublicIntelligenceRoute(http.MethodGet, "/api/v1/sites/"+fixture.siteID+"/commissioning/latest")
+	if !latestAllowed || latestRoute.target != "commissioning-latest" || latestRoute.publicPath != "/api/v1/sites/{siteId}/commissioning/latest" {
+		t.Fatalf("unexpected latest match: allowed=%v route=%+v", latestAllowed, latestRoute)
+	}
+	if _, postAllowed := matchPublicIntelligenceRoute(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/commissioning/latest"); postAllowed {
+		t.Fatal("POST must not be allowed on commissioning latest route")
+	}
+
+	controller := fixture.handler.(*handler)
+	stored, err := controller.identity.store.GetSession(context.Background(), fixture.sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	postReq := httptest.NewRequest(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/commissioning/inspect", nil)
+	postResp := httptest.NewRecorder()
+	controller.serveCommissioningInspect(postResp, postReq, bffSession{Session: stored}, inspectRoute)
+	if postResp.Code != http.StatusOK {
+		t.Fatalf("commissioning inspect got %d: %s", postResp.Code, postResp.Body.String())
+	}
+	upstream := fixture.lastOwner.Load()
+	if upstream == nil || upstream.URL.Path != "/v1/sites/"+fixture.siteID+"/commissioning/inspect" || upstream.Method != http.MethodPost {
+		t.Fatalf("unexpected upstream inspect request: %+v", upstream)
+	}
+	claims, err := identitycontext.VerifyDelegation(&fixture.gatewaySigner.PublicKey, upstream.Header.Get("X-FDD-Context"))
+	if err != nil || len(claims.Actions) != 1 || claims.Actions[0] != "fdd:write" {
+		t.Fatalf("expected fdd:write delegation, err=%v claims=%+v", err, claims)
+	}
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/v1/sites/"+fixture.siteID+"/commissioning/latest", nil)
+	getResp := httptest.NewRecorder()
+	controller.serveCommissioningLatest(getResp, getReq, bffSession{Session: stored}, latestRoute)
+	if getResp.Code != http.StatusOK {
+		t.Fatalf("commissioning latest got %d: %s", getResp.Code, getResp.Body.String())
+	}
+	upstream = fixture.lastOwner.Load()
+	if upstream == nil || upstream.URL.Path != "/v1/sites/"+fixture.siteID+"/commissioning/latest" || upstream.Method != http.MethodGet {
+		t.Fatalf("unexpected upstream latest request: %+v", upstream)
+	}
+	claims, err = identitycontext.VerifyDelegation(&fixture.gatewaySigner.PublicKey, upstream.Header.Get("X-FDD-Context"))
+	if err != nil || len(claims.Actions) != 1 || claims.Actions[0] != "fdd:read" {
+		t.Fatalf("expected fdd:read delegation, err=%v claims=%+v", err, claims)
+	}
+
+	badReq := httptest.NewRequest(http.MethodPost, "/api/v1/sites/"+fixture.siteID+"/commissioning/inspect", strings.NewReader(`{"unknown":true}`))
+	badResp := httptest.NewRecorder()
+	controller.serveCommissioningInspect(badResp, badReq, bffSession{Session: stored}, inspectRoute)
+	if badResp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for unknown inspect field, got %d", badResp.Code)
+	}
+}
