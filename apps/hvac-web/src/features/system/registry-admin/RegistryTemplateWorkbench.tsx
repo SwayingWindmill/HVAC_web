@@ -433,7 +433,7 @@ export function RegistryTemplateWorkbench({ site, model, capabilities, csrfToken
       {!allowed ? (
         <Alert>
           <AlertTitle>当前为只读模式</AlertTitle>
-          <AlertDescription>当前用户没有模板维护权限；服务端仍会对每次模板操作独立授权。</AlertDescription>
+          <AlertDescription>当前账号仅有查看权限，无法发布或应用模板版本。</AlertDescription>
         </Alert>
       ) : null}
       {errorBanner ? (

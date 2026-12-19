@@ -149,7 +149,7 @@ function EffectComparisonPanel({
   const headerAction = (
     <div className="flex flex-wrap items-center gap-3">
       <InfoTip>
-        按室外湿球温度与冷负荷同步分箱对比 AI 自动控制与规则基准能效，仅展示统计周期内的客观对照结果。
+        按室外湿球温度与冷负荷相同条件对比 AI 自动控制与规则基准能效，仅展示统计周期内的客观对照结果。
       </InfoTip>
       <PanelLink to="/settings/rules" search={{ site: siteId, section: 'optimization' }}>
         求解器与拦截记录已移到 规则与策略
@@ -185,7 +185,7 @@ function EffectComparisonPanel({
           </span>
           <p className="text-sm font-semibold">尚无近 14 天运行效果对照统计</p>
           <p className="max-w-lg text-xs text-muted-foreground">
-            积累优化调度与自动控制周期后，此处将自动展示当前求解器策略、运行周期分布与同湿球温度分箱 COP 对照。
+            积累优化调度与自动控制周期后，此处将自动展示当前求解器策略、运行周期分布与同气温条件 COP 对照。
           </p>
         </div>
       </Panel>
@@ -219,14 +219,14 @@ function EffectComparisonPanel({
         >
           {summary.copComparison.weightedCopUpliftLabel}
         </FactTile>
-        <FactTile label="分箱累计估算节电" valueClassName="text-lg font-semibold text-primary">
+        <FactTile label="同条件累计估算节电" valueClassName="text-lg font-semibold text-primary">
           {summary.copComparison.totalEstimatedSavedLabel}
         </FactTile>
-        <FactTile label="可比对照分箱" valueClassName="text-sm font-semibold text-foreground">
+        <FactTile label="可比对照条件" valueClassName="text-sm font-semibold text-foreground">
           <span>
             {summary.copComparison.matchedBinCount > 0
-              ? `${summary.copComparison.matchedBinCount} 个条件箱`
-              : '暂无对照箱'}
+              ? `${summary.copComparison.matchedBinCount} 组相似条件`
+              : '暂无对照条件'}
           </span>
           {summary.copComparison.matchedBinCount > 0 ? (
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground tabular-nums">
@@ -267,11 +267,11 @@ function EffectComparisonPanel({
       </section>
 
       <div className="flex flex-wrap items-center gap-1.5 border-b border-divider bg-muted/20 px-5 py-2.5">
-        <h3 className="text-xs font-semibold text-foreground">同湿球温度与冷负荷分箱 COP 对照</h3>
+        <h3 className="text-xs font-semibold text-foreground">同气温与冷负荷条件 COP 对照</h3>
         <InfoTip>仅展示同时覆盖 AI 自动控制与规则基准周期的天气与负荷分组。</InfoTip>
       </div>
 
-      <Table aria-label="同湿球与冷负荷分箱 COP 对照">
+      <Table aria-label="同气温与冷负荷条件 COP 对照">
         <TableHeader>
           <TableRow>
             <TableHead className="pl-5">室外湿球区间</TableHead>

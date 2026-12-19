@@ -85,10 +85,10 @@ export function SavingsPanel({ siteId, timeZone }: { readonly siteId: string; re
                 className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 outline-none hover:bg-accent focus-visible:bg-accent"
               >
                 <span className="truncate text-sm font-semibold">{measure.name}</span>
-                <span className="text-sm font-semibold tabular-nums">{measure.totals.days > 0 ? `¥${formatDecimal(measure.totals.avoidedCost, 0)}` : '—'}</span>
+                <span className="text-sm font-semibold tabular-nums">{measure.totals.days > 0 ? `${formatDecimal(measure.totals.avoidedCost, 0)} 元` : '—'}</span>
                 <span className="col-span-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <Badge>{measure.baseline?.trusted === false ? '基线不可靠' : '统计中'}</Badge>
-                  <span className="truncate">已统计 {measure.totals.days} 天 · 节电 {formatDecimal(measure.totals.avoidedKWh, 0)} kWh</span>
+                  <span className="truncate">累计已统计 {measure.totals.days} 天 · 节电 {formatDecimal(measure.totals.avoidedKWh, 0)} kWh</span>
                 </span>
               </Link>
             </li>

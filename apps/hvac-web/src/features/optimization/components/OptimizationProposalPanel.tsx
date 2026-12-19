@@ -162,9 +162,10 @@ export function OptimizationProposalPanel({
   const executionNote = controlBlockedHint ?? (confirmationMode === 'AUTO_WITH_LEASE'
     ? '自动控制授权生效中，满足实时安全复核后将自动下发并观察'
     : '建议不会自动执行');
-  const stepNote = setting && setpoint !== null && Math.abs(setpoint - candidate.supplyTempC) >= 0.05
-    ? `冷机只能按 ${formatDecimal(setting.step, 1)} °C 调整，实际下发 ${celsius(setpoint)}；${executionNote}`
-    : `下发为 ${celsius(setpoint ?? candidate.supplyTempC)}，观察 ${recommendation.verificationMinutes} 分钟；${executionNote}`;
+  const hasStepOffset = Boolean(setting && setpoint !== null && Math.abs(setpoint - candidate.supplyTempC) >= 0.05);
+  const stepNote = hasStepOffset
+    ? `观察 ${recommendation.verificationMinutes} 分钟 · ${executionNote}`
+    : `下发为 ${celsius(setpoint ?? candidate.supplyTempC)}，观察 ${recommendation.verificationMinutes} 分钟 · ${executionNote}`;
 
   const action = !change ? null : registryState === 'pending' ? (
     <Skeleton className="h-8 w-32 rounded-md" />
@@ -189,7 +190,7 @@ export function OptimizationProposalPanel({
           <Send data-icon="inline-start" />
           按建议下发
         </Button>
-        <span className="text-xs text-muted-foreground">{stepNote}</span>
+        <span className="text-xs leading-relaxed text-pretty text-muted-foreground">{stepNote}</span>
       </div>
     )
   ) : workOrdersState === 'pending' ? (
@@ -231,12 +232,19 @@ export function OptimizationProposalPanel({
       />
       <div className="flex flex-col gap-3 px-4 py-3">
         {change ? (
-          <span className="flex items-center gap-2 text-metric-lg font-semibold tabular-nums">
-            <span className="text-muted-foreground">{formatDecimal(baseline.supplyTempC, 1)}</span>
-            <ArrowRight className="size-4 text-subtle-foreground" aria-label="→" />
-            <span className="text-primary">{formatDecimal(candidate.supplyTempC, 1)}</span>
-            <span className="text-xs font-medium tracking-normal text-subtle-foreground">°C</span>
-          </span>
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <span className="flex items-center gap-2 text-metric-lg font-semibold tabular-nums">
+              <span className="text-muted-foreground">{formatDecimal(baseline.supplyTempC, 1)}</span>
+              <ArrowRight className="size-4 text-subtle-foreground" aria-label="→" />
+              <span className="text-primary">{formatDecimal(candidate.supplyTempC, 1)}</span>
+              <span className="text-xs font-medium tracking-normal text-subtle-foreground">°C</span>
+            </span>
+            {hasStepOffset ? (
+              <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground tabular-nums">
+                按 {formatDecimal(setting!.step, 1)} °C 步进实际下发 {celsius(setpoint!)}
+              </span>
+            ) : null}
+          </div>
         ) : (
           <span className="text-metric-lg font-semibold tabular-nums">
             保持 {formatDecimal(baseline.supplyTempC, 1)}<span className="ml-1 text-xs font-medium tracking-normal text-subtle-foreground">°C</span>

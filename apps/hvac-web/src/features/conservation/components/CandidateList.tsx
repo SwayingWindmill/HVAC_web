@@ -2,28 +2,19 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Panel, PanelHeader } from '@/blocks/panel';
+import type { BigNumber } from '@/components/hvac/page-skeleton';
+import { planBigNumberSizes } from '@/components/hvac/page-skeleton-model';
+import { SeverityMark } from '@/components/severity-mark';
 import { StatusBadge, type StatusTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Command } from '@/features/control/command-api';
-import { candidateStatusLabel, candidateSteps, type CandidateMeasureDraft, type CandidateState, type CandidateStatus } from '../conservation-model';
+import { formatTelemetryUnit } from '@/domain/centralPlantTelemetry';
+import { cn } from '@/lib/utils';
+import type { CandidateRow } from '../candidate-rows';
+import { candidateStatusLabel, candidateSteps, type CandidateStatus } from '../conservation-model';
 import { StepList } from './StepList';
 
-/** One row of 候选建议: a supply temperature change or one stop, as the optimization service proposed it. */
-export interface CandidateRow {
-  readonly id: string;
-  readonly source: 'supply' | 'staging';
-  readonly title: string;
-  readonly kind: string;
-  readonly estimate: string;
-  readonly proposedAt: string;
-  readonly origin: string;
-  readonly proposer: string;
-  readonly command: Command | undefined;
-  readonly state: CandidateState;
-  /** The measure the candidate becomes once its command succeeded. */
-  readonly draft: CandidateMeasureDraft;
-}
+export type { CandidateRow };
 
 const TONE: Readonly<Record<CandidateStatus, StatusTone>> = {
   open: 'neutral',
@@ -36,15 +27,14 @@ const TONE: Readonly<Record<CandidateStatus, StatusTone>> = {
   verified: 'success',
 };
 
-const statusBadge = (status: CandidateStatus, canManage: boolean) => (
-  <StatusBadge tone={status === 'executed' && !canManage ? 'warning' : TONE[status]} label={candidateStatusLabel(status, canManage)} />
+const statusBadge = (status: CandidateStatus) => (
+  <StatusBadge tone={TONE[status]} label={candidateStatusLabel(status)} />
 );
 
-export function CandidateTable({ rows, selectedId, caption, canManage, onSelect, onAnalysis }: {
+export function CandidateTable({ rows, selectedId, caption, onSelect, onAnalysis }: {
   readonly rows: readonly CandidateRow[];
   readonly selectedId: string | undefined;
   readonly caption: ReactNode;
-  readonly canManage: boolean;
   readonly onSelect: (id: string) => void;
   readonly onAnalysis: () => void;
 }) {
@@ -70,11 +60,12 @@ export function CandidateTable({ rows, selectedId, caption, canManage, onSelect,
                   <button type="button" aria-pressed={row.id === selectedId} onClick={(event) => { event.stopPropagation(); onSelect(row.id); }} className="block max-w-full truncate text-left font-semibold outline-none focus-visible:underline">
                     {row.title}
                   </button>
+                  {row.subtitle ? <span className="block truncate text-xs text-primary">{row.subtitle}</span> : null}
                   <span className="block truncate text-xs text-muted-foreground">{row.proposer}</span>
                 </TableCell>
                 <TableCell>{row.kind}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.estimate}</TableCell>
-                <TableCell>{statusBadge(row.state.status, canManage)}</TableCell>
+                <TableCell>{statusBadge(row.state.status)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -85,23 +76,17 @@ export function CandidateTable({ rows, selectedId, caption, canManage, onSelect,
 }
 
 /** The selected candidate: its four steps, the ways to its evidence and to the measure it is verified in. */
-export function CandidateRail({ row, siteId, timeZone, canManage, problem, onOpenMeasure, onAnalysis }: {
+export function CandidateRail({ row, siteId, timeZone, onOpenMeasure, onAnalysis }: {
   readonly row: CandidateRow;
   readonly siteId: string;
   readonly timeZone: string;
-  readonly canManage: boolean;
-  /** Why the page could not make the executed candidate a measure, when it could not. */
-  readonly problem: string | undefined;
   readonly onOpenMeasure: (measureId: string) => void;
   readonly onAnalysis: () => void;
 }) {
   return (
     <Panel aria-label="选中的候选">
-      <PanelHeader title={<span className="block max-w-60 truncate" title={row.title}>{row.title}</span>} />
-      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, state: row.state, canManage })} timeZone={timeZone} />
-      {problem ? (
-        <p role="alert" className="border-t border-divider px-4 py-3 text-xs text-destructive-text">没能自动开始核实：{problem}</p>
-      ) : null}
+      <PanelHeader title={<span className="block max-w-60 truncate" title={row.title}>{row.title}</span>} caption={row.subtitle} wrap={Boolean(row.subtitle)} />
+      <StepList steps={candidateSteps({ proposedAt: row.proposedAt, source: row.origin, state: row.state })} timeZone={timeZone} />
       <div className="flex flex-col items-start gap-2 border-t border-divider px-4 py-3 text-sm">
         <span className="text-xs font-medium text-muted-foreground">依据</span>
         {row.source === 'supply' ? (
@@ -114,6 +99,42 @@ export function CandidateRail({ row, siteId, timeZone, canManage, problem, onOpe
           <Button size="sm" variant="outline" onClick={() => onOpenMeasure(row.state.measureId!)}>{row.state.merged ? '查看正在核实的措施' : '查看措施'}<ChevronRight data-icon="inline-end" /></Button>
         ) : null}
       </div>
+    </Panel>
+  );
+}
+
+/** Four headline numbers rendered inside the 候选建议 tab below the stage tabs. */
+export function CandidatesMetricsStrip({ metrics }: { readonly metrics: readonly BigNumber[] }) {
+  const sizes = planBigNumberSizes(metrics);
+  const lastRowStart = metrics.length - (metrics.length % 2 || 2);
+  return (
+    <Panel data-slot="page-metrics" className="grid grid-cols-2 divide-x divide-divider @xl/main:grid-flow-col @xl/main:auto-cols-fr @xl/main:grid-cols-none">
+      {metrics.map((metric, index) => {
+        const size = sizes[index] ?? 'md';
+        const unit = formatTelemetryUnit(metric.unit);
+        return (
+          <div
+            key={metric.key}
+            data-size={size}
+            className={cn(
+              'flex min-w-0 flex-col gap-1 border-divider px-4 py-3 @max-xl/main:even:border-r-0',
+              index < lastRowStart && '@max-xl/main:border-b',
+            )}
+          >
+            <span className="truncate text-xs font-medium text-muted-foreground">{metric.label}</span>
+            <span className={cn('inline-flex items-baseline gap-1.5 font-semibold tabular-nums', size === 'lg' ? 'text-metric-lg' : 'text-metric-md', metric.severity ? 'text-warning-text' : 'text-foreground')}>
+              {metric.severity ? <SeverityMark level={metric.severity} className="self-center" /> : null}
+              {metric.value ?? '—'}
+              {metric.value !== null && unit ? <span className="text-xs font-medium tracking-normal text-subtle-foreground">{unit}</span> : null}
+            </span>
+            {metric.value === null && metric.missingReason ? (
+              <span className="truncate text-xs text-muted-foreground">{metric.missingReason}</span>
+            ) : metric.compare ? (
+              <span className="min-w-0 text-xs text-muted-foreground">{metric.compare}</span>
+            ) : null}
+          </div>
+        );
+      })}
     </Panel>
   );
 }

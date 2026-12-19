@@ -97,7 +97,7 @@ export function AlarmRuleRevisionsSheet({
             <span>规则版本记录</span>
           </SheetTitle>
           <SheetDescription>
-            每次热发布、文件同步或版本回滚均生成不可变规则快照。回滚操作支持按版本号无损恢复并保留未改动规则状态。
+            每次热发布、文件同步或版本回滚均生成只读规则快照。回滚操作支持按版本号无损恢复并保留未改动规则状态。
           </SheetDescription>
         </SheetHeader>
 

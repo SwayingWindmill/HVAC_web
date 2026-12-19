@@ -4,9 +4,11 @@ import { Link } from '@tanstack/react-router';
 import { AlertCircle, CircleCheck, Lock } from 'lucide-react';
 import type { SiteAssetModel } from '@/api/generated/platformGateway.gen';
 import { Panel, PanelHeader } from '@/blocks/panel';
+import { classifyFreshness, freshnessTickMs } from '@/components/hvac/data-freshness-model';
 import { SeverityMark } from '@/components/severity-mark';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useNow } from '@/hooks/use-now';
 import { alarmHistoryQuery } from '@/features/alarms/alarm-api';
 import { operationLabel, SEVERITY_LABELS, SEVERITY_LEVEL } from '@/features/alarms/alarm-presentation';
 import { siteCommandsQuery } from '@/features/control/command-api';
@@ -30,15 +32,18 @@ interface PlantEvent {
 }
 
 /** Today at the plant, newest first: alarms, commands and devices whose data stopped. */
-export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, timeZone, assetModel, canListAlarms, onInspect }: {
+export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, timeZone, assetModel, canListAlarms, refreshIntervalMs = 30_000, onInspect }: {
   readonly plant: PlantView;
   readonly siteId: string;
   readonly myId: string;
   readonly timeZone: string;
   readonly assetModel: (Parameters<typeof controlTargets>[0] & Pick<SiteAssetModel, 'assets'>) | undefined;
   readonly canListAlarms: boolean;
+  readonly refreshIntervalMs?: number;
   readonly onInspect: (deviceId: string) => void;
 }) {
+  const now = useNow(freshnessTickMs(refreshIntervalMs));
+  const freshness = classifyFreshness(plant.latestSampleAt, now, refreshIntervalMs);
   const alarms = useQuery({ ...alarmHistoryQuery(siteId), enabled: canListAlarms });
   const commands = useQuery(siteCommandsQuery(siteId));
   const controlState = useQuery(siteControlStateQuery(siteId));
@@ -125,6 +130,7 @@ export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, ti
     ].sort((left, right) => sortTs(right.at) - sortTs(left.at)).slice(0, 7);
   }, [alarms.data, assetModel, canListAlarms, commands.data, controlState.data, deviceNamesKey, labels, modeState, myId, staleKey, timeZone]);
 
+  const hasStaleDevices = Boolean(staleKey);
   const pending = (canListAlarms && alarms.isPending) || commands.isPending;
   const hasError = (canListAlarms && alarms.isError) || commands.isError;
   return (
@@ -138,9 +144,25 @@ export const RecentEvents = memo(function RecentEvents({ plant, siteId, myId, ti
         </div>
       ) : events.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-          <CircleCheck className="size-5 text-success" aria-hidden="true" />
-          <p className="text-sm font-semibold">今天没有告警、指令和控制变更</p>
-          <p className="text-xs text-muted-foreground">设备数据均为最新</p>
+          {freshness.state === 'fresh' && !hasStaleDevices ? (
+            <>
+              <CircleCheck className="size-5 text-success" aria-hidden="true" />
+              <p className="text-sm font-semibold">今天没有告警、指令和控制变更</p>
+              <p className="text-xs text-muted-foreground">设备数据均为最新</p>
+            </>
+          ) : freshness.state === 'stale' || hasStaleDevices ? (
+            <>
+              <AlertCircle className="size-5 text-warning-text" aria-hidden="true" />
+              <p className="text-sm font-semibold">今天没有告警、指令和控制变更</p>
+              <p className="text-xs text-warning-text">当前读数已过期，请检查现场网关通信</p>
+            </>
+          ) : (
+            <>
+              <AlertCircle className="size-5 text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm font-semibold">今天没有告警、指令和控制变更</p>
+              <p className="text-xs text-muted-foreground">尚未收到设备读数</p>
+            </>
+          )}
         </div>
       ) : (
         <ul className="flex flex-col py-1">

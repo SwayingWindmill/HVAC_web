@@ -20,7 +20,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { PlantReading } from '@/features/operations/realtime/plant-model';
 import { formatDecimal } from '@/lib/operator-format';
-import { CommandRequestError, commandKeys, createCommand, type Command } from '../command-api';
+import { CommandRequestError, commandKeys, createCommand, type CandidateCitation, type Command } from '../command-api';
 import { APPROVAL_LABEL } from '../command-presentation';
 import { stepUpErrorPresentation, type StepUpErrorPresentation } from '../control-errors';
 import type { ControlTarget } from '../control-model';
@@ -43,6 +43,7 @@ export interface PendingCommand {
   /** A stop or start the operator must confirm with the site first; the submit stays disabled until ticked. */
   readonly acknowledgement?: string;
   readonly submitLabel?: string;
+  readonly candidateCitation?: CandidateCitation;
 }
 
 export const CODE_PATTERN = /^\d{6}$/;
@@ -125,7 +126,13 @@ export function useSubmitCommand(siteId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ pending, verificationCode }: { readonly pending: PendingCommand; readonly verificationCode?: string }) =>
-      createCommand({ assetId: pending.target.assetId, commandPointId: pending.pointId, parameters: pending.parameters, verificationCode }, csrfToken),
+      createCommand({
+        assetId: pending.target.assetId,
+        commandPointId: pending.pointId,
+        parameters: pending.parameters,
+        verificationCode,
+        ...(pending.candidateCitation ? { candidateCitation: pending.candidateCitation } : {}),
+      }, csrfToken),
     onSuccess: (command: Command) => {
       notifySuccess(command.status === 'AWAITING_APPROVAL' ? `已提交，${APPROVAL_LABEL[command.approvalPolicy]}后下发` : '已提交，正在下发');
       void queryClient.invalidateQueries({ queryKey: commandKeys.site(siteId) });

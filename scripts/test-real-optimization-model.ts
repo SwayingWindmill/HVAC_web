@@ -322,6 +322,47 @@ test('off-hours whole-chiller stops come first, and the schedule windows read as
   assert.deepEqual(view.paused.map((item) => [item.name, item.why]), [['辅机停机', '今天在运行计划的检修窗口内，停机建议已暂停']]);
 });
 
+test('pre-close coast stop sorts after off-hours, surfaces coast facts, and translates blockers cleanly', () => {
+  const view = stagingView({
+    tenantId: '018f3d00-0000-7000-8000-000000000001',
+    siteId: '018f3e00-1000-7000-8000-000000000001',
+    evaluatedAt: '2026-11-19T12:35:00Z',
+    confirmationMode: 'MANUAL_CONFIRM',
+    siteControlMode: 'REMOTE_AUTO',
+    recommendations: [
+      {
+        id: 'r-stage', kind: 'CHILLER_STAGE_DOWN', confirmationMode: 'MANUAL_CONFIRM', requiresSupervisorReview: true, requiresTotp: false,
+        suggestedCapability: 'STOP_UNIT_SEQUENCE', targetAssetId: 'a-chiller-b', targetAssetType: 'CHILLER',
+        predictedPowerSavingKW: 45, estimatedHourlySavingKWh: 45, estimatedShiftSavingKWh: 360, shiftHours: 8,
+        rationale: 'stage down', preconditions: [],
+      },
+      {
+        id: 'r-coast', kind: 'PRE_CLOSE_COAST_STOP', confirmationMode: 'MANUAL_CONFIRM', requiresSupervisorReview: true, requiresTotp: false,
+        suggestedCapability: 'STOP', targetAssetId: 'a-chiller-a', targetAssetType: 'CHILLER',
+        predictedPowerSavingKW: 64, estimatedHourlySavingKWh: 64, estimatedShiftSavingKWh: 26.67, shiftHours: 0.4167,
+        coastMinutes: 25, projectedCloseZoneTempC: 24.6, zoneTempMaxC: 26,
+        rationale: 'coast stop', preconditions: [],
+      },
+    ],
+    diagnostics: [
+      { scope: 'PRE_CLOSE_COAST_STOP', status: 'NO_OP', reason: 'OUTSIDE_COAST_WINDOW', detail: '' },
+      { scope: 'PRE_CLOSE_COAST_STOP', status: 'SUPPRESSED', reason: 'ZONE_TEMP_COAST_MARGIN_INSUFFICIENT', detail: '' },
+      { scope: 'PRE_CLOSE_COAST_STOP', status: 'SUPPRESSED', reason: 'NO_RUNNING_CHWP', detail: '' },
+      { scope: 'PRE_CLOSE_COAST_STOP', assetId: 'a-chiller-a', status: 'SUPPRESSED', reason: 'CHILLER_ONLY_STOP_UNAVAILABLE', detail: '' },
+    ],
+  }, (assetId) => (assetId === 'a-chiller-a' ? 'A 机组' : 'B 机组'));
+  assert.deepEqual(view.cards.map((item) => item.id), ['r-coast', 'r-stage']);
+  assert.equal(view.cards[0].coastMinutes, 25);
+  assert.equal(view.cards[0].projectedCloseZoneTempC, 24.6);
+  assert.deepEqual(view.paused.map((item) => [item.name, item.why]), [
+    ['收市余冷停机', '按当前室内温度和温升趋势推算，打烊前可能偏热，暂不提前停机'],
+    ['收市余冷停机', '没有运行中的冷冻水泵，无法利用管网余冷循环，暂不提前停机'],
+    ['A 机组', '这台冷机只登记了会连带停泵的一键停机指令，暂不建议收市余冷停机'],
+  ]);
+  assert.equal(stagingReason('ZONE_TEMP_STALE'), '室内温度探头读数已过期，暂不提前停机');
+  assert.equal(stagingReason('CHILLER_ONLY_STOP_UNAVAILABLE').includes('_'), false);
+});
+
 test('#861 readiness summary handles NOT_SCHEDULED with NOT_CALIBRATED and PENDING reasons as well as CALIBRATED with null firedAt', () => {
   const unready = {
     trigger: null,

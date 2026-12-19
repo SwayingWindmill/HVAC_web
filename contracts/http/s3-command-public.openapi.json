@@ -367,6 +367,46 @@
             "type": "string",
             "pattern": "^[0-9]{6}$",
             "description": "6-digit TOTP step-up verification code required for HIGH and CRITICAL Commands."
+          },
+          "candidateCitation": {
+            "$ref": "#/components/schemas/CandidateCitation"
+          }
+        }
+      },
+      "CandidateCitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "referenceId", "name", "kind"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["SUPPLY_SETPOINT", "AUXILIARY_TARGET", "STAGING_STOP", "AUTO_CONTROL", "DEMAND_SHAVING"]
+          },
+          "referenceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["SETPOINT_RESET", "CONTROL_SEQUENCE", "EQUIPMENT_RETROFIT", "OPERATING_SCHEDULE", "OTHER"]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "boundaryDeviceId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

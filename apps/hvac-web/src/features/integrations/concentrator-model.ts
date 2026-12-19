@@ -375,7 +375,7 @@ export function describeConcentratorError(
       case 'CONCENTRATOR_REQUEST_INVALID':
         return '请求参数或 EID 槽位格式无效，请检查从站地址、数值范围与变更原因后重试';
       case 'CREDENTIAL_FORBIDDEN':
-        return '当前账号缺少设备读取或集中器下发权限（需要 device.read / device.write）';
+        return '当前账号无权读取集中器或修改参数映射，请联系管理员分配相应权限';
       case 'GATEWAY_NOT_FOUND':
         return '未找到所选现场网关，请确认网关登记状态';
       case 'GATEWAY_REVOKED':
@@ -392,7 +392,7 @@ export function describeConcentratorError(
         break;
     }
     if (error.problem.status === 403) {
-      return '当前账号缺少设备读取或集中器下发权限（需要 device.read / device.write）';
+      return '当前账号无权读取集中器或修改参数映射，请联系管理员分配相应权限';
     }
     if (error.problem.status === 404) {
       return '未找到所选现场网关，请确认网关登记状态';

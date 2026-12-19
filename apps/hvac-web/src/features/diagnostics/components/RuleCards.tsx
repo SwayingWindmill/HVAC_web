@@ -168,7 +168,7 @@ export function LowDeltaTCard({ revision, revisionPending, live, history, recent
           <span>本次诊断：{outcomeSentence(outcome)}</span>
         </p>
       ) : null}
-      footer={<>近 24 小时{below === null ? '' : below === 0 ? ' · 未低于阈值' : ` · 低于阈值 ${durationLabel(below)}`} · {recentFindings} 条结论</>}
+      footer={<>近 24 小时{below === null ? '' : below === 0 ? (recentFindings > 0 ? '' : ' · 未低于阈值') : ` · 低于阈值 ${durationLabel(below)}`} · {recentFindings} 条结论</>}
       footerEnd={(
         <>
           <span className="truncate">
@@ -200,10 +200,11 @@ export function MeterImbalanceCard({ days, latest, latestDay, assetName }: {
       title={METER_IMBALANCE_RULE.title.replace('偏大', '')}
       state={state}
       off="偏大"
+      unknown="暂无记录"
       action={<span className="text-xs text-muted-foreground">每天核对一次</span>}
       value={latest ? formatDecimal(latest.observedValue, 1) : null}
       unit={latest?.valueUnit ?? '%'}
-      caption={latest ? `${latestDay} 差额 · 允许 ${formatDecimal(latest.thresholdValue, 0)}${latest.valueUnit}` : `近 7 天未超出 · 允许 ${METER_IMBALANCE_RULE.designValue}%`}
+      caption={latest ? `${latestDay} 差额 · 允许 ${formatDecimal(latest.thresholdValue, 0)}${latest.valueUnit}` : `近 7 天暂无超额记录 · 允许 ${METER_IMBALANCE_RULE.designValue}%`}
       chart={(
         <ol className="grid size-full grid-cols-7 items-end gap-1.5" aria-label="近 7 天每天的核对结果">
           {days.map((day) => (

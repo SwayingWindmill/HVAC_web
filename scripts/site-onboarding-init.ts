@@ -1,11 +1,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import {
+  generateArchetypeSiteScaffold,
+  isArchetypeMeterTopology,
+  type ArchetypeMeterTopology,
+} from './lib/site-onboarding-archetypes.ts';
 import { checkSiteFile, type OnboardingProfile } from './site-onboarding.mjs';
 
 export interface SiteScaffoldOptions {
   readonly code: string;
   readonly name: string;
   readonly prefix: string;
+  readonly archetype?: string;
+  readonly meterTopology?: ArchetypeMeterTopology;
   readonly tenantId?: string;
   readonly timezone?: string;
   readonly chillers?: number;
@@ -38,6 +45,29 @@ function assertPositiveInt(value: number, label: string, min: number, max: numbe
 
 /** Generate a validated site.json (with templates + buildingPlan), edge-plant.json, and alarm-rules.json. */
 export function generateSiteBundle(options: SiteScaffoldOptions): GeneratedSiteBundle {
+  if (options.archetype) {
+    const bundle = generateArchetypeSiteScaffold({
+      archetype: options.archetype,
+      code: options.code,
+      name: options.name,
+      prefix: options.prefix,
+      meterTopology: options.meterTopology,
+      tenantId: options.tenantId,
+      timezone: options.timezone,
+      chillers: options.chillers,
+      chwp: options.chwp,
+      cwp: options.cwp,
+      towers: options.towers,
+      floors: options.floors,
+      width: options.width,
+      depth: options.depth,
+    });
+    const problems = checkSiteFile(bundle.site, bundle.alarmRules);
+    if (problems.length > 0) {
+      throw new Error(`generated invalid archetype site bundle:\n${problems.join('\n')}`);
+    }
+    return bundle;
+  }
   const code = options.code.trim();
   const name = options.name.trim();
   const prefix = options.prefix.trim().toLowerCase();
@@ -415,8 +445,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const name = String(args.name ?? '');
   const prefix = String(args.prefix ?? '');
   if (!code || !name || !prefix) {
-    console.error('usage: node --experimental-strip-types scripts/site-onboarding-init.ts --code=<code> --name=<name> --prefix=<8-hex> [--chillers=2] [--floors=2] [--dry-run]');
+    console.error('usage: node --experimental-strip-types scripts/site-onboarding-init.ts --code=<code> --name=<name> --prefix=<8-hex> [--archetype=<key>] [--meter-topology=<mode>] [--chillers=2] [--floors=2] [--dry-run]');
     process.exit(1);
+  }
+  const rawMeterTopology = args['meter-topology'];
+  let meterTopology: ArchetypeMeterTopology | undefined;
+  if (rawMeterTopology !== undefined) {
+    if (!isArchetypeMeterTopology(rawMeterTopology)) {
+      console.error(
+        `error: --meter-topology must be sum-of-sub-meters, dedicated-main-meter, or feeder-combined-aux, got ${String(rawMeterTopology)}`,
+      );
+      process.exit(1);
+    }
+    meterTopology = rawMeterTopology;
   }
   const outDir = resolve(String(args.out ?? 'deploy/sites'));
   const force = Boolean(args.force);
@@ -436,6 +477,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     code,
     name,
     prefix,
+    archetype: typeof args.archetype === 'string' ? args.archetype : undefined,
+    meterTopology,
     tenantId: typeof args.tenant === 'string' ? args.tenant : undefined,
     timezone: typeof args.timezone === 'string' ? args.timezone : undefined,
     chillers: typeof args.chillers === 'string' ? Number(args.chillers) : undefined,

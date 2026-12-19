@@ -12,7 +12,7 @@ import {
   isSingleLoopCombined,
   orderHydraulicChain,
 } from '../control-gates';
-import { deviceInlineReadings, unitActivePower, type ControlTarget } from '../control-model';
+import { deviceInlineReadings, resolveUnitPower, type ControlTarget } from '../control-model';
 import {
   DEVICE_PRIORITY_TIER_LABEL,
   LOCK_PRESENTATION,
@@ -110,7 +110,7 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
     <div className="flex min-w-0 flex-1 flex-col divide-y divide-border">
       <div className="hidden grid-cols-[112px_88px_minmax(0,1fr)_128px] gap-2 bg-muted/55 px-4 py-2 text-[11px] font-medium text-muted-foreground @xl/canvas:grid @3xl/canvas:grid-cols-[118px_86px_minmax(0,1fr)_134px] @3xl/canvas:gap-2">
         <span>机组与状态</span>
-        <span>机组电表</span>
+        <span>机组功率</span>
         <span>水路设备（点击在右侧细控）</span>
         <span className="text-right">机组级调度</span>
       </div>
@@ -126,9 +126,7 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
         const chainTargets = orderHydraulicChain(unit, combinedSingle ? shared.others : []);
         const device = shared.devices.get(unit.chiller.deviceId);
         const status = device ? deviceStatus(device) : null;
-        const power = unitActivePower(
-          unit.powerMeterDeviceId ? shared.devices.get(unit.powerMeterDeviceId) : undefined,
-        );
+        const power = resolveUnitPower(unit, shared.devices);
         const {
           startSeq,
           stopSeq,
@@ -176,10 +174,11 @@ export function PlantSwissTable({ shared }: { readonly shared: CanvasSharedProps
             </div>
 
             <div className="text-xs">
-              {power && power.numeric !== null ? (
+              {power ? (
                 <span className="inline-flex items-baseline gap-1 font-semibold tabular-nums">
-                  {formatDecimal(power.numeric, 1)} kW
-                  {power.lowConfidence ? <LowConfidenceBadge /> : null}
+                  <span className="font-normal text-muted-foreground">{power.source === 'meter' ? '电表' : '功率'}</span>
+                  {formatDecimal(power.kw, 1)} kW
+                  {power.reading.lowConfidence ? <LowConfidenceBadge /> : null}
                 </span>
               ) : (
                 <span className="text-muted-foreground">暂无读数</span>
