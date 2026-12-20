@@ -1,7 +1,9 @@
 package fdd
 
 import (
+	"compress/gzip"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -191,5 +193,108 @@ func TestClickHouseEvidenceListRecentMeterBalanceSitesValidationAndErrors(t *tes
 	}
 	if _, err := evidence.ListRecentMeterBalanceSites(t.Context(), from, to); err == nil {
 		t.Fatal("expected error for invalid UUID in ClickHouse response")
+	}
+}
+
+func TestClickHouseEvidenceWindowSamplesStreamsOver8MiB(t *testing.T) {
+	// One row mirrors ClickHouse JSONEachRow output (~239 bytes); 40,000 rows exceed 8 MiB uncompressed.
+	const rowCount = 40000
+	const sampleLine = `{"device":"01a14000-4000-7000-8000-000000000009","key":"supply_water_temperature","minute":"2026-10-16T00:05:00Z","observation":"01a14206-c90f-71ce-ba24-f9861e2cfaf9","kind":"TELEMETRY","type":"NUMBER","unit_code":"Cel","sample_quality":"GOOD","number":6.5,"text":null}` + "\n"
+	if int64(len(sampleLine)*rowCount) <= maximumEvidenceResponseBytes {
+		t.Fatalf("fixture size %d must exceed %d", len(sampleLine)*rowCount, maximumEvidenceResponseBytes)
+	}
+
+	for _, tc := range []struct {
+		name string
+		gzip bool
+	}{
+		{name: "plain", gzip: false},
+		{name: "gzip", gzip: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotCompressQuery string
+			var gotAcceptEncoding string
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				gotCompressQuery = request.URL.Query().Get("enable_http_compression")
+				gotAcceptEncoding = request.Header.Get("Accept-Encoding")
+				var out io.Writer = writer
+				var gz *gzip.Writer
+				if tc.gzip {
+					writer.Header().Set("Content-Encoding", "gzip")
+					gz, _ = gzip.NewWriterLevel(writer, gzip.BestSpeed)
+					out = gz
+				}
+				for i := 0; i < rowCount; i++ {
+					if _, err := io.WriteString(out, sampleLine); err != nil {
+						return
+					}
+				}
+				if gz != nil {
+					_ = gz.Close()
+				}
+			}))
+			defer server.Close()
+
+			evidence, err := NewClickHouseEvidence(server.URL, "fdd_service_reader", "", server.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			to := time.Date(2026, 10, 16, 0, 30, 0, 0, time.UTC)
+			query := WindowQuery{
+				TenantID:      songyaxuanTenant,
+				SiteID:        songyaxuanSite,
+				LoopDeviceID:  songyaxuanLoop,
+				GateDeviceIDs: songyaxuanTopology().DeviceIDs(),
+				From:          to.Add(-24 * time.Hour),
+				To:            to,
+			}
+			samples, err := evidence.WindowSamples(t.Context(), query)
+			if err != nil {
+				t.Fatalf("WindowSamples failed on >8 MiB %s stream: %v", tc.name, err)
+			}
+			if gotCompressQuery != "1" || gotAcceptEncoding != "gzip" {
+				t.Fatalf("OpenStream compression headers missing: enable_http_compression=%q Accept-Encoding=%q", gotCompressQuery, gotAcceptEncoding)
+			}
+			if len(samples) != rowCount {
+				t.Fatalf("decoded %d samples, want %d", len(samples), rowCount)
+			}
+			first, last := samples[0], samples[len(samples)-1]
+			if first.DeviceID != "01a14000-4000-7000-8000-000000000009" || !first.HasNumber || first.Number != 6.5 || last.Unit != "Cel" {
+				t.Fatalf("unexpected decoded boundary samples: first=%#v last=%#v", first, last)
+			}
+		})
+	}
+}
+
+func TestClickHouseEvidenceWindowSamplesNon200Status(t *testing.T) {
+	for _, status := range []int{http.StatusNoContent, http.StatusInternalServerError} {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(status)
+			if status != http.StatusNoContent {
+				_, _ = io.WriteString(writer, "SECRET_CLICKHOUSE_DETAIL")
+			}
+		}))
+		evidence, err := NewClickHouseEvidence(server.URL, "fdd_service_reader", "", server.Client())
+		if err != nil {
+			server.Close()
+			t.Fatal(err)
+		}
+		to := time.Date(2026, 10, 16, 0, 30, 0, 0, time.UTC)
+		query := WindowQuery{
+			TenantID:     songyaxuanTenant,
+			SiteID:       songyaxuanSite,
+			LoopDeviceID: songyaxuanLoop,
+			From:         to.Add(-25 * time.Minute),
+			To:           to,
+		}
+		_, err = evidence.WindowSamples(t.Context(), query)
+		server.Close()
+		if err == nil {
+			t.Fatalf("status %d: expected error", status)
+		}
+		wantErr := fmt.Sprintf("query FDD evidence: ClickHouse status %d", status)
+		if err.Error() != wantErr || strings.Contains(err.Error(), "SECRET_CLICKHOUSE_DETAIL") {
+			t.Fatalf("status %d: got error %q, want %q", status, err.Error(), wantErr)
+		}
 	}
 }

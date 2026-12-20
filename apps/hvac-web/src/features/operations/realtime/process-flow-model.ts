@@ -29,10 +29,46 @@ export function plantEquipmentStatus(
 
 export interface FlowTile {
   readonly deviceId: string;
+  readonly assetId?: string | null;
+  readonly memberDeviceIds?: readonly string[];
   readonly name: string;
   readonly status: EquipmentStatus;
   /** "CWP-03，故障" — the tile's accessible name. */
   readonly label: string;
+}
+
+/** Resolve a schematic tile's control target across primary device ID, member device IDs, and shared Asset ID. */
+export function resolveTargetForTile<T>(
+  tile: Pick<FlowTile, 'deviceId' | 'assetId' | 'memberDeviceIds'>,
+  targetByDeviceId: ReadonlyMap<string, T>,
+  targetByAssetId: ReadonlyMap<string, T>,
+): T | undefined {
+  const direct = targetByDeviceId.get(tile.deviceId);
+  if (direct !== undefined) return direct;
+  if (tile.memberDeviceIds) {
+    for (const memberId of tile.memberDeviceIds) {
+      const match = targetByDeviceId.get(memberId);
+      if (match !== undefined) return match;
+    }
+  }
+  if (tile.assetId) {
+    return targetByAssetId.get(tile.assetId);
+  }
+  return undefined;
+}
+
+/** Collect every device ID and non-null Asset ID represented by drawn schematic nodes. */
+export function collectDrawnNodeIds(
+  nodes: readonly { readonly device: Pick<PlantUnit, 'deviceId' | 'assetId'> & { readonly deviceIds?: readonly string[] } }[],
+): { readonly drawnDeviceIds: ReadonlySet<string>; readonly drawnAssetIds: ReadonlySet<string> } {
+  const drawnDeviceIds = new Set<string>();
+  const drawnAssetIds = new Set<string>();
+  for (const { device } of nodes) {
+    const members = device.deviceIds && device.deviceIds.length > 0 ? device.deviceIds : [device.deviceId];
+    for (const id of members) drawnDeviceIds.add(id);
+    if (device.assetId !== null) drawnAssetIds.add(device.assetId);
+  }
+  return { drawnDeviceIds, drawnAssetIds };
 }
 
 export type FlowNoteTone = 'neutral' | 'fault' | 'muted';
@@ -58,12 +94,20 @@ export function flowGroup(
   commandingDeviceIds?: ReadonlySet<string>,
 ): FlowGroup {
   const tiles = nodes.map(({ device }) => {
+    const memberDeviceIds = device.deviceIds && device.deviceIds.length > 0 ? device.deviceIds : [device.deviceId];
     const status = plantEquipmentStatus(
       device,
       device.assetId !== null && lockedAssetIds.has(device.assetId),
-      commandingDeviceIds?.has(device.deviceId) ?? false,
+      commandingDeviceIds ? memberDeviceIds.some((id) => commandingDeviceIds.has(id)) : false,
     );
-    return { deviceId: device.deviceId, name: device.name, status, label: `${device.name}，${EQUIPMENT_STATE_LABELS[status.state]}` };
+    return {
+      deviceId: device.deviceId,
+      assetId: device.assetId,
+      memberDeviceIds,
+      name: device.name,
+      status,
+      label: `${device.name}，${EQUIPMENT_STATE_LABELS[status.state]}`,
+    };
   });
   const running = nodes.filter((node) => isRunning(node.device)).length;
   const fault = nodes.find((node) => node.device.connection !== 'OFFLINE' && node.device.runState === 'FAULT');

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -19,8 +20,11 @@ import (
 	"github.com/quanlaihe/hvac-web/libs/clickhousehttp"
 )
 
-// A day's window of a loop and a dozen gate devices is about 17k rows of ~300 bytes.
+// Bounded response size for small hourly/distinct ClickHouse queries; WindowSamples streams rows.
 const maximumEvidenceResponseBytes = int64(8 << 20)
+
+// Defensive cap for streamed WindowSamples rows to bound memory usage.
+const maxEvidenceSampleRows = 500000
 
 var telemetryKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,128}$`)
 
@@ -81,6 +85,9 @@ func (evidence *ClickHouseEvidence) CloseIdleConnections() {
 // WindowSamples reads each device's last authoritative observation of each key per minute: either
 // the explicit (device_id, telemetry_key) pairs resolved from SiteTwin, or the default loop/gate keys.
 func (evidence *ClickHouseEvidence) WindowSamples(ctx context.Context, query WindowQuery) ([]Sample, error) {
+	if evidence == nil || evidence.ch == nil {
+		return nil, errors.New("FDD ClickHouse reader is not initialized")
+	}
 	if !uuidPattern.MatchString(query.TenantID) || !uuidPattern.MatchString(query.SiteID) {
 		return nil, errors.New("FDD evidence scope must be UUIDs")
 	}
@@ -132,11 +139,19 @@ GROUP BY device_id,telemetry_key,toStartOfMinute(sampled_at)
 ORDER BY minute,device,key
 FORMAT JSONEachRow`, latest, query.TenantID, query.SiteID, scope,
 		query.From.UTC().Format(time.RFC3339Nano), query.To.UTC().Format(time.RFC3339Nano))
-	body, err := evidence.query(ctx, sql)
+	stream, err := evidence.ch.OpenStream(ctx, clickhousehttp.StreamRequest{
+		SQL:             sql,
+		RequireStatusOK: true,
+	})
 	if err != nil {
-		return nil, err
+		var statusErr *clickhousehttp.StatusError
+		if errors.As(err, &statusErr) {
+			return nil, fmt.Errorf("query FDD evidence: ClickHouse status %d", statusErr.StatusCode)
+		}
+		return nil, fmt.Errorf("query FDD evidence: %w", err)
 	}
-	return decodeSamples(body)
+	defer func() { _ = stream.Close() }()
+	return decodeSamplesReader(stream)
 }
 
 // MeterBalanceHours reads hourly main-vs-submeter balance rows for a Site window from ClickHouse.
@@ -289,11 +304,19 @@ func decodeMeterBalanceHours(body []byte) ([]MeterBalanceHour, error) {
 
 // decodeSamples reads WindowSamples' JSONEachRow rows; replay fixtures are the same rows.
 func decodeSamples(body []byte) ([]Sample, error) {
+	return decodeSamplesReader(bytes.NewReader(body))
+}
+
+func decodeSamplesReader(r io.Reader) ([]Sample, error) {
 	var samples []Sample
-	scanner := bufio.NewScanner(bytes.NewReader(body))
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	for scanner.Scan() {
 		if len(bytes.TrimSpace(scanner.Bytes())) == 0 {
 			continue
+		}
+		if len(samples) >= maxEvidenceSampleRows {
+			return nil, fmt.Errorf("decode FDD evidence: row count exceeds %d", maxEvidenceSampleRows)
 		}
 		var row struct {
 			Device      string   `json:"device"`
@@ -323,7 +346,10 @@ func decodeSamples(body []byte) ([]Sample, error) {
 		}
 		samples = append(samples, sample)
 	}
-	return samples, scanner.Err()
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("decode FDD evidence: %w", err)
+	}
+	return samples, nil
 }
 
 func buildPointScope(points []PointRef) (string, error) {

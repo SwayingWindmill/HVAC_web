@@ -7,7 +7,7 @@ import { PlantFlowCanvas, type PlantFlowOverlay } from '@/features/operations/re
 import { deviceStatus, LowConfidenceBadge, ReadingValue } from '@/features/operations/realtime/device-presentation';
 import type { HydraulicSchematicModel } from '@/features/operations/realtime/hydraulic-schematic-model';
 import type { PlantDevice } from '@/features/operations/realtime/plant-model';
-import { plantEquipmentStatus, type FlowTile } from '@/features/operations/realtime/process-flow-model';
+import { collectDrawnNodeIds, plantEquipmentStatus, resolveTargetForTile, type FlowTile } from '@/features/operations/realtime/process-flow-model';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
 import type { Command } from '../command-api';
@@ -309,12 +309,17 @@ const DRAWN_CATEGORIES = ['towers', 'coolingPumps', 'chillers', 'chilledPumps'] 
 export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedProps }) {
   const combinedSingle = isSingleLoopCombined(shared.units, shared.others);
   const targetByDeviceId = useMemo(() => new Map(shared.targets.map((target) => [target.deviceId, target])), [shared.targets]);
+  const targetByAssetId = useMemo(() => new Map(shared.targets.map((target) => [target.assetId, target])), [shared.targets]);
   const lockedAssetIds = useMemo(() => new Set(shared.locks.keys()), [shared.locks]);
   // Both are read off the same gate evaluation the faceplate uses, once per controlled device.
   const abnormalDeviceIds = new Set<string>();
+  const abnormalAssetIds = new Set<string>();
   const commandingDeviceIds = new Set<string>();
   for (const target of shared.targets) {
-    if (targetHasAbnormality(target, shared)) abnormalDeviceIds.add(target.deviceId);
+    if (targetHasAbnormality(target, shared)) {
+      abnormalDeviceIds.add(target.deviceId);
+      abnormalAssetIds.add(target.assetId);
+    }
     const gates = evaluateDeviceGates({
       ...shared,
       target,
@@ -324,25 +329,67 @@ export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedP
     });
     if (gates.openCommand) commandingDeviceIds.add(target.deviceId);
   }
-  const drawnDeviceIds = useMemo(
-    () => new Set(DRAWN_CATEGORIES.flatMap((category) => shared.hydraulic[category].map((node) => node.device.deviceId))),
+  const drawnNodes = useMemo(
+    () => DRAWN_CATEGORIES.flatMap((category) => shared.hydraulic[category]),
     [shared.hydraulic],
   );
+  const { drawnDeviceIds, drawnAssetIds, drawnTileByDeviceId } = useMemo(() => {
+    const ids = collectDrawnNodeIds(drawnNodes);
+    const tileByDeviceId = new Map<string, Pick<FlowTile, 'deviceId' | 'assetId' | 'memberDeviceIds'>>();
+    for (const { device } of drawnNodes) {
+      const members = device.deviceIds && device.deviceIds.length > 0 ? device.deviceIds : [device.deviceId];
+      const ref = { deviceId: device.deviceId, assetId: device.assetId, memberDeviceIds: members };
+      tileByDeviceId.set(device.deviceId, ref);
+      for (const id of members) {
+        if (!tileByDeviceId.has(id)) tileByDeviceId.set(id, ref);
+      }
+    }
+    return { ...ids, drawnTileByDeviceId: tileByDeviceId };
+  }, [drawnNodes]);
+
+  const resolveTargetForDeviceId = (deviceId: string): ControlTarget | undefined => {
+    const tile = drawnTileByDeviceId.get(deviceId);
+    if (tile) return resolveTargetForTile(tile, targetByDeviceId, targetByAssetId);
+    const zone = shared.hydraulic.zones.find(
+      (node) => node.device.deviceId === deviceId || node.device.deviceIds.includes(deviceId),
+    );
+    if (zone) {
+      return resolveTargetForTile(
+        { deviceId: zone.device.deviceId, assetId: zone.device.assetId, memberDeviceIds: zone.device.deviceIds },
+        targetByDeviceId,
+        targetByAssetId,
+      );
+    }
+    return targetByDeviceId.get(deviceId);
+  };
 
   const visibleUnits = shared.units.filter((unit) =>
     shared.filterMode === 'all' || unitHasAbnormality(unit, combinedSingle ? shared.others : [], shared));
-  const undrawn = shared.targets.filter((target) =>
-    !drawnDeviceIds.has(target.deviceId) && (shared.filterMode === 'all' || abnormalDeviceIds.has(target.deviceId)));
-  const selectedDeviceId = shared.targets.find((target) => target.assetId === shared.selectedAssetId)?.deviceId;
+  const undrawn = shared.targets.filter((target) => {
+    const drawn = drawnDeviceIds.has(target.deviceId) || drawnAssetIds.has(target.assetId);
+    return !drawn && (shared.filterMode === 'all' || abnormalDeviceIds.has(target.deviceId));
+  });
+  const selectedTarget = shared.targets.find((target) => target.assetId === shared.selectedAssetId);
+  const selectedDrawnNode = selectedTarget
+    ? drawnNodes.find((node) =>
+      node.device.assetId === selectedTarget.assetId
+      || node.device.deviceId === selectedTarget.deviceId
+      || node.device.deviceIds.includes(selectedTarget.deviceId))
+    : undefined;
+  const selectedDeviceId = selectedDrawnNode?.device.deviceId ?? selectedTarget?.deviceId;
 
   const overlay: PlantFlowOverlay = {
     renderDevice: (tile, kind) => {
-      const target = targetByDeviceId.get(tile.deviceId);
+      const target = resolveTargetForTile(tile, targetByDeviceId, targetByAssetId);
       return target
         ? <ControlDeviceNode target={target} kind={kind} status={tile.status} shared={shared} />
         : <ReadOnlyDeviceNode tile={tile} kind={kind} />;
     },
-    isVisible: shared.filterMode === 'all' ? undefined : (deviceId) => abnormalDeviceIds.has(deviceId),
+    isVisible: shared.filterMode === 'all' ? undefined : (deviceId) => {
+      const target = resolveTargetForDeviceId(deviceId);
+      if (target) return abnormalDeviceIds.has(target.deviceId) || abnormalAssetIds.has(target.assetId);
+      return abnormalDeviceIds.has(deviceId);
+    },
   };
   const nothingAbnormal = shared.filterMode === 'abnormal' && abnormalDeviceIds.size === 0;
 
@@ -355,7 +402,7 @@ export function PlantTopologyCanvas({ shared }: { readonly shared: CanvasSharedP
           commandingDeviceIds={commandingDeviceIds}
           selectedDeviceId={selectedDeviceId}
           onInspect={(deviceId) => {
-            const target = targetByDeviceId.get(deviceId);
+            const target = resolveTargetForDeviceId(deviceId);
             if (target) shared.onSelectAsset(target.assetId);
           }}
           overlay={overlay}

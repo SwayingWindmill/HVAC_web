@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { gatewayPath, gatewayRequest, valueOf } from '@/api/gateway-client';
 import { intelligencePaths } from '@/api/generated/platformGateway.gen';
-import type { Finding, RuleRevision } from './diagnostics-model';
+import { parseBypassMixingDetail, type BypassMixingDetail, type Finding, type OperatingGates, type RuleRevision } from './diagnostics-model';
 import { parseCommissioningInspection, type CommissioningInspection } from './commissioning-model';
 
 const findingSchema: z.ZodType<Finding> = z.object({
@@ -105,6 +105,123 @@ export async function evaluateRule(
     case 'FINDING':
       return { status: payload.status, observedValue: payload.deltaTC, rule: payload.rule, window: payload.window, finding: payload.finding };
   }
+}
+
+export interface BypassMixingParameters {
+  readonly minimumBypassRatio: number;
+  readonly minimumMixingSpreadK: number;
+  readonly minimumEvapReturnSpreadK: number;
+  readonly valveRetrofitCostCny: number;
+  readonly annualOperatingHours: number;
+  readonly electricityRateCnyPerKwh: number;
+  readonly sensorAccuracyK: number;
+}
+
+export interface BypassMixingRuleRevision {
+  readonly revisionId: string;
+  readonly revision: number;
+  readonly windowMinutes: number;
+  readonly operatingGates: OperatingGates;
+  readonly parameters: BypassMixingParameters;
+  readonly effectiveFrom?: string;
+}
+
+type BypassMixingBase = {
+  readonly reason?: string;
+  readonly rule: BypassMixingRuleRevision;
+  readonly window: EvaluationWindow;
+  readonly unisolatedBranchCount: number;
+  readonly detail: BypassMixingDetail | null;
+};
+
+export type BypassMixingOutcome =
+  | (BypassMixingBase & { readonly status: 'CLEAR' | 'NOT_OPERATING' | 'NOT_APPLICABLE' })
+  | (BypassMixingBase & { readonly status: 'ONGOING' | 'FINDING'; readonly finding: Finding });
+
+const operatingGatesSchema: z.ZodType<OperatingGates> = z.object({
+  minimumOperatingShare: z.number(),
+  minimumLowShare: z.number(),
+  temperatureHoldMinutes: z.number(),
+  gateHoldMinutes: z.number(),
+  chillerRunning: z.object({ minimumRatedPowerFraction: z.number() }).optional(),
+  loadRatio: z.object({ minimum: z.number() }).optional(),
+  chilledWaterPumpRunning: z.record(z.string(), z.never()).optional(),
+});
+
+const bypassMixingParametersSchema: z.ZodType<BypassMixingParameters> = z.object({
+  minimumBypassRatio: z.number(),
+  minimumMixingSpreadK: z.number(),
+  minimumEvapReturnSpreadK: z.number(),
+  valveRetrofitCostCny: z.number(),
+  annualOperatingHours: z.number(),
+  electricityRateCnyPerKwh: z.number(),
+  sensorAccuracyK: z.number(),
+});
+
+const evaluationWindowSchema: z.ZodType<EvaluationWindow> = z.object({
+  minutes: z.number(),
+  operatingMinutes: z.number(),
+  lowMinutes: z.number(),
+  operatingShare: z.number(),
+  lowShare: z.number(),
+});
+
+const bypassMixingRawSchema = z.object({
+  status: z.enum(['FINDING', 'ONGOING', 'CLEAR', 'NOT_OPERATING', 'NOT_APPLICABLE']),
+  reason: z.string().optional(),
+  rule: z.object({
+    revisionId: z.string(),
+    revision: z.number(),
+    windowMinutes: z.number(),
+    operatingGates: operatingGatesSchema,
+    parameters: bypassMixingParametersSchema,
+    effectiveFrom: z.string().optional(),
+  }),
+  window: evaluationWindowSchema,
+  unisolatedBranchCount: z.number(),
+  detail: z.unknown().nullable().optional(),
+  finding: findingSchema.nullable().optional(),
+});
+
+function parseBypassMixingOutcome(payload: unknown): BypassMixingOutcome {
+  const parsed = bypassMixingRawSchema.parse(payload);
+  const detail = parseBypassMixingDetail(parsed.detail ?? null);
+  const base: BypassMixingBase = {
+    ...(parsed.reason !== undefined ? { reason: parsed.reason } : {}),
+    rule: parsed.rule,
+    window: parsed.window,
+    unisolatedBranchCount: parsed.unisolatedBranchCount,
+    detail,
+  };
+  if (parsed.status === 'FINDING' || parsed.status === 'ONGOING') {
+    if (!parsed.finding) {
+      throw new Error('bypass mixing outcome missing finding');
+    }
+    return { ...base, status: parsed.status, finding: parsed.finding };
+  }
+  return { ...base, status: parsed.status };
+}
+
+/** Evaluates stopped-branch bypass mixing for the Site under its rule in effect (or built-in defaults). */
+export async function evaluateBypassMixing(siteId: string, csrfToken: string): Promise<BypassMixingOutcome> {
+  return valueOf(
+    await gatewayRequest(gatewayPath(intelligencePaths.siteFddBypassMixing, { siteId }), {
+      method: 'POST',
+      csrfToken,
+      body: {},
+      parse: parseBypassMixingOutcome,
+    }),
+    {
+      unavailable: UNAVAILABLE,
+      refused: (problem) => {
+        if (problem.status === 403) return '当前账号无权执行停机支路旁通混水诊断';
+        if (problem.status === 422 || problem.status === 502) {
+          return '诊断未完成：当前站点暂不满足评估条件，或诊断服务暂时异常';
+        }
+        return UNAVAILABLE;
+      },
+    },
+  );
 }
 
 /** Reads the most recent commissioning inspection for the Site, returning null when none exists yet. */

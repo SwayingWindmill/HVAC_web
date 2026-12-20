@@ -1,12 +1,15 @@
 package history
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -268,5 +271,69 @@ func TestQueryCounterAuditEmptyRowsReturnsEmptySlice(t *testing.T) {
 	}
 	if !strings.Contains(string(encoded), `"items":[]`) {
 		t.Fatalf("expected non-null empty items JSON array, got: %s", string(encoded))
+	}
+}
+
+func TestQueryCounterAuditStreamsResponseLargerThan8MiB(t *testing.T) {
+	const rowCount = 30000
+	from := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
+	to := from.Add(24 * time.Hour)
+
+	var bytesWritten atomic.Int64
+	var compressionParam atomic.Value
+	var acceptEncoding atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		compressionParam.Store(r.URL.Query().Get("enable_http_compression"))
+		acceptEncoding.Store(r.Header.Get("Accept-Encoding"))
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		bw := bufio.NewWriterSize(w, 64<<10)
+		for i := range rowCount {
+			ts := from.Add(time.Duration(i) * time.Second).Format("2006-01-02T15:04:05.000Z")
+			n, err := fmt.Fprintf(
+				bw,
+				`{"observation_id":"018f3e00-5000-7000-8000-%012d","device_id":"%s","point_id":"%s","telemetry_key":"chiller_energy_kwh","point_revision":1,"unit":"kWh","counter_decrease_mode":null,"counter_rollover_modulus":null,"value_number":%d,"sampled_at":"%s","quality":"GOOD","quality_reasons":[]}`+"\n",
+				i+1,
+				auditTestDeviceID,
+				auditTestPointA,
+				100+i,
+				ts,
+			)
+			if err != nil {
+				return
+			}
+			bytesWritten.Add(int64(n))
+		}
+		_ = bw.Flush()
+	}))
+	defer server.Close()
+
+	client, err := NewClient(Config{
+		BaseURL:  server.URL,
+		Database: "telemetry_history",
+		Table:    "observations",
+	})
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+
+	response, err := client.QueryCounterAudit(context.Background(), telemetryhistorymodel.CounterAuditQuery{
+		TenantID: auditTestTenantID,
+		SiteID:   auditTestSiteID,
+		From:     from,
+		To:       to,
+	})
+	if err != nil {
+		t.Fatalf("streaming QueryCounterAudit failed: %v", err)
+	}
+	if got := bytesWritten.Load(); got <= maximumResponseBodySize {
+		t.Fatalf("expected streamed payload > %d bytes, got %d", maximumResponseBodySize, got)
+	}
+	gotCompression, _ := compressionParam.Load().(string)
+	gotAcceptEncoding, _ := acceptEncoding.Load().(string)
+	if gotCompression != "1" || gotAcceptEncoding != "gzip" {
+		t.Fatalf("expected OpenStream gzip negotiation, got enable_http_compression=%q Accept-Encoding=%q", gotCompression, gotAcceptEncoding)
+	}
+	if response.Summary.TotalSamples != rowCount || response.Summary.AnomalyCount != 0 || len(response.Items) != 0 {
+		t.Fatalf("unexpected streaming response summary=%+v items=%d", response.Summary, len(response.Items))
 	}
 }

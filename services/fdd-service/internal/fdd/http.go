@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -70,6 +71,7 @@ func (handler *HTTPHandler) handleEvaluateLowDeltaT(writer http.ResponseWriter, 
 		return
 	}
 	if err != nil {
+		slog.Default().Warn("fdd_evaluate_low_delta_t_failed", "site_id", input.SiteID, "error", err)
 		writeFDDError(writer, http.StatusUnprocessableEntity, "fdd_evaluation_rejected")
 		return
 	}
@@ -107,6 +109,7 @@ func (handler *HTTPHandler) handleEvaluateMeterImbalance(writer http.ResponseWri
 		To:       to,
 	})
 	if err != nil {
+		slog.Default().Warn("fdd_evaluate_meter_imbalance_failed", "site_id", input.SiteID, "error", err)
 		writeFDDError(writer, http.StatusUnprocessableEntity, "fdd_evaluation_rejected")
 		return
 	}
@@ -136,6 +139,7 @@ func (handler *HTTPHandler) handleEvaluateBypassMixing(writer http.ResponseWrite
 		At:       handler.service.now().UTC(),
 	})
 	if err != nil {
+		slog.Default().Warn("fdd_evaluate_bypass_mixing_failed", "site_id", input.SiteID, "error", err)
 		writeFDDError(writer, http.StatusUnprocessableEntity, "fdd_evaluation_rejected")
 		return
 	}
@@ -145,12 +149,14 @@ func (handler *HTTPHandler) handleEvaluateBypassMixing(writer http.ResponseWrite
 }
 
 func (handler *HTTPHandler) handleCurrentRule(writer http.ResponseWriter, request *http.Request) {
-	rule, err := handler.service.CurrentRule(request.Context(), tenantFrom(request.Context()), request.PathValue("siteId"))
+	siteID := request.PathValue("siteId")
+	rule, err := handler.service.CurrentRule(request.Context(), tenantFrom(request.Context()), siteID)
 	if errors.Is(err, ErrRuleNotFound) {
 		writeFDDError(writer, http.StatusNotFound, "fdd_rule_not_found")
 		return
 	}
 	if err != nil {
+		slog.Default().Warn("fdd_current_rule_failed", "site_id", siteID, "error", err)
 		writeFDDError(writer, http.StatusBadGateway, "fdd_unavailable")
 		return
 	}
@@ -181,8 +187,10 @@ func (handler *HTTPHandler) handleListFindings(writer http.ResponseWriter, reque
 		}
 		filter.Limit = parsed
 	}
-	findings, err := handler.service.ListFindings(request.Context(), tenantFrom(request.Context()), request.PathValue("siteId"), filter)
+	siteID := request.PathValue("siteId")
+	findings, err := handler.service.ListFindings(request.Context(), tenantFrom(request.Context()), siteID, filter)
 	if err != nil {
+		slog.Default().Warn("fdd_list_findings_failed", "site_id", siteID, "error", err)
 		writeFDDError(writer, http.StatusBadGateway, "fdd_unavailable")
 		return
 	}
@@ -251,6 +259,7 @@ func (handler *HTTPHandler) handleInspectCommissioning(writer http.ResponseWrite
 		TenantID: site.TenantID, SiteID: site.SiteID, From: from, To: to, CreatedBy: createdBy,
 	})
 	if err != nil {
+		slog.Default().Warn("commissioning_inspect_failed", "site_id", site.SiteID, "error", err)
 		writeFDDError(writer, http.StatusUnprocessableEntity, "commissioning_inspection_rejected")
 		return
 	}
@@ -270,6 +279,7 @@ func (handler *HTTPHandler) handleLatestCommissioning(writer http.ResponseWriter
 		return
 	}
 	if err != nil {
+		slog.Default().Warn("commissioning_latest_failed", "site_id", site.SiteID, "error", err)
 		writeFDDError(writer, http.StatusBadGateway, "fdd_unavailable")
 		return
 	}

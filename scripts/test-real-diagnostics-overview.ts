@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseBypassMixingDetail, ruleFor, STOPPED_BRANCH_BYPASS_RULE, type Finding } from '../apps/hvac-web/src/features/diagnostics/diagnostics-model.ts';
-import { dailyCheckState, durationLabel, groupByDay, lastDays, lowDeltaTState, minutesBelow, outcomeSentence } from '../apps/hvac-web/src/features/diagnostics/diagnostics-overview.ts';
+import {
+  bypassMixingOutcomeSentence,
+  bypassMixingState,
+  dailyCheckState,
+  durationLabel,
+  groupByDay,
+  lastDays,
+  lowDeltaTState,
+  minutesBelow,
+  outcomeSentence,
+  type BypassMixingOutcomeSummary,
+} from '../apps/hvac-web/src/features/diagnostics/diagnostics-overview.ts';
 
 const TZ = 'Asia/Shanghai';
 // 2026-12-01 16:00 at the Site.
@@ -99,4 +110,127 @@ test('stopped-branch bypass mixing rule registers and parses valid detail payloa
     estimatedRetrofitCostCny: 18000,
     staticPaybackMonths: 14.1,
   }), null);
+});
+
+test('bypass mixing state and outcome sentences cover every status and reason without exposing raw codes', () => {
+  const detail = parseBypassMixingDetail({
+    meanBypassRatioPct: 34.62,
+    meanMixingSpreadK: 0.9,
+    meanEvapLeavingTempC: 6.5,
+    meanHeaderSupplyTempC: 7.4,
+    meanHeaderReturnTempC: 9.1,
+    runningChillerCount: 2,
+    stoppedUnisolatedChillerCount: 2,
+    unisolatedBranchCount: 4,
+    wastedPumpPowerKw: 2.4,
+    chillerLiftPenaltyKw: 5.8,
+    wastedPowerKw: 8.2,
+    estimatedAnnualWasteKwh: 19680,
+    estimatedAnnualWasteCny: 15350.4,
+    estimatedRetrofitCostCny: 18000,
+    staticPaybackMonths: 14.1,
+  });
+  assert.ok(detail);
+  const base: Omit<BypassMixingOutcomeSummary, 'status'> = {
+    rule: {
+      windowMinutes: 30,
+      operatingGates: { minimumOperatingShare: 0.7 },
+      parameters: { minimumBypassRatio: 0.12 },
+    },
+    window: { operatingMinutes: 25 },
+    unisolatedBranchCount: 4,
+    detail,
+  };
+
+  assert.equal(bypassMixingState(undefined), 'unknown');
+  assert.equal(bypassMixingState(finding('b1', '2026-12-01T01:00:00Z')), 'off');
+  assert.equal(bypassMixingState(finding('b1', '2026-12-01T01:00:00Z'), { status: 'CLEAR' }), 'normal');
+  assert.equal(bypassMixingState(undefined, { status: 'FINDING' }), 'off');
+  assert.equal(bypassMixingState(undefined, { status: 'ONGOING' }), 'off');
+  assert.equal(bypassMixingState(finding('b1', '2026-12-01T01:00:00Z'), { status: 'NOT_OPERATING' }), 'unknown');
+  assert.equal(bypassMixingState(finding('b1', '2026-12-01T01:00:00Z'), { status: 'NOT_APPLICABLE' }), 'unknown');
+
+  const cases: Array<[BypassMixingOutcomeSummary, string]> = [
+    [
+      { ...base, status: 'FINDING' },
+      '最近 30 分钟里部分运行 25 分钟，平均混水比例 34.6%，超出阈值 12%，已记为诊断结论。',
+    ],
+    [
+      { ...base, status: 'FINDING', detail: null },
+      '最近 30 分钟检测到停机支路混水超出阈值 12%，已记为诊断结论。',
+    ],
+    [
+      { ...base, status: 'ONGOING' },
+      '最近 30 分钟里部分运行 25 分钟，平均混水比例 34.6%，仍超出阈值 12%，问题仍在持续，24 小时内不重复记录。',
+    ],
+    [
+      { ...base, status: 'ONGOING', detail: null },
+      '检测到停机支路混水仍超出阈值 12%，问题仍在持续，24 小时内不重复记录。',
+    ],
+    [
+      { ...base, status: 'CLEAR', detail: { ...detail, meanBypassRatioPct: 5.2 } },
+      '最近 30 分钟里部分运行 25 分钟，平均混水比例 5.2%，未持续超出阈值 12%。',
+    ],
+    [
+      { ...base, status: 'CLEAR', reason: 'ALL_CHILLERS_RUNNING', detail: null },
+      '最近 30 分钟内冷机全部处于运行状态，不存在停机支路混水风险。',
+    ],
+    [
+      { ...base, status: 'CLEAR', detail: null },
+      '最近 30 分钟评估完成，未发现停机支路明显混水。',
+    ],
+    [
+      { ...base, status: 'NOT_OPERATING', reason: 'NO_PARTIAL_OPERATION', detail: null },
+      '最近 30 分钟内没有出现部分冷机运行、部分停机的运行状态，不判断混水。',
+    ],
+    [
+      { ...base, status: 'NOT_OPERATING', reason: 'INSUFFICIENT_OPERATING_SHARE', window: { operatingMinutes: 12 } },
+      '最近 30 分钟里部分冷机运行 12 分钟，不足 70%，不判断混水。',
+    ],
+    [
+      { ...base, status: 'NOT_OPERATING', reason: 'OUTSIDE_SCHEDULE', detail: null },
+      '当前不在站点计划运行时段，不判断停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_OPERATING', reason: 'EXCEPTION_CLOSED', detail: null },
+      '当前不在适用运行时段，不判断停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'INSUFFICIENT_UNISOLATED_PARALLEL_CHILLERS', unisolatedBranchCount: 1, detail: null },
+      '未隔离并行冷机不足 2 台，暂不适用本规则。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'MISSING_LOOP_TEMPERATURES', detail: null },
+      '缺少总管供回水温度测点，暂无法评估停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'MISSING_EVAP_LEAVING_TEMP', detail: null },
+      '缺少运行冷机出水温度测点，暂无法评估停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'CHILLER_STATE_UNKNOWN', detail: null },
+      '部分冷机运行状态不明，暂无法评估停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'MISSING_BYPASS_EVIDENCE', detail: null },
+      '近期缺少有效的供回水或冷机出水温度记录，暂无法评估停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'INVALID_WINDOW', detail: null },
+      '诊断窗口配置异常，暂无法评估停机支路混水。',
+    ],
+    [
+      { ...base, status: 'NOT_APPLICABLE', reason: 'FUTURE_INTERNAL_CODE', detail: null },
+      '当前站点暂不满足停机支路混水评估条件。',
+    ],
+  ];
+
+  for (const [summary, expected] of cases) {
+    const sentence = bypassMixingOutcomeSentence(summary);
+    assert.equal(sentence, expected);
+    if (summary.reason) {
+      assert.ok(!sentence.includes(summary.reason), `raw reason leaked: ${sentence}`);
+    }
+    assert.ok(!sentence.includes(summary.status), `raw status leaked: ${sentence}`);
+  }
 });

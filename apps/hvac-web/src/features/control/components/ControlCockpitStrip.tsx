@@ -153,24 +153,42 @@ export function ControlCockpitStrip({
           label="在运机组"
           value={units.length > 0 ? `${runningUnits} / ${units.length}` : `${plant.onlineCount} / ${plant.devices.length}`}
           unit={units.length > 0 ? '组' : '台在线'}
-          footnote={`锁定设备 ${lockCount} 台 · 待处理指令 ${pendingCount} 条`}
+          footnote={(
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap">锁定设备 {lockCount} 台</span>
+              <span className="whitespace-nowrap">待处理指令 {pendingCount} 条</span>
+            </span>
+          )}
         />
         <Kpi
           label="冷站总功率"
           value={<ReadingValue reading={plant.totalPower} />}
-          footnote={unitPowers.length > 0
-            ? unitPowers.map((entry) => `${entry.name} ${formatDecimal(entry.kw, 1)}`).join(' · ')
-            : '暂无分机组电表读数'}
+          footnote={unitPowers.length > 0 ? (
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              {unitPowers.map((entry) => (
+                <span key={entry.id} className="whitespace-nowrap">
+                  {entry.name} {formatDecimal(entry.kw, 1)}
+                </span>
+              ))}
+            </span>
+          ) : '暂无分机组电表读数'}
         />
         <Kpi
           label="冷冻水供水"
           value={<ReadingValue reading={hydraulic.chilled.supplyTemp} />}
-          footnote={<>回水 <ReadingValue reading={hydraulic.chilled.returnTemp} className="font-mono" />{hydraulic.chilled.deltaT?.state === 'PRESENT' ? <> · 温差 <ReadingValue reading={hydraulic.chilled.deltaT} className="font-mono" /></> : null}</>}
+          footnote={(
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap">回水 <ReadingValue reading={hydraulic.chilled.returnTemp} className="font-mono" /></span>
+              {hydraulic.chilled.deltaT?.state === 'PRESENT' ? (
+                <span className="whitespace-nowrap">温差 <ReadingValue reading={hydraulic.chilled.deltaT} className="font-mono" /></span>
+              ) : null}
+            </span>
+          )}
         />
         <Kpi
           label="冷却水供水"
           value={<ReadingValue reading={hydraulic.condenser.leavingTowerTemp} />}
-          footnote={<>回水 <ReadingValue reading={hydraulic.condenser.enteringTowerTemp} className="font-mono" /></>}
+          footnote={<span className="whitespace-nowrap">回水 <ReadingValue reading={hydraulic.condenser.enteringTowerTemp} className="font-mono" /></span>}
         />
       </div>
 

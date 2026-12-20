@@ -34,6 +34,7 @@ export interface LoadReading {
   readonly summary: DemandSummary;
   readonly monthPeak: DemandSummary['month'];
   readonly effectiveCeilingKW: number | undefined;
+  readonly demandPolicyEnabled: boolean | null;
   readonly demandShaving: DemandShavingEvaluation | null;
   readonly assetModel: SiteAssetModel | undefined;
   readonly days: LoadDays;
@@ -76,6 +77,8 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
   const tariff = useQuery(siteTariffQuery(siteId));
   const demandPolicy = useQuery(siteDemandPolicyQuery(siteId));
   const demandShavingEnabled = demandPolicy.data?.enabled === true && demandPolicy.data.billingMode !== 'NONE';
+  const demandPolicyEnabled: boolean | null =
+    demandPolicy.isPending || demandPolicy.isError || !demandPolicy.data ? null : demandShavingEnabled;
   const demandShaving = useQuery({ ...siteDemandShavingQuery(siteId), enabled: demandShavingEnabled });
   const prices = tariff.data ?? undefined;
   const demandBilled = billsDemand(prices);
@@ -133,6 +136,7 @@ export function useLoadOutlook({ siteId, timeZone, csrfToken }: { readonly siteI
             summary,
             monthPeak,
             effectiveCeilingKW,
+            demandPolicyEnabled,
             demandShaving: demandShaving.data ?? null,
             assetModel: registry.data,
             days,

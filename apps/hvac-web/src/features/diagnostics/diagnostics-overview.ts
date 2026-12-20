@@ -1,4 +1,4 @@
-import type { Finding } from './diagnostics-model.ts';
+import type { BypassMixingDetail, Finding } from './diagnostics-model.ts';
 
 // What the diagnosis page says about each rule at a glance: is it within its threshold now, how long it
 // sat below it today, and on which of the last days it recorded a finding. Pure, so it is unit-tested.
@@ -113,4 +113,99 @@ export function outcomeSentence({ status, observedValue, rule, window }: Outcome
       ? `仍低于阈值 ${rule.minimumDeltaTC} K，问题仍在持续，24 小时内不重复记录。`
       : `不低于阈值 ${rule.minimumDeltaTC} K。`;
   return `${ran}，温差 ${observedValue.toFixed(1)} K，${verdict}`;
+}
+
+export interface BypassMixingOutcomeSummary {
+  readonly status: 'FINDING' | 'ONGOING' | 'CLEAR' | 'NOT_OPERATING' | 'NOT_APPLICABLE';
+  readonly reason?: string;
+  readonly rule: {
+    readonly windowMinutes: number;
+    readonly operatingGates: { readonly minimumOperatingShare: number };
+    readonly parameters: { readonly minimumBypassRatio: number };
+  };
+  readonly window: { readonly operatingMinutes: number };
+  readonly unisolatedBranchCount: number;
+  readonly detail: BypassMixingDetail | null;
+}
+
+/** Pill state for the bypass-mixing card: prefers the latest manual evaluation, otherwise reflects whether a 7-day finding exists. */
+export function bypassMixingState(
+  latest: Finding | undefined,
+  outcome: Pick<BypassMixingOutcomeSummary, 'status'> | null = null,
+): RuleState {
+  if (outcome) {
+    switch (outcome.status) {
+      case 'FINDING':
+      case 'ONGOING':
+        return 'off';
+      case 'CLEAR':
+        return 'normal';
+      case 'NOT_OPERATING':
+      case 'NOT_APPLICABLE':
+        return 'unknown';
+      default: {
+        const _exhaustive: never = outcome.status;
+        return _exhaustive;
+      }
+    }
+  }
+  return latest ? 'off' : 'unknown';
+}
+
+/** The sentence a manual bypass-mixing evaluation leaves on its rule card, with no internal codes exposed. */
+export function bypassMixingOutcomeSentence({ status, reason, rule, window, detail }: BypassMixingOutcomeSummary): string {
+  const threshold = percent(rule.parameters.minimumBypassRatio);
+  switch (status) {
+    case 'NOT_APPLICABLE': {
+      switch (reason) {
+        case 'INSUFFICIENT_UNISOLATED_PARALLEL_CHILLERS':
+          return '未隔离并行冷机不足 2 台，暂不适用本规则。';
+        case 'MISSING_LOOP_TEMPERATURES':
+          return '缺少总管供回水温度测点，暂无法评估停机支路混水。';
+        case 'MISSING_EVAP_LEAVING_TEMP':
+          return '缺少运行冷机出水温度测点，暂无法评估停机支路混水。';
+        case 'CHILLER_STATE_UNKNOWN':
+          return '部分冷机运行状态不明，暂无法评估停机支路混水。';
+        case 'MISSING_BYPASS_EVIDENCE':
+          return '近期缺少有效的供回水或冷机出水温度记录，暂无法评估停机支路混水。';
+        case 'INVALID_WINDOW':
+          return '诊断窗口配置异常，暂无法评估停机支路混水。';
+        default:
+          return '当前站点暂不满足停机支路混水评估条件。';
+      }
+    }
+    case 'NOT_OPERATING': {
+      switch (reason) {
+        case 'NO_PARTIAL_OPERATION':
+          return `最近 ${rule.windowMinutes} 分钟内没有出现部分冷机运行、部分停机的运行状态，不判断混水。`;
+        case 'INSUFFICIENT_OPERATING_SHARE':
+          return `最近 ${rule.windowMinutes} 分钟里部分冷机运行 ${window.operatingMinutes} 分钟，不足 ${percent(rule.operatingGates.minimumOperatingShare)}，不判断混水。`;
+        case 'OUTSIDE_SCHEDULE':
+          return '当前不在站点计划运行时段，不判断停机支路混水。';
+        default:
+          return '当前不在适用运行时段，不判断停机支路混水。';
+      }
+    }
+    case 'CLEAR': {
+      if (reason === 'ALL_CHILLERS_RUNNING') {
+        return `最近 ${rule.windowMinutes} 分钟内冷机全部处于运行状态，不存在停机支路混水风险。`;
+      }
+      if (detail) {
+        return `最近 ${rule.windowMinutes} 分钟里部分运行 ${window.operatingMinutes} 分钟，平均混水比例 ${detail.meanBypassRatioPct.toFixed(1)}%，未持续超出阈值 ${threshold}。`;
+      }
+      return `最近 ${rule.windowMinutes} 分钟评估完成，未发现停机支路明显混水。`;
+    }
+    case 'FINDING':
+      return detail
+        ? `最近 ${rule.windowMinutes} 分钟里部分运行 ${window.operatingMinutes} 分钟，平均混水比例 ${detail.meanBypassRatioPct.toFixed(1)}%，超出阈值 ${threshold}，已记为诊断结论。`
+        : `最近 ${rule.windowMinutes} 分钟检测到停机支路混水超出阈值 ${threshold}，已记为诊断结论。`;
+    case 'ONGOING':
+      return detail
+        ? `最近 ${rule.windowMinutes} 分钟里部分运行 ${window.operatingMinutes} 分钟，平均混水比例 ${detail.meanBypassRatioPct.toFixed(1)}%，仍超出阈值 ${threshold}，问题仍在持续，24 小时内不重复记录。`
+        : `检测到停机支路混水仍超出阈值 ${threshold}，问题仍在持续，24 小时内不重复记录。`;
+    default: {
+      const _exhaustive: never = status;
+      return _exhaustive;
+    }
+  }
 }

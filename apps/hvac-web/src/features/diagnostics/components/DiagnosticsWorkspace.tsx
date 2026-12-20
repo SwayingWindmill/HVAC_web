@@ -16,11 +16,21 @@ import { cn } from '@/lib/utils';
 import { LOW_DELTA_T, lowDeltaTTarget, meterOf, METER_IMBALANCE_RULE, ruleFor, severity, STOPPED_BRANCH_BYPASS_RULE } from '../diagnostics-model';
 import { groupByDay, lastDays } from '../diagnostics-overview';
 import { SEVERITY } from '../finding-presentation';
-import { commissioningLatestQuery, diagnosticsKeys, evaluateRule, lowDeltaTRuleQuery, runCommissioningInspection, siteFindingsQuery, type EvaluationOutcome } from '../query';
+import {
+  commissioningLatestQuery,
+  diagnosticsKeys,
+  evaluateBypassMixing,
+  evaluateRule,
+  lowDeltaTRuleQuery,
+  runCommissioningInspection,
+  siteFindingsQuery,
+  type BypassMixingOutcome,
+  type EvaluationOutcome,
+} from '../query';
 import { CommissioningReportPanel } from './CommissioningReportPanel';
 import { FindingDetail } from './FindingDetail';
 import { FindingsList, type FindingsRange } from './FindingsList';
-import { LowDeltaTCard, MeterImbalanceCard, type DeltaTHistory } from './RuleCards';
+import { BypassMixingCard, LowDeltaTCard, MeterImbalanceCard, type DeltaTHistory } from './RuleCards';
 
 const DAY_MS = 86_400_000;
 const DELTA_T_KEY = 'btu_meter.temperature_difference';
@@ -43,6 +53,7 @@ export function DiagnosticsWorkspace() {
   const commissioning = useQuery(commissioningLatestQuery(site.id));
   const { plant, registry } = useRealtimePlant();
   const [outcome, setOutcome] = useState<EvaluationOutcome | null>(null);
+  const [bypassOutcome, setBypassOutcome] = useState<BypassMixingOutcome | null>(null);
   const [creating, setCreating] = useState(false);
 
   const model = registry.data?.assetModel;
@@ -91,6 +102,20 @@ export function DiagnosticsWorkspace() {
     onError: (error) => notifyError(error instanceof GatewayRequestError ? error.message : '诊断服务暂时不可用'),
   });
 
+  const runBypass = useMutation({
+    mutationFn: () => evaluateBypassMixing(site.id, principal.session.csrfToken),
+    onSuccess: (result) => {
+      setBypassOutcome(result);
+      if (result.status === 'FINDING') notifyWarning(`发现问题：${STOPPED_BRANCH_BYPASS_RULE.title}`);
+      else if (result.status === 'ONGOING') notifyWarning(`问题仍在持续：${STOPPED_BRANCH_BYPASS_RULE.title}`);
+      else if (result.status === 'NOT_OPERATING') notifyInfo('当前不在部分冷机运行状态，本次不判断混水');
+      else if (result.status === 'NOT_APPLICABLE') notifyInfo('当前站点暂不满足停机支路混水评估条件');
+      else notifySuccess('诊断完成，未发现停机支路明显混水');
+      void queryClient.invalidateQueries({ queryKey: diagnosticsKeys.findings(site.id) });
+    },
+    onError: (error) => notifyError(error instanceof GatewayRequestError ? error.message : '诊断服务暂时不可用'),
+  });
+
   const inspect = useMutation({
     mutationFn: () => runCommissioningInspection(site.id, principal.session.csrfToken),
     onSuccess: (report) => {
@@ -114,6 +139,8 @@ export function DiagnosticsWorkspace() {
   const lowDeltaTToday = all.filter((finding) => finding.findingType === LOW_DELTA_T.findingType && Date.parse(finding.evaluationTo) >= now - DAY_MS).length;
   const imbalance = recent.filter((finding) => finding.findingType === METER_IMBALANCE_RULE.findingType);
   const latestImbalance = imbalance[0];
+  const bypass = recent.filter((finding) => finding.findingType === STOPPED_BRANCH_BYPASS_RULE.findingType);
+  const latestBypass = bypass[0];
   const live = plantReading(plant, DELTA_T_KEY);
 
   return (
@@ -125,7 +152,7 @@ export function DiagnosticsWorkspace() {
       }}
       main={(
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-2 @6xl/main:grid-cols-3">
             {registry.isPending ? <Skeleton className="h-44 rounded-xl" /> : (
               <LowDeltaTCard
                 revision={currentRule.data}
@@ -145,6 +172,17 @@ export function DiagnosticsWorkspace() {
               latest={latestImbalance}
               latestDay={latestImbalance ? groupByDay([latestImbalance], site.timezone, now)[0]!.label : ''}
               assetName={latestImbalance ? assetName(latestImbalance.assetId) : null}
+            />
+            <BypassMixingCard
+              className="@4xl/main:col-span-2 @6xl/main:col-span-1"
+              days={lastDays(bypass, now, site.timezone)}
+              latest={latestBypass}
+              latestDay={latestBypass ? groupByDay([latestBypass], site.timezone, now)[0]!.label : ''}
+              assetName={latestBypass ? assetName(latestBypass.assetId) : null}
+              outcome={bypassOutcome}
+              canRun={Boolean(principal.session.csrfToken)}
+              running={runBypass.isPending}
+              onRun={() => runBypass.mutate()}
             />
           </div>
 

@@ -363,6 +363,26 @@ func TestGatewayAlarmRuleTemplatesRBACMultiSiteAndReset(t *testing.T) {
 	}
 	tid := createEnv.Data.Template.TemplateID
 
+	// 3b. List templates via GET with empty body returns 200 and { "data": { "items": [...] } }
+	listReq := httptest.NewRequest(http.MethodGet, "https://web.example.test/api/v1/alarm-rule-templates", nil)
+	listReq.AddCookie(&http.Cookie{Name: sessionCookieName, Value: fixture.sessionID})
+	listRec := httptest.NewRecorder()
+	fixture.handler.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/alarm-rule-templates status=%d body=%s", listRec.Code, listRec.Body.String())
+	}
+	var listEnv struct {
+		Data struct {
+			Items []alarmservice.RuleBaselineTemplate `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(listRec.Body.Bytes(), &listEnv); err != nil {
+		t.Fatalf("decode GET /api/v1/alarm-rule-templates: %v body=%s", err, listRec.Body.String())
+	}
+	if len(listEnv.Data.Items) != 1 || listEnv.Data.Items[0].TemplateID != tid {
+		t.Fatalf("unexpected GET /api/v1/alarm-rule-templates items: %+v", listEnv.Data.Items)
+	}
+
 	// 4. Multi-site rollout with an unauthorized siteId rejects 403 without executing rollout
 	unauthSite := "01910000-0001-7000-8000-0000000000fe"
 	crossSiteRec := fixture.serve(http.MethodPost, "/api/v1/alarm-rule-templates/"+tid+"/rollout", `{"siteIds":["`+fixture.siteID+`","`+unauthSite+`"]}`, "")

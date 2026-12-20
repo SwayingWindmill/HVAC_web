@@ -83,6 +83,10 @@ function waterNumber(supply: PlantReading | null, ret: PlantReading | null, delt
   return { key: 'chilled', label, value: `${supply!.display} / ${ret!.display}`, unit: supply!.unit, compare: extra || undefined };
 }
 
+function formatAlarmBannerTitle(title: string): string {
+  return title.replace(/(\d)(探头离线)/g, '$1 $2');
+}
+
 function statusRow(
   issues: readonly PlantIssue[],
   activeAlarms: readonly Alarm[],
@@ -105,9 +109,10 @@ function statusRow(
   }
   if (activeAlarms.length > 0) {
     const top = activeAlarms[0];
+    const title = formatAlarmBannerTitle(top.title);
     return {
       tone: SEVERITY_LEVEL[top.currentSeverity],
-      text: activeAlarms.length > 1 ? `${top.title}（共 ${activeAlarms.length} 条活动告警）` : top.title,
+      text: activeAlarms.length > 1 ? `${title}（共 ${activeAlarms.length} 条活动告警）` : title,
       action: (
         <PanelLink to="/operations/alarms" search={{ site: siteId, inspect: top.alarmId }}>
           前往告警
