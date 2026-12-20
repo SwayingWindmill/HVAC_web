@@ -2,12 +2,18 @@ package fdd
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/quanlaihe/hvac-web/libs/intelligencemodel"
+	"github.com/quanlaihe/hvac-web/libs/planttwin"
 )
 
 // newTestHandler serves the Gateway's requests: send builds one presented by the Gateway with its context.
@@ -184,4 +190,173 @@ func TestEvaluateMeterImbalanceHTTPValidationAndScopeGuards(t *testing.T) {
 	if evidence.queryCalled != 0 || len(store.findings) != 0 {
 		t.Fatalf("rejected requests should not query evidence or write findings: calls=%d findings=%d", evidence.queryCalled, len(store.findings))
 	}
+}
+
+type failingHTTPStore struct {
+	*memoryStore
+	ruleErr       error
+	listErr       error
+	latestCommErr error
+}
+
+func (s *failingHTTPStore) CurrentRule(ctx context.Context, tenantID, siteID string, at time.Time) (RuleRevision, error) {
+	if s.ruleErr != nil {
+		return RuleRevision{}, s.ruleErr
+	}
+	return s.memoryStore.CurrentRule(ctx, tenantID, siteID, at)
+}
+
+func (s *failingHTTPStore) ListFindings(ctx context.Context, tenantID, siteID string, filter FindingFilter) ([]intelligencemodel.FDDFinding, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	return s.memoryStore.ListFindings(ctx, tenantID, siteID, filter)
+}
+
+func (s *failingHTTPStore) InsertCommissioningInspection(context.Context, CommissioningInspection) error {
+	return nil
+}
+
+func (s *failingHTTPStore) LatestCommissioningInspection(context.Context, string, string) (CommissioningInspection, bool, error) {
+	if s.latestCommErr != nil {
+		return CommissioningInspection{}, false, s.latestCommErr
+	}
+	return CommissioningInspection{}, false, nil
+}
+
+type failingHTTPEvidence struct {
+	err error
+}
+
+func (e failingHTTPEvidence) WindowSamples(context.Context, WindowQuery) ([]Sample, error) {
+	return nil, e.err
+}
+
+func (e failingHTTPEvidence) MeterBalanceHours(context.Context, string, string, time.Time, time.Time) ([]MeterBalanceHour, error) {
+	return nil, e.err
+}
+
+func TestHTTPHandlerLogsFailuresAndSkipsNotFound(t *testing.T) {
+	var logBuf bytes.Buffer
+	prevLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	defer slog.SetDefault(prevLogger)
+
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	input := validEvaluation()
+	boom := errors.New("boom-evidence")
+
+	readLogs := func() []map[string]any {
+		t.Helper()
+		var entries []map[string]any
+		for _, line := range bytes.Split(bytes.TrimSpace(logBuf.Bytes()), []byte("\n")) {
+			if len(line) == 0 {
+				continue
+			}
+			var entry map[string]any
+			if err := json.Unmarshal(line, &entry); err != nil {
+				t.Fatalf("decode slog entry %q: %v", string(line), err)
+			}
+			entries = append(entries, entry)
+		}
+		logBuf.Reset()
+		return entries
+	}
+
+	assertSingleWarn := func(name, wantMsg, wantSiteID string) {
+		t.Helper()
+		entries := readLogs()
+		if len(entries) != 1 {
+			t.Fatalf("%s: got %d warn log entries, want 1: %+v", name, len(entries), entries)
+		}
+		if entries[0]["msg"] != wantMsg || entries[0]["site_id"] != wantSiteID || entries[0]["level"] != "WARN" || entries[0]["error"] == "" {
+			t.Fatalf("%s: unexpected warn log entry: %+v", name, entries[0])
+		}
+	}
+
+	// Normal ErrRuleNotFound and ErrCommissioningInspectionNotFound must not emit warn logs.
+	noRuleStore := &failingHTTPStore{memoryStore: &memoryStore{topology: testTopology()}}
+	twin := songyaxuanCommissioningTwin()
+	loader, err := planttwin.NewStaticLoader(twin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := newAuthFixture(t, now)
+	newHandler := func(store Store, evidence EvidenceSource) http.Handler {
+		svc, svcErr := NewService(store, loader, evidence, func() time.Time { return now })
+		if svcErr != nil {
+			t.Fatal(svcErr)
+		}
+		h, hErr := NewHTTPHandler(svc, fixture.config())
+		if hErr != nil {
+			t.Fatal(hErr)
+		}
+		return h
+	}
+	reqFor := func(method, path string, body []byte, action, tenantID, siteID string) *http.Request {
+		req := presentedBy(httptest.NewRequest(method, path, bytes.NewReader(body)), testGatewaySPIFFE)
+		req.Header.Set(ContextHeader, fixture.context(t, testGatewaySPIFFE, action, tenantID, siteID))
+		return req
+	}
+
+	notFoundHandler := newHandler(noRuleStore, failingHTTPEvidence{err: boom})
+	if resp := serve(notFoundHandler, reqFor(http.MethodGet, "/v1/sites/"+input.SiteID+"/fdd/rules/low-delta-t", nil, ReadAction, input.TenantID, input.SiteID)); resp.Code != http.StatusNotFound {
+		t.Fatalf("current rule missing status=%d, want 404", resp.Code)
+	}
+	if resp := serve(notFoundHandler, reqFor(http.MethodGet, "/v1/sites/"+songyaxuanSite+"/commissioning/latest", nil, ReadAction, songyaxuanTenant, songyaxuanSite)); resp.Code != http.StatusNotFound {
+		t.Fatalf("latest commissioning missing status=%d, want 404", resp.Code)
+	}
+	evalBody, _ := json.Marshal(map[string]string{"tenantId": input.TenantID, "siteId": input.SiteID, "assetId": input.AssetID, "deviceId": input.DeviceID})
+	if resp := serve(notFoundHandler, reqFor(http.MethodPost, "/v1/fdd/evaluate/low-delta-t", evalBody, WriteAction, input.TenantID, input.SiteID)); resp.Code != http.StatusConflict {
+		t.Fatalf("evaluate low-delta-t missing rule status=%d, want 409", resp.Code)
+	}
+	if entries := readLogs(); len(entries) != 0 {
+		t.Fatalf("expected no warn logs on ErrRuleNotFound/ErrCommissioningInspectionNotFound, got %+v", entries)
+	}
+
+	// Failure paths emit structured WARN logs with event name, site_id, and error.
+	failStore := &failingHTTPStore{
+		memoryStore:   newStore(),
+		listErr:       errors.New("boom-list"),
+		latestCommErr: errors.New("boom-latest"),
+	}
+	failHandler := newHandler(failStore, failingHTTPEvidence{err: boom})
+
+	if resp := serve(failHandler, reqFor(http.MethodPost, "/v1/fdd/evaluate/low-delta-t", evalBody, WriteAction, input.TenantID, input.SiteID)); resp.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("low-delta-t status=%d, want 422", resp.Code)
+	}
+	assertSingleWarn("low-delta-t", "fdd_evaluate_low_delta_t_failed", input.SiteID)
+
+	meterBody, _ := json.Marshal(map[string]string{"tenantId": input.TenantID, "siteId": input.SiteID})
+	if resp := serve(failHandler, reqFor(http.MethodPost, "/v1/fdd/evaluate/meter-imbalance", meterBody, WriteAction, input.TenantID, input.SiteID)); resp.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("meter-imbalance status=%d, want 422", resp.Code)
+	}
+	assertSingleWarn("meter-imbalance", "fdd_evaluate_meter_imbalance_failed", input.SiteID)
+
+	bypassBody, _ := json.Marshal(map[string]string{"tenantId": songyaxuanTenant, "siteId": songyaxuanSite, "assetId": "not-a-uuid"})
+	if resp := serve(failHandler, reqFor(http.MethodPost, "/v1/fdd/evaluate/bypass-mixing", bypassBody, WriteAction, songyaxuanTenant, songyaxuanSite)); resp.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("bypass-mixing status=%d, want 422", resp.Code)
+	}
+	assertSingleWarn("bypass-mixing", "fdd_evaluate_bypass_mixing_failed", songyaxuanSite)
+
+	failStore.ruleErr = errors.New("boom-rule")
+	if resp := serve(failHandler, reqFor(http.MethodGet, "/v1/sites/"+input.SiteID+"/fdd/rules/low-delta-t", nil, ReadAction, input.TenantID, input.SiteID)); resp.Code != http.StatusBadGateway {
+		t.Fatalf("current-rule status=%d, want 502", resp.Code)
+	}
+	assertSingleWarn("current-rule", "fdd_current_rule_failed", input.SiteID)
+
+	if resp := serve(failHandler, reqFor(http.MethodGet, "/v1/sites/"+input.SiteID+"/fdd/findings", nil, ReadAction, input.TenantID, input.SiteID)); resp.Code != http.StatusBadGateway {
+		t.Fatalf("list-findings status=%d, want 502", resp.Code)
+	}
+	assertSingleWarn("list-findings", "fdd_list_findings_failed", input.SiteID)
+
+	if resp := serve(failHandler, reqFor(http.MethodPost, "/v1/sites/"+songyaxuanSite+"/commissioning/inspect", []byte(`{}`), WriteAction, songyaxuanTenant, songyaxuanSite)); resp.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("inspect-commissioning status=%d, want 422", resp.Code)
+	}
+	assertSingleWarn("inspect-commissioning", "commissioning_inspect_failed", songyaxuanSite)
+
+	if resp := serve(failHandler, reqFor(http.MethodGet, "/v1/sites/"+songyaxuanSite+"/commissioning/latest", nil, ReadAction, songyaxuanTenant, songyaxuanSite)); resp.Code != http.StatusBadGateway {
+		t.Fatalf("latest-commissioning status=%d, want 502", resp.Code)
+	}
+	assertSingleWarn("latest-commissioning", "commissioning_latest_failed", songyaxuanSite)
 }
