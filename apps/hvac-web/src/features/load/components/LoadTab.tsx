@@ -186,7 +186,7 @@ export function LoadBreakdown({ load, siteId, csrfToken }: {
   readonly csrfToken?: string;
 }) {
   if (load.state !== 'ready') return null;
-  const { monthPeak, effectiveCeilingKW, demandShaving, assetModel, now, outlook, hours, timeZone, forecastState } = load;
+  const { monthPeak, effectiveCeilingKW, demandShaving, demandPolicyEnabled, assetModel, now, outlook, hours, timeZone, forecastState } = load;
   const ceilingKW = effectiveCeilingKW ?? monthPeak?.demandKW ?? 0;
   const nearShown = outlook ? nearestRows(outlook.near, outlook.over) : [];
   const over = outlook?.over ?? null;
@@ -201,6 +201,15 @@ export function LoadBreakdown({ load, siteId, csrfToken }: {
           timeZone={timeZone}
           csrfToken={csrfToken}
         />
+      ) : demandPolicyEnabled === false ? (
+        <Panel aria-label="需量削峰">
+          <PanelHeader
+            title="需量控制未启用"
+            caption="开启后可提前预警 15 分钟最大需量冲顶，并给出错峰与调温削峰建议"
+            action={<PanelLink to="/energy-analysis/billing" search={{ site: siteId, view: 'config' }}>前往计费设置开启</PanelLink>}
+            wrap
+          />
+        </Panel>
       ) : null}
       {monthPeak && outlook && forecastState === null ? (
         <Panel aria-label="接近本月最高的时段">

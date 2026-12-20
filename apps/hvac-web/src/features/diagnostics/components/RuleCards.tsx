@@ -8,11 +8,30 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDecimal } from '@/lib/operator-format';
 import { cn } from '@/lib/utils';
-import { LOW_DELTA_T, METER_IMBALANCE_RULE, operatingCondition, type Finding, type RuleRevision } from '../diagnostics-model';
-import { dailyCheckState, durationLabel, lowDeltaTState, minutesBelow, outcomeSentence, type DayCell, type RuleState } from '../diagnostics-overview';
-import type { EvaluationOutcome } from '../query';
+import {
+  LOW_DELTA_T,
+  METER_IMBALANCE_RULE,
+  operatingCondition,
+  parseBypassMixingDetail,
+  STOPPED_BRANCH_BYPASS_RULE,
+  type Finding,
+  type RuleRevision,
+} from '../diagnostics-model';
+import {
+  bypassMixingOutcomeSentence,
+  bypassMixingState,
+  dailyCheckState,
+  durationLabel,
+  lowDeltaTState,
+  minutesBelow,
+  outcomeSentence,
+  type DayCell,
+  type RuleState,
+} from '../diagnostics-overview';
+import type { BypassMixingOutcome, EvaluationOutcome } from '../query';
 
 const OUTCOME_LABEL = { FINDING: '发现问题', ONGOING: '仍在持续', CLEAR: '正常', NOT_OPERATING: '未运行' } as const;
+const BYPASS_OUTCOME_LABEL = { ...OUTCOME_LABEL, NOT_APPLICABLE: '不适用' } as const;
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 function StatePill({ state, off, unknown }: { readonly state: RuleState; readonly off: string; readonly unknown: string }) {
@@ -26,7 +45,7 @@ function StatePill({ state, off, unknown }: { readonly state: RuleState; readonl
 }
 
 /** One rule as a card: its name and state, the reading against the threshold with its recent shape, and a footer. */
-function RuleCard({ title, state, off, unknown = '无读数', action, value, unit, caption, chart, extra, footer, footerEnd }: {
+function RuleCard({ title, state, off, unknown = '无读数', action, value, unit, caption, chart, extra, footer, footerEnd, className }: {
   readonly title: string;
   readonly state: RuleState;
   readonly off: string;
@@ -39,9 +58,10 @@ function RuleCard({ title, state, off, unknown = '无读数', action, value, uni
   readonly extra?: ReactNode;
   readonly footer: ReactNode;
   readonly footerEnd: ReactNode;
+  readonly className?: string;
 }) {
   return (
-    <Panel role="region" aria-label={title} className="flex min-w-0 flex-col">
+    <Panel role="region" aria-label={title} className={cn('flex min-w-0 flex-col', className)}>
       <header className="flex min-h-11 items-center gap-2 px-4 pt-3">
         <h2 className="truncate text-sm font-semibold">{title}</h2>
         <StatePill state={state} off={off} unknown={unknown} />
@@ -184,6 +204,20 @@ export function LowDeltaTCard({ revision, revisionPending, live, history, recent
   );
 }
 
+function SevenDayStrip({ days, label }: { readonly days: readonly DayCell[]; readonly label: string }) {
+  return (
+    <ol className="grid size-full grid-cols-7 items-end gap-1.5" aria-label={label}>
+      {days.map((day) => (
+        <li key={day.key} className="flex h-full flex-col items-center justify-end gap-1" aria-label={`${day.label}${day.count > 0 ? `超出 ${day.count} 次` : '未超出'}`}>
+          <span className={cn('w-full flex-1 rounded-sm', day.count > 0 ? 'bg-warning' : 'bg-muted')} />
+          {/* The day of the month only, so seven labels fit a phone-wide card. */}
+          <span className="text-micro leading-none text-subtle-foreground tabular-nums">{day.label === '今天' ? '今' : day.label.slice(3)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** The daily meter check: the latest gap it found, and which of the last seven days found one. */
 export function MeterImbalanceCard({ days, latest, latestDay, assetName }: {
   readonly days: readonly DayCell[];
@@ -205,22 +239,98 @@ export function MeterImbalanceCard({ days, latest, latestDay, assetName }: {
       value={latest ? formatDecimal(latest.observedValue, 1) : null}
       unit={latest?.valueUnit ?? '%'}
       caption={latest ? `${latestDay} 差额 · 允许 ${formatDecimal(latest.thresholdValue, 0)}${latest.valueUnit}` : `近 7 天暂无超额记录 · 允许 ${METER_IMBALANCE_RULE.designValue}%`}
-      chart={(
-        <ol className="grid size-full grid-cols-7 items-end gap-1.5" aria-label="近 7 天每天的核对结果">
-          {days.map((day) => (
-            <li key={day.key} className="flex h-full flex-col items-center justify-end gap-1" aria-label={`${day.label}${day.count > 0 ? `超出 ${day.count} 次` : '未超出'}`}>
-              <span className={cn('w-full flex-1 rounded-sm', day.count > 0 ? 'bg-warning' : 'bg-muted')} />
-              {/* The day of the month only, so seven labels fit a phone-wide card. */}
-              <span className="text-micro leading-none text-subtle-foreground tabular-nums">{day.label === '今天' ? '今' : day.label.slice(3)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      chart={<SevenDayStrip days={days} label="近 7 天每天的核对结果" />}
       footer={`近 7 天 · ${offDays} 天超出 · ${total} 条结论`}
       footerEnd={(
         <>
           {assetName ? <span className="truncate">{assetName}</span> : null}
           <InfoTip>{`系统每天核对一次前一天：${METER_IMBALANCE_RULE.watches}超过 ${METER_IMBALANCE_RULE.designValue}% 时记为问题。${METER_IMBALANCE_RULE.meaning}`}</InfoTip>
+        </>
+      )}
+    />
+  );
+}
+
+/** Stopped-branch bypass mixing: latest bypass ratio vs threshold, waste/payback estimate, and a manual evaluation trigger. */
+export function BypassMixingCard({ days, latest, latestDay, assetName, outcome, canRun, running, onRun, className }: {
+  readonly days: readonly DayCell[];
+  readonly latest: Finding | undefined;
+  readonly latestDay: string;
+  readonly assetName: string | null;
+  readonly outcome: BypassMixingOutcome | null;
+  readonly canRun: boolean;
+  readonly running: boolean;
+  readonly onRun: () => void;
+  readonly className?: string;
+}) {
+  const state = bypassMixingState(latest, outcome);
+  const detail = outcome?.detail ?? (latest ? parseBypassMixingDetail(latest.diagnosticDetail) : null);
+  const ratioPct = outcome?.detail?.meanBypassRatioPct ?? latest?.observedValue ?? null;
+  const thresholdPct = outcome
+    ? outcome.rule.parameters.minimumBypassRatio * 100
+    : (latest?.thresholdValue ?? STOPPED_BRANCH_BYPASS_RULE.designValue);
+  const offDays = days.filter((day) => day.count > 0).length;
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const unknownLabel = outcome?.status === 'NOT_OPERATING'
+    ? '未运行'
+    : outcome?.status === 'NOT_APPLICABLE'
+      ? '不适用'
+      : '暂无记录';
+  const hasWaste = detail !== null && detail.estimatedAnnualWasteKwh > 0;
+  return (
+    <RuleCard
+      title="停机支路旁通混水"
+      state={state}
+      off="偏高"
+      unknown={unknownLabel}
+      className={className}
+      action={(
+        <Button variant="outline" size="sm" disabled={!canRun || running} onClick={onRun} title="系统定时自动诊断，也可立即诊断一次">
+          {running ? <Spinner data-icon="inline-start" /> : <SearchCheck data-icon="inline-start" />}
+          立即诊断
+        </Button>
+      )}
+      value={ratioPct !== null ? formatDecimal(ratioPct, 1) : null}
+      unit="%"
+      caption={outcome?.detail
+        ? `本次混水比例 · 阈值 ${formatDecimal(thresholdPct, 0)}%`
+        : latest
+          ? `${latestDay} 混水比例 · 阈值 ${formatDecimal(thresholdPct, 0)}%`
+          : `近 7 天暂无超额记录 · 阈值 ${formatDecimal(thresholdPct, 0)}%`}
+      chart={<SevenDayStrip days={days} label="近 7 天停机支路混水结果" />}
+      extra={(hasWaste || outcome) ? (
+        <>
+          {hasWaste ? (
+            <p className="border-t border-divider px-4 py-2 text-xs text-muted-foreground tabular-nums">
+              估算年多耗 {formatDecimal(detail.estimatedAnnualWasteKwh, 0)} kWh
+              {detail.estimatedAnnualWasteCny > 0 ? `（约 ¥${formatDecimal(detail.estimatedAnnualWasteCny, 0)}）` : ''}
+              {detail.estimatedAnnualWasteCny > 0 && detail.staticPaybackMonths > 0 ? ` · 改造蝶阀约 ${formatDecimal(detail.staticPaybackMonths, 1)} 个月回本` : ''}
+            </p>
+          ) : null}
+          {outcome ? (
+            <p className="flex items-start gap-2 border-t border-divider bg-muted px-4 py-2.5 text-sm text-secondary-foreground">
+              <span
+                className={cn(
+                  'mt-px shrink-0 rounded-md px-1.5 text-xs leading-5 font-medium',
+                  outcome.status === 'CLEAR'
+                    ? 'bg-success-soft text-success-text'
+                    : outcome.status === 'NOT_OPERATING' || outcome.status === 'NOT_APPLICABLE'
+                      ? 'bg-secondary text-muted-foreground'
+                      : 'bg-warning-soft text-warning-text',
+                )}
+              >
+                {BYPASS_OUTCOME_LABEL[outcome.status]}
+              </span>
+              <span>本次诊断：{bypassMixingOutcomeSentence(outcome)}</span>
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      footer={`近 7 天 · ${offDays} 天超出 · ${total} 条结论`}
+      footerEnd={(
+        <>
+          {assetName ? <span className="truncate">{assetName}</span> : null}
+          <InfoTip>{`系统按未隔离并行冷机支路检测：${STOPPED_BRANCH_BYPASS_RULE.watches}超出 ${formatDecimal(thresholdPct, 0)}% 时记为问题，同一问题 24 小时内只记一次。${STOPPED_BRANCH_BYPASS_RULE.meaning}`}</InfoTip>
         </>
       )}
     />
