@@ -626,12 +626,6 @@ func matchPublicAlarmRoute(path string) (publicAlarmRoute, bool) {
 	if tmplRoute, ok := matchPublicAlarmTemplateRoute(path); ok {
 		return publicAlarmRoute{template: tmplRoute.template, templateRoute: tmplRoute}, true
 	}
-	if tmplRoute, ok := matchPublicAlarmTemplateRoute(path); ok {
-		return publicAlarmRoute{template: tmplRoute.template, templateRoute: tmplRoute}, true
-	}
-	if tmplRoute, ok := matchPublicAlarmTemplateRoute(path); ok {
-		return publicAlarmRoute{template: tmplRoute.template, templateRoute: tmplRoute}, true
-	}
 	if path == "/api/v1/alarms" {
 		return publicAlarmRoute{template: "/api/v1/alarms", action: alarmmodel.ActionRead}, true
 	}

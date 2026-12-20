@@ -414,11 +414,15 @@ func dispatchAlarmTemplateRoute(h *handler, writer http.ResponseWriter, request 
 	}
 
 	// Enforce per-site authorization/visibility on every target or bound site before rollout/preview/binding.
-	targetSites, parseErr := extractTargetSiteIDsFromPayload(tr.kind, rawBody)
-	if parseErr != nil {
-		emitAudit(auditOutcomeRejected, map[string]any{"reasonCode": "INVALID_ARGUMENT"})
-		writeProblem(writer, request, http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid argument", "Alarm template request payload is malformed.", false, nil)
-		return
+	var targetSites []string
+	if forwardBody {
+		var parseErr error
+		targetSites, parseErr = extractTargetSiteIDsFromPayload(tr.kind, rawBody)
+		if parseErr != nil {
+			emitAudit(auditOutcomeRejected, map[string]any{"reasonCode": "INVALID_ARGUMENT"})
+			writeProblem(writer, request, http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid argument", "Alarm template request payload is malformed.", false, nil)
+			return
+		}
 	}
 	if (tr.kind == alarmTmplRollout || tr.kind == alarmTmplPreviewRollout) && len(targetSites) == 0 {
 		// Fetch stored boundSiteIds so authorization still checks every site this rollout touches.

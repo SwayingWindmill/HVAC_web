@@ -11,6 +11,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/quanlaihe/hvac-web/libs/clickhousehttp"
+	"github.com/quanlaihe/hvac-web/libs/observability"
 	"github.com/quanlaihe/hvac-web/libs/telemetryhistorymodel"
 	"github.com/quanlaihe/hvac-web/modules/telemetry/pkg/telemetry"
 )
@@ -49,11 +51,22 @@ func (client *Client) QueryCounterAudit(ctx context.Context, query telemetryhist
 		return telemetryhistorymodel.CounterAuditResponse{}, err
 	}
 	sqlText, params := client.counterAuditQuery(canonical)
-	payload, err := client.execute(ctx, sqlText, params)
+	stream, err := client.transportClient().OpenStream(ctx, clickhousehttp.StreamRequest{
+		SQL:             sqlText,
+		Params:          params,
+		Accept:          "application/x-ndjson",
+		RequireStatusOK: true,
+		PrepareHeader:   observability.InjectHTTP,
+	})
 	if err != nil {
-		return telemetryhistorymodel.CounterAuditResponse{}, err
+		var statusErr *clickhousehttp.StatusError
+		if errors.As(err, &statusErr) {
+			return telemetryhistorymodel.CounterAuditResponse{}, &clickHouseQueryError{statusCode: statusErr.StatusCode, body: statusErr.Body}
+		}
+		return telemetryhistorymodel.CounterAuditResponse{}, fmt.Errorf("query ClickHouse history: %w", err)
 	}
-	return buildCounterAuditResponse(canonical, payload)
+	defer stream.Close()
+	return buildCounterAuditResponseFromReader(canonical, stream)
 }
 
 func (client *Client) counterAuditQuery(canonical telemetryhistorymodel.CounterAuditQuery) (string, url.Values) {
@@ -108,17 +121,26 @@ FORMAT JSONEachRow`, client.database, client.table, extraFilters, counterAuditRo
 }
 
 func buildCounterAuditResponse(canonical telemetryhistorymodel.CounterAuditQuery, payload []byte) (telemetryhistorymodel.CounterAuditResponse, error) {
+	return buildCounterAuditResponseFromReader(canonical, bytes.NewReader(payload))
+}
+
+func buildCounterAuditResponseFromReader(canonical telemetryhistorymodel.CounterAuditQuery, r io.Reader) (telemetryhistorymodel.CounterAuditResponse, error) {
 	pointSamples := map[string][]telemetry.CounterSample{}
 	pointIDs := make([]string, 0)
 	obsMeta := map[string]counterAuditObsMeta{}
 
-	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder := json.NewDecoder(r)
+	rowCount := 0
 	for {
 		var row counterAuditRow
 		if err := decoder.Decode(&row); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			return telemetryhistorymodel.CounterAuditResponse{}, fmt.Errorf("decode ClickHouse counter audit row: %w", err)
+		}
+		rowCount++
+		if rowCount > counterAuditRowLimit+1 {
+			return telemetryhistorymodel.CounterAuditResponse{}, fmt.Errorf("ClickHouse counter audit response exceeds %d rows", counterAuditRowLimit+1)
 		}
 		sampledAt, err := parseClickHouseTime(row.SampledAt)
 		if err != nil {
