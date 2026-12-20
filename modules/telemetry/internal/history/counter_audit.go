@@ -1,7 +1,6 @@
 package history
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -118,10 +117,6 @@ LIMIT %d
 FORMAT JSONEachRow`, client.database, client.table, extraFilters, counterAuditRowLimit)
 
 	return sqlText, params
-}
-
-func buildCounterAuditResponse(canonical telemetryhistorymodel.CounterAuditQuery, payload []byte) (telemetryhistorymodel.CounterAuditResponse, error) {
-	return buildCounterAuditResponseFromReader(canonical, bytes.NewReader(payload))
 }
 
 func buildCounterAuditResponseFromReader(canonical telemetryhistorymodel.CounterAuditQuery, r io.Reader) (telemetryhistorymodel.CounterAuditResponse, error) {

@@ -32,7 +32,7 @@ test('running the diagnosis names the loop, and FDD reports a condition already 
   const rule = page.getByRole('region', { name: '冷冻水低温差' });
   await expect(rule).toContainText('第 1 版');
   await expect(rule.getByRole('button', { name: /最近 15 分钟温差低于 3.5 K（设计 5 K）时记为问题/ })).toBeVisible();
-  await page.getByRole('button', { name: '立即诊断' }).click();
+  await rule.getByRole('button', { name: '立即诊断' }).click();
 
   await expect(rule).toContainText('仍在持续');
   await expect(rule).toContainText('最近 15 分钟里冷站运行 15 分钟');
@@ -74,7 +74,7 @@ test('a plant that ran too little of the window is not judged, and nothing is re
   const rule = page.getByRole('region', { name: '冷冻水低温差' });
   await expect(rule.getByRole('button', { name: /只看冷站运行（冷机开机、负荷率不低于 15%、冷冻水泵运行）的时间，运行不足窗口的 70% 时不判断/ })).toBeVisible();
   const findings = gateway.findings.length;
-  await page.getByRole('button', { name: '立即诊断' }).click();
+  await rule.getByRole('button', { name: '立即诊断' }).click();
 
   await expect(rule).toContainText('未运行');
   await expect(rule).toContainText('最近 15 分钟里冷站运行 9 分钟，不足 70%，不判断温差。');
