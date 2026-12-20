@@ -177,7 +177,7 @@ export function bypassMixingOutcomeSentence({ status, reason, rule, window, deta
     case 'NOT_OPERATING': {
       switch (reason) {
         case 'NO_PARTIAL_OPERATION':
-          return `最近 ${rule.windowMinutes} 分钟内没有出现部分冷机运行、部分停机的工况，不判断混水。`;
+          return `最近 ${rule.windowMinutes} 分钟内没有出现部分冷机运行、部分停机的运行状态，不判断混水。`;
         case 'INSUFFICIENT_OPERATING_SHARE':
           return `最近 ${rule.windowMinutes} 分钟里部分冷机运行 ${window.operatingMinutes} 分钟，不足 ${percent(rule.operatingGates.minimumOperatingShare)}，不判断混水。`;
         case 'OUTSIDE_SCHEDULE':

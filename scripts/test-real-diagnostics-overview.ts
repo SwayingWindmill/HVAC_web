@@ -181,7 +181,7 @@ test('bypass mixing state and outcome sentences cover every status and reason wi
     ],
     [
       { ...base, status: 'NOT_OPERATING', reason: 'NO_PARTIAL_OPERATION', detail: null },
-      '最近 30 分钟内没有出现部分冷机运行、部分停机的工况，不判断混水。',
+      '最近 30 分钟内没有出现部分冷机运行、部分停机的运行状态，不判断混水。',
     ],
     [
       { ...base, status: 'NOT_OPERATING', reason: 'INSUFFICIENT_OPERATING_SHARE', window: { operatingMinutes: 12 } },

@@ -108,7 +108,7 @@ export function DiagnosticsWorkspace() {
       setBypassOutcome(result);
       if (result.status === 'FINDING') notifyWarning(`发现问题：${STOPPED_BRANCH_BYPASS_RULE.title}`);
       else if (result.status === 'ONGOING') notifyWarning(`问题仍在持续：${STOPPED_BRANCH_BYPASS_RULE.title}`);
-      else if (result.status === 'NOT_OPERATING') notifyInfo('当前不在部分冷机运行工况，本次不判断混水');
+      else if (result.status === 'NOT_OPERATING') notifyInfo('当前不在部分冷机运行状态，本次不判断混水');
       else if (result.status === 'NOT_APPLICABLE') notifyInfo('当前站点暂不满足停机支路混水评估条件');
       else notifySuccess('诊断完成，未发现停机支路明显混水');
       void queryClient.invalidateQueries({ queryKey: diagnosticsKeys.findings(site.id) });
