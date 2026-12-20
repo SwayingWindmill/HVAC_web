@@ -133,8 +133,8 @@ export interface PlantLoopDiagramProps {
   readonly chillers: ReactNode;
   readonly terminals: ReactNode;
   /**
-   * compact: small tiles (实时运行). detailed: wider tower and chiller columns for stacked device cards, and the pump
-   * cards sit in the flow straddling the bottom pipe so a tall card grows the diagram instead of spilling out (运行控制).
+   * compact: small tiles (实时运行). detailed: wider tower, chiller and pump columns for stacked device cards, with
+   * pump cards hanging cleanly from the bottom pipe line so tall cards grow row 5 instead of overlapping row 3 (运行控制).
    */
   readonly density?: 'compact' | 'detailed';
 }
@@ -150,12 +150,16 @@ const LAYOUT = {
     chiller: 184,
     withCondenser: 'grid-cols-[120px_minmax(120px,1fr)_184px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px]',
     chilledOnly: 'grid-cols-[184px_minmax(120px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_76px]',
+    minWidthWithCondenser: 'min-w-[744px]',
+    minWidthChilledOnly: 'min-w-[744px]',
   },
   detailed: {
     tower: 192,
     chiller: 192,
-    withCondenser: 'grid-cols-[192px_minmax(96px,1fr)_192px_minmax(96px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
-    chilledOnly: 'grid-cols-[192px_minmax(96px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    withCondenser: 'gap-x-3 grid-cols-[192px_minmax(192px,1fr)_192px_minmax(192px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    chilledOnly: 'gap-x-3 grid-cols-[192px_minmax(192px,1fr)_168px] grid-rows-[48px_24px_minmax(184px,1fr)_24px_minmax(76px,auto)]',
+    minWidthWithCondenser: 'min-w-[1016px]',
+    minWidthChilledOnly: 'min-w-[608px]',
   },
 } as const;
 const COLUMNS = {
@@ -163,10 +167,10 @@ const COLUMNS = {
   chilledOnly: { chiller: 'col-start-1', chilledMid: 'col-start-2', load: 'col-start-3', chilledLoop: 'col-start-1 col-end-4' },
 } as const;
 
-/** A pump card on the bottom pipe: centred over it when compact, hanging from just above it when detailed. */
+/** A pump card on the bottom pipe: centred over it when compact, hanging from its top edge below row 3 when detailed. */
 function PumpSlot({ column, detailed, children }: { readonly column: string; readonly detailed: boolean; readonly children: ReactNode }) {
   if (detailed) {
-    return <div className={cn('z-20 row-start-4 row-end-6 -mt-6 self-start justify-self-center pb-2', column)}>{children}</div>;
+    return <div className={cn('z-20 row-start-4 row-end-6 self-start justify-self-center pt-2 pb-2', column)}>{children}</div>;
   }
   return (
     <div className={cn('relative row-start-4', column)}>
@@ -185,7 +189,11 @@ export function PlantLoopDiagram({ condenser, chilled, chillers, terminals, dens
     <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
       {/* The loop row takes the panel's spare height, so a panel stretched beside a taller aside draws longer loops instead of an empty strip. */}
       <div
-        className={cn('relative grid min-w-[744px] flex-1 px-4 pt-3 pb-4', condenser ? sizes.withCondenser : sizes.chilledOnly)}
+        className={cn(
+          'relative grid flex-1 px-4 pt-3 pb-4',
+          condenser ? sizes.minWidthWithCondenser : sizes.minWidthChilledOnly,
+          condenser ? sizes.withCondenser : sizes.chilledOnly,
+        )}
         style={{ backgroundImage: 'radial-gradient(var(--border) 1px, transparent 1.2px)', backgroundSize: '16px 16px', backgroundPosition: '8px 8px' }}
       >
         {condenser ? (

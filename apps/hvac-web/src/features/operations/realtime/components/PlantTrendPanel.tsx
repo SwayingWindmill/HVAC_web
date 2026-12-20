@@ -45,10 +45,22 @@ export const PlantTrendPanel = memo(function PlantTrendPanel({ history, window, 
     if (!Number.isFinite(ms)) return '';
     return getDateTimeFormatter('zh-CN', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
   }, [timeZone]);
-  const yFormatter = useCallback((value: number) => formatDecimal(value, 0), []);
-  const hours = window === '24h' ? 24 : 6;
   const hasPower = power.length >= 2;
   const hasCooling = cooling.length >= 2;
+  const yDigits = useMemo(() => {
+    let maxVal = 0;
+    for (const row of data) {
+      if (hasPower && row.power !== null && Number.isFinite(row.power) && row.power > maxVal) {
+        maxVal = row.power;
+      }
+      if (hasCooling && row.cooling !== null && Number.isFinite(row.cooling) && row.cooling > maxVal) {
+        maxVal = row.cooling;
+      }
+    }
+    return maxVal > 0 && maxVal < 5 ? 1 : 0;
+  }, [data, hasCooling, hasPower]);
+  const yFormatter = useCallback((value: number) => formatDecimal(value, yDigits), [yDigits]);
+  const hours = window === '24h' ? 24 : 6;
   const missingSeriesNote = !hasPower && hasCooling
     ? '冷站总功率暂无历史读数'
     : !hasCooling && hasPower

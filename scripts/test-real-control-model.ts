@@ -10,6 +10,7 @@ import {
 } from '../apps/hvac-web/src/features/control/control-gates.ts';
 import { controlActorLabel } from '../apps/hvac-web/src/features/control/control-constants.ts';
 import { controlErrorMessage, stepUpErrorPresentation } from '../apps/hvac-web/src/features/control/control-errors.ts';
+import { collectDrawnNodeIds, resolveTargetForTile } from '../apps/hvac-web/src/features/operations/realtime/process-flow-model.ts';
 import {
   activePriorityLocks,
   describeControlAlarmError,
@@ -559,4 +560,50 @@ test('evaluateDeviceGates checks all five safety gates in order and surfaces int
 test('control equipment symbols map asset types onto the shared glyphs', () => {
   assert.equal(controlEquipmentKind('COOLING_WATER_PUMP'), 'condenser-pump');
   assert.equal(controlEquipmentKind('SOMETHING_NEW'), 'pipe');
+});
+
+test('multi-device chiller with separate telemetry meter and PLC control resolves its target and is excluded from undrawn devices', () => {
+  const chillerTarget: ControlTarget = {
+    assetId: 'asset-ch-1',
+    assetName: '1# 冷水机组',
+    assetType: 'CHILLER',
+    deviceId: 'dev-plc-1',
+    actions: [],
+    settings: [],
+  };
+  const valveTarget: ControlTarget = {
+    assetId: 'asset-valve-1',
+    assetName: '1# 电动阀',
+    assetType: 'MOTORIZED_VALVE',
+    deviceId: 'dev-valve-1',
+    actions: [],
+    settings: [],
+  };
+  const targets = [chillerTarget, valveTarget];
+  const byDevice = new Map(targets.map((target) => [target.deviceId, target]));
+  const byAsset = new Map(targets.map((target) => [target.assetId, target]));
+
+  const schematicNodes = [
+    { device: { deviceId: 'dev-meter-1', assetId: 'asset-ch-1', deviceIds: ['dev-meter-1', 'dev-plc-1'] } },
+  ];
+  assert.equal(
+    resolveTargetForTile(
+      { deviceId: 'dev-meter-1', assetId: 'asset-ch-1', memberDeviceIds: ['dev-meter-1', 'dev-plc-1'] },
+      byDevice,
+      byAsset,
+    ),
+    chillerTarget,
+  );
+  assert.equal(
+    resolveTargetForTile(
+      { deviceId: 'dev-meter-only', assetId: 'asset-ch-1', memberDeviceIds: ['dev-meter-only'] },
+      byDevice,
+      byAsset,
+    ),
+    chillerTarget,
+  );
+
+  const { drawnDeviceIds, drawnAssetIds } = collectDrawnNodeIds(schematicNodes);
+  const undrawn = targets.filter((target) => !drawnDeviceIds.has(target.deviceId) && !drawnAssetIds.has(target.assetId));
+  assert.deepEqual(undrawn.map((target) => target.assetId), ['asset-valve-1']);
 });

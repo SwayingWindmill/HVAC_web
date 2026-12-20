@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { HydraulicAnomaly, HydraulicNodeView } from '../apps/hvac-web/src/features/operations/realtime/hydraulic-schematic-model.ts';
 import type { PlantReading, PlantUnit } from '../apps/hvac-web/src/features/operations/realtime/plant-model.ts';
-import { flowGroup, plantEquipmentStatus, plantIssues } from '../apps/hvac-web/src/features/operations/realtime/process-flow-model.ts';
+import { collectDrawnNodeIds, flowGroup, plantEquipmentStatus, plantIssues, resolveTargetForTile } from '../apps/hvac-web/src/features/operations/realtime/process-flow-model.ts';
 
 function reading(label: string, numeric: number, unit: string | null, current = true): PlantReading {
   return {
@@ -23,8 +23,10 @@ function reading(label: string, numeric: number, unit: string | null, current = 
 
 function unit(name: string, category: PlantUnit['category'], extra: Partial<PlantUnit> & { readings?: Record<string, PlantReading> } = {}): PlantUnit {
   const { readings = {}, ...rest } = extra;
+  const deviceId = rest.deviceId ?? `dev-${name}`;
   return {
-    deviceId: `dev-${name}`,
+    deviceId,
+    deviceIds: rest.deviceIds ?? [deviceId],
     unitId: `unit-${name}`,
     name,
     category,
@@ -87,4 +89,39 @@ test('faults lead the issue list, then offline machines and water-loop warnings'
     ['minor', 'CHWP-02 离线'],
     ['minor', '大流量小温差'],
   ]);
+});
+
+test('multi-device flow tiles carry asset and member IDs, detect pending commands across members, and resolve targets cleanly', () => {
+  const chillerNode = node(
+    unit('CH-01', 'CHILLER', {
+      deviceId: 'dev-meter-1',
+      deviceIds: ['dev-meter-1', 'dev-plc-1'],
+      assetId: 'asset-ch-1',
+    }),
+  );
+  const group = flowGroup('冷水机组', 'chiller', [chillerNode], new Set(), new Set(['dev-plc-1']));
+  assert.equal(group.tiles[0].assetId, 'asset-ch-1');
+  assert.deepEqual(group.tiles[0].memberDeviceIds, ['dev-meter-1', 'dev-plc-1']);
+  assert.equal(group.tiles[0].status.commanding, true);
+
+  const plcTarget = { assetId: 'asset-ch-1', deviceId: 'dev-plc-1' };
+  const byDevice = new Map([[plcTarget.deviceId, plcTarget]]);
+  const byAsset = new Map([[plcTarget.assetId, plcTarget]]);
+
+  assert.equal(resolveTargetForTile(group.tiles[0], byDevice, byAsset), plcTarget);
+  assert.equal(
+    resolveTargetForTile({ deviceId: 'dev-meter-2', assetId: 'asset-ch-1', memberDeviceIds: ['dev-meter-2'] }, byDevice, byAsset),
+    plcTarget,
+  );
+  assert.equal(
+    resolveTargetForTile({ deviceId: 'dev-meter-3', assetId: 'asset-other', memberDeviceIds: ['dev-meter-3'] }, byDevice, byAsset),
+    undefined,
+  );
+
+  const { drawnDeviceIds, drawnAssetIds } = collectDrawnNodeIds([
+    chillerNode,
+    node(unit('CT-01', 'COOLING_TOWER', { deviceId: 'dev-ct-1', deviceIds: [], assetId: null })),
+  ]);
+  assert.deepEqual([...drawnDeviceIds].sort(), ['dev-ct-1', 'dev-meter-1', 'dev-plc-1']);
+  assert.deepEqual([...drawnAssetIds], ['asset-ch-1']);
 });
